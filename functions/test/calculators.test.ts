@@ -99,9 +99,9 @@ describe("updateCalculatorFavorites (F16.1)", () => {
 
   it("oturumsuz, bekleyen veya askıdaki kullanıcı ile geçersiz kimlik ve sınır aşımı reddedilir", async () => {
     const valid = [CALCULATOR_IDS[0]];
-    expect(
-      (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid })))).code
-    ).toBe("unauthenticated");
+    expect((await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid })))).code).toBe(
+      "unauthenticated"
+    );
     expect(
       (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid }, asMember("p1"))))).code
     ).toBe("permission-denied");

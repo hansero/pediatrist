@@ -214,7 +214,9 @@ describe("exportMemberData (F9.1 + F16.1)", () => {
   });
 
   it("emekli/eski favori kimliği taşıyan üyede KVKK dışa aktarımı bad-response vermeden çalışır (K-F2)", async () => {
-    await db().doc("users/r1").update({ favoriteCalculators: ["emekli_eski_arac", CALCULATOR_IDS[0]] });
+    await db()
+      .doc("users/r1")
+      .update({ favoriteCalculators: ["emekli_eski_arac", CALCULATOR_IDS[0]] });
     const res = CALLABLES.exportMemberData.response.parse(
       await exportMemberData.run(callableRequest({ targetUid: "r1" }, asMember("r1")))
     );

@@ -118,7 +118,7 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 | **F15** | **Kullanıcı talebi (2026-11-14)** | | | |
 | F15.1 | Hekim materyal listesinde arama (admin aramasıyla aynı mantık, mevcut süzgeçlere ek) | S | ✅ | (yeni talep) |
 | **F16** | **Pediatri Hesaplamaları Modülü** (kullanıcı talebi, 2026-12-18; D30, [`calculation_module_plan.md`](../calculation_module_plan.md)) | | | |
-| F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | 🟨 | (yeni talep) |
+| F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | ✅ | (yeni talep) |
 | F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ⬜ | (yeni talep) |
 | F16.3 | Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü | L | ⬜ | (yeni talep) |
 | F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ⬜ | (yeni talep) |
@@ -130,13 +130,13 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 > Her oturum sonunda **üzerine yazılır**. Kısa ve tam olarak eyleme dönük olmalı.
 
 - **Tarih:** 2026-12-18
-- **Son tamamlanan adım:** F15.1 (hekim materyal araması). F16 planı onaylandı ve işlendi (`D8 → D30`, [`calculation_module_plan.md`](../calculation_module_plan.md), [`suggestion_calculation_module_plan.md`](../suggestion_calculation_module_plan.md)).
-- **Doğrulama:** `npm run check:no-mock` geçti (ihlal yok). Bulut VM'inde `registry.npmjs.org` erişimi kapalı olduğu için `npm ci` (`EAI_AGAIN`) çalışmadı; F16.1 kabul kapıları (`format:check`, `lint`, `typecheck`, `test:unit`, `test:rules`, `test:functions`, `build`) yerel ortamda doğrulanmayı bekliyor.
-- **Devam eden adım:** F16.1 (`🟨` WIP — 17 kod/test dosyası yazıldı: `updateCalculatorFavorites`, `MemberDoc.favoriteCalculators`, `ExportMemberDataResponse`, `privacyService`, `ClinicSessionContext`, birim/rules/functions testleri; `CALCULATOR_IDS`, `firestore.rules` ve `rateLimit.ts` korundu).
+- **Son tamamlanan adım:** F16.1 (kırıcı olmayan favori hesaplayıcı backend'i, `ClinicSessionContext` senkronu ve KVKK dışa aktarımı).
+- **Doğrulama:** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + test), `check:no-mock`, `test:unit` (41 dosya / 306 test), `test:rules` (2 dosya / 59 test), `test:functions` (9 dosya / 113 test), `npm run build` ve `npm --prefix functions run build` yeşil.
+- **Devam eden adım:** F16.2 (`⬜` — saf hesaplama motoru ve 9 atomik formül).
 - **Sıradaki iş:**
-  1. Yerel ortamda `npm ci && npm --prefix functions ci` çalıştır.
-  2. F16.1 kabul kapılarını doğrula: `npm run format:check` (gerekirse `npm run format`), `npm run lint`, `npm run typecheck`, `npm run check:no-mock`, `npm run test:unit`, `npm run test:rules`, `npm run test:functions`, `npm run build && npm --prefix functions run build`.
-  3. Yeşil olunca §1'de `F16.1`'i `✅` yap, §5 `F16.1` altına `- **✅ Uygulanan F16.1:**` özetini ekle, Devir Notu'nu güncelle, `rev(F16.1)` final commit'i + push yap ve **`F16.2`**'ye (saf hesaplama motoru ve 9 atomik formül) geç.
+  1. `src/lib/pediatrics/{types,units,validate,formulas/*,tools/*,registry,index}` altında saf hesaplama motoru ve 9 atomik aracı ekle (mevcut `PLANNED_CALCULATORS` ve `CALCULATOR_IDS` korunur).
+  2. `tests/unit/pediatrics/*` altın standart birim testlerini yaz ve tüm F16.2 kabul kapılarını doğrula.
+  3. F16.2 sonrası **`F16.3`** (atomik `CALCULATOR_IDS` geçişi, Master-Detail arayüz, 3 ekran, SVG görseller, test göçü) ve **`F16.4`** (E2E, a11y, UAT, belgeler).
   4. F16 dışında kullanıcı tarafında bekleyenler:
      - Staging: eski cihaz verisinin temizliği (`scripts/remove-attendance-device-data.ts`), `storage-cors.example.json` → `cors.json` → kovaya uygula (DEPLOY 1.1.7), canlı reCAPTCHA ile CSP kontrolü (STAGING C5).
      - KVKK 1.2 hukuk onayı (`KVKK_NOTICE_APPROVED`).
@@ -1850,6 +1850,11 @@ Tam mimari tasarım, klinik formüller, test vektörleri ve konsensus kararları
 - **Ortak sözleşme:** `LIMITS.maxFavoriteCalculators = 20`; `MemberDoc.favoriteCalculators?: CalculatorId[]`; `UpdateCalculatorFavoritesRequest/Response`; `ExportMemberDataResponse.shape.profile.favoriteCalculators: z.array(z.string())` (`K-F2`); `CALLABLES.updateCalculatorFavorites`.
 - **Sunucu & Oturum:** `updateCalculatorFavorites` (`member` callable; sırayı koruyarak tekilleştirir, denetim kaydı/hız sınırı üretmez); `privacyService.ts › exportMemberData` eksik alanda `[]` döner; `callables.ts`; `ClinicMemberSession.favoriteCalculators` ve `ClinicSessionContext` (`VALID_CALCULATOR_IDS` süzgeciyle).
 - **Doğrulama:** Mevcut auth/nav mock'ları (`AccountSecurityPage`, `SessionGuard`, `AppShell`), `ClinicSessionContext.test.tsx`, `schemas.test.ts`, `functions/test/calculators.test.ts`, `functions/test/privacy.test.ts`, `tests/rules/firestore.test.ts`; lint, typecheck, no-mock, unit, rules, functions ve build yeşil.
+- **✅ Uygulanan F16.1:**
+  - `functions/src/shared/{constants,types,schemas}.ts`: `LIMITS.maxFavoriteCalculators = 20`, `MemberDoc.favoriteCalculators?: CalculatorId[]`, `UpdateCalculatorFavoritesRequest/Response`, `ExportMemberDataResponse.shape.profile.favoriteCalculators: z.array(z.string())` (`K-F2`), `CALLABLES.updateCalculatorFavorites`. Mevcut `CALCULATOR_IDS` (`calc_*`), `firestore.rules` ve `rateLimit.ts` korundu (`K-F1`, `K-F3`).
+  - `functions/src/{calculatorsService,index,privacyService}.ts`: `updateCalculatorFavorites` (`member` callable; sırayı koruyarak tekilleştirir, denetim kaydı/hız sınırı üretmez); `exportMemberData` eksik alanda `[]` döner.
+  - `src/lib/{firebase/callables.ts,auth/types.ts,auth/ClinicSessionContext.tsx}`: istemci callable bağlaması, `ClinicMemberSession.favoriteCalculators` ve `VALID_CALCULATOR_IDS` süzgeciyle canlı oturum senkronu.
+  - **Doğrulandı (2026-12-18):** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + testler), `check:no-mock`, `test:unit` (41 dosya, 306 test), `test:rules` (2 dosya, 59 test), `test:functions` (9 dosya, 113 test), `npm run build` ve `npm --prefix functions run build` yeşil.
 
 #### F16.2 Saf hesaplama motoru ve 9 atomik formül (L)
 - **Kapsam:** `src/lib/pediatrics/{types,units,formulas/*,tools/*,registry}` (mevcut `PLANNED_CALCULATORS` ve `CALCULATOR_IDS` kırılmadan korunur). 9 atomik araç: `bsa_costeff`, `bsa_mosteller`, `corrected_age`, `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`.

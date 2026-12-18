@@ -125,7 +125,10 @@ describe("kimlik ve üyelik durumu (doküman yetkinin kaynağıdır)", () => {
   it("hiç kimse (admin dahil) profil güncelleyemez; yetki değişikliği yalnızca Cloud Functions ile", async () => {
     await assertFails(as(resident).collection("users").doc(resident.uid).update({ role: "admin" }));
     await assertFails(
-      as(resident).collection("users").doc(resident.uid).update({ favoriteCalculators: ["calc_holliday_segar"] })
+      as(resident)
+        .collection("users")
+        .doc(resident.uid)
+        .update({ favoriteCalculators: ["calc_holliday_segar"] })
     );
     await assertFails(as(pending).collection("users").doc(pending.uid).update({ status: "active" }));
     await assertFails(as(admin).collection("users").doc(other.uid).update({ status: "suspended" }));
