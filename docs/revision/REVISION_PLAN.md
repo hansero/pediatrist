@@ -117,6 +117,11 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 | F14.4 | e2e, UAT senaryosu, belgeler | M | ✅ | (yeni talep) |
 | **F15** | **Kullanıcı talebi (2026-11-14)** | | | |
 | F15.1 | Hekim materyal listesinde arama (admin aramasıyla aynı mantık, mevcut süzgeçlere ek) | S | ✅ | (yeni talep) |
+| **F16** | **Pediatri Hesaplamaları Modülü** (kullanıcı talebi, 2026-12-18; D30, [`calculation_module_plan.md`](../calculation_module_plan.md)) | | | |
+| F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | ⬜ | (yeni talep) |
+| F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ⬜ | (yeni talep) |
+| F16.3 | Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü | L | ⬜ | (yeni talep) |
+| F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ⬜ | (yeni talep) |
 
 ---
 
@@ -153,7 +158,7 @@ Bu kararlar bütün adımlar için geçerlidir. Değiştirmek için kullanıcı 
 | D5 | MFA, Identity Platform TOTP ile gerçek olarak uygulanır. Zorunluluk ~~`REQUIRE_MFA` parametresiyle~~ **`config/security` dokümanıyla (D20)** yönetilir: staging/prod'da `true`, emülatörde `false`. Bunun sebebi, Auth emülatörünün TOTP'yi desteklememesidir (F3.4'te doğrulandı: kayıt isteği `Missing phoneEnrollmentInfo` ile reddediliyor; emülatör yalnızca SMS faktörünü tanıyor). Sahte TOTP adımı tamamen silinir. | AUDIT C4 | Evet (MFA'sız devam seçilirse ekran ve iddialar tamamen kaldırılır) |
 | D6 | ~~Yoklama cihaz bağlama WebAuthn platform passkey'leri ile yapılır (`@simplewebauthn/server` + `@simplewebauthn/browser`). `localStorage` sırrı kaldırılır. e2e testlerinde Playwright CDP sanal doğrulayıcısı kullanılır.~~ **D23 ile değişti (2026-11-13).** | AUDIT S1, C2 | Evet |
 | D7 | Sınav sonucunun gösterimi her sınav için `revealPolicy` ile belirlenir: `after_close` (varsayılan; sınav kapanana kadar yalnızca puan ve doğru/yanlış görünür) veya `immediate` (anında tam karne). Doğru cevaplar istemci paketine hiçbir koşulda girmez. | AUDIT C7. Plan.MD'deki "anında karne" isteği korunur, varsayılan güvenli seçenektir. | Evet |
-| D8 | Hesaplayıcı formül motoru bu revizyonun kapsamı dışındadır. Sayfa dürüst bir "Yakında" durumu gösterir. Admin protokol notları `calculators_config`'e gerçekten kaydedilir. Formül motoru ayrı bir faz olarak (F11, opsiyonel) eklenebilir. | Klinik risk; doğrulama ve referans değer testleri gerektirir. | Evet |
+| D8 | ~~Hesaplayıcı formül motoru bu revizyonun kapsamı dışındadır. Sayfa dürüst bir "Yakında" durumu gösterir. Admin protokol notları `calculators_config`'e gerçekten kaydedilir. Formül motoru ayrı bir faz olarak (F11, opsiyonel) eklenebilir.~~ **D30 ile değişti (2026-12-18).** | Klinik risk; doğrulama ve referans değer testleri gerektirir. | Evet |
 | D9 | CSP tek kaynaktan, `next.config.ts` üzerinden verilir. `firebase.json` içindeki `hosting.headers` kaldırılır. | AUDIT C6 | Hayır |
 | D10 | Bölge: Functions ve SSR `europe-west1`. Firestore konumu staging kurulumunda `eur3` veya `europe-west1` seçilir. | KVKK, gecikme | Evet |
 | D11 | Materyal koruması "filigranlı görüntüleme" olarak etiketlenir. "DRM" ifadesi kullanılmaz. `allowDownload` yalnızca indirme butonunu kontrol eder. | AUDIT S13. Dürüst etiketleme. | Evet |
@@ -175,6 +180,7 @@ Bu kararlar bütün adımlar için geçerlidir. Değiştirmek için kullanıcı 
 | D27 | ~~**QR okuma cihazda, `jsqr` ile** (kullanıcı kararı 2026-11-13: kamera izni "QR kodu okut" düğmesiyle istenir). Kamera görüntüsü kaydedilmez, gönderilmez; çözümleme ana iş parçacığında (CSP değişmez). `BarcodeDetector` kullanılmaz: tek kod yolu, e2e'de sınanan yolla aynı.~~ **D28 ile değişti (2026-11-14).** | Uygulama içinden yoklama; KVKK | Evet |
 | D28 | **Yoklamada QR yok; kod yalnızca elle girilir ve 30 saniyede bir değişir** (D27'nin yerine; kullanıcı kararı 2026-11-14). Uygulama içi okuyucu, projektördeki QR görseli ve `?s=&c=` bağlantısıyla kodun dolu gelmesi kaldırıldı; `jsqr` silindi; `Permissions-Policy: camera=()`; KVKK metninden kamera maddesi çıktı (sürüm 1.2). `ATTENDANCE_SLOT_MS = 30_000`; sunucu bir önceki pencereyi de kabul eder (kod en çok ~60 sn geçerli). | Kamera yalnızca HTTPS'de açılır; kullanıcı tek ve basit yol istedi. Ödünleşim: kodun iletilme penceresi ~30 sn → ~60 sn (S2, farklı ağ işareti sürüyor). | Evet |
 | D29 | **Sınav önizlemesinde düzenleme yalnızca "Yeni sınav" akışındadır** (kullanıcı kararı, 2026-11-14). Önizlemede soru başına görsel eklenir/değiştirilir/kaldırılır (bilgisayardan yükleme veya yüklü görsellerden seçme), metinler (1, 3, 9) ve cevap yapısı (4–8) değiştirilir, sıra değişir, soru silinir; hatalı CSV satırları önizlemede düzeltilebilir. Kaydedilmiş taslak yalnızca yeni CSV ile değiştirilir; yayındaki/kapalı sınav değişmez. Her değişiklik sunucuyla aynı `QuizQuestionInput` şemasıyla doğrulanır. **`quiz_media` Storage kuralında yalnızca oluşturulabilir** (üzerine yazma yasak). Önizlemede yüklenip kullanılmayan görseller silinmez; Görseller sekmesinde ve seçicide yeniden kullanılır. | Görsel ekleme iki adımlı ve kopuktu; yayındaki sınavın görseli sessizce değişmemeli | Evet |
+| D30 | **Pediatri hesaplayıcıları atomik, saf istemci motorlu ve 3 ekranlı (`Girdi → Çıktı` + `Referans`) çalışır** (D8'in yerine; kullanıcı kararı 2026-12-18, ayrıntı: [`docs/calculation_module_plan.md`](../calculation_module_plan.md), konsensus: [`docs/suggestion_calculation_module_plan.md`](../suggestion_calculation_module_plan.md)). Katalogda yalnızca çalışan aktif araçlar bulunur ("Yakında" yer tutucusu yok); Faz 1'de 9 kapalı formüllü/skorlu atomik araç (`bsa_costeff`, `bsa_mosteller`, `corrected_age`, `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`), Faz 2'de PALS/AAP Bilirubin/WHO-Neyzi LMS yer alır. Tek sayfa Master-Detail (`/calculators`, `?tool=`, `< 960px` mobil, `≥ 1200px` Girdi\|Çıktı yan yana); hasta ölçümleri yalnızca tarayıcı belleğinde (RAM) işlenir, araç değişiminde sıfırlanır, hiçbir yere kaydedilmez. İki katmanlı guardrail + 2 düzeyli HBYS kopyalama + 5 bölümlü Referans (canlı adım çözüm ve mevcut `calculators_config` admin protokol notları). Favoriler `users/{uid}.favoriteCalculators` alanında `updateCalculatorFavorites` callable'ıyla (hız sınırsız) saklanır, `ClinicSessionContext` üzerinden ek okumasız senkronize olur ve `exportMemberData` KVKK dökümüne girer. | Klinik ihtiyaç; şeffaf formül + altın standart birim testleriyle güvenli ilk faz | Evet |
 
 ---
 
@@ -1831,6 +1837,26 @@ Kullanıcının yaptırdığı dış denetimin 19 bulgusu kodla karşılaştır�
   - Arayüz (`DoctorMaterials`): süzgeç kartında ilk alan "Ara" (`role="search"`, admin'le aynı ad "Materyal süzgeci"). Altında sonuç sayısı (`aria-live`, "N / M materyal gösteriliyor") ve "Süzgeci temizle". Bu düğme hekimin varsayılanına (kendi kıdemi) döner, "Bütün kıdemler"e değil. Boş sonuçta aranan kelimeyle mesaj gösterilir.
   - Ek düzeltme: boş durum metni eskiden "Bütün kıdemler" seçiliyken etiket süzgeci her şeyi elediğinde de "Henüz yayında materyal yok" diyordu; artık yalnızca gerçekten materyal yokken böyle diyor.
   - Testler: unit +1 (arama; Türkçe harf; dosya adında aranmaması; kıdem ve etiketle VE; geriye uyum). e2e `materials-viewer.spec.ts` (iki ekran boyutu): "ŞOK" araması, sonuç sayısı, boş sonuç mesajı, "Süzgeci temizle"nin kendi kıdemine dönmesi. Unit 302; materials-viewer, materials-admin ve a11y e2e yeşil.
+
+### F16 — Pediatri Hesaplamaları Modülü (2026-12-18; D30)
+
+Tam mimari tasarım, klinik formüller, test vektörleri ve konsensus kararları: [`docs/calculation_module_plan.md`](../calculation_module_plan.md) ve [`docs/suggestion_calculation_module_plan.md`](../suggestion_calculation_module_plan.md).
+
+#### F16.1 Kırıcı olmayan favori backend'i & KVKK export (S)
+- **Kapsam:** Mevcut `CALCULATOR_IDS` (`calc_*`) F16.3'e kadar kırılmadan korunur; `firestore.rules` ve `rateLimit.ts` değiştirilmez (`K-F1`, `K-F3`).
+- **Ortak sözleşme:** `LIMITS.maxFavoriteCalculators = 20`; `MemberDoc.favoriteCalculators?: CalculatorId[]`; `UpdateCalculatorFavoritesRequest/Response`; `ExportMemberDataResponse.shape.profile.favoriteCalculators: z.array(z.string())` (`K-F2`); `CALLABLES.updateCalculatorFavorites`.
+- **Sunucu & Oturum:** `updateCalculatorFavorites` (`member` callable; sırayı koruyarak tekilleştirir, denetim kaydı/hız sınırı üretmez); `privacyService.ts › exportMemberData` eksik alanda `[]` döner; `callables.ts`; `ClinicMemberSession.favoriteCalculators` ve `ClinicSessionContext` (`VALID_CALCULATOR_IDS` süzgeciyle).
+- **Doğrulama:** Mevcut auth/nav mock'ları (`AccountSecurityPage`, `SessionGuard`, `AppShell`), `ClinicSessionContext.test.tsx`, `schemas.test.ts`, `functions/test/calculators.test.ts`, `functions/test/privacy.test.ts`, `tests/rules/firestore.test.ts`; lint, typecheck, no-mock, unit, rules, functions ve build yeşil.
+
+#### F16.2 Saf hesaplama motoru ve 9 atomik formül (L)
+- **Kapsam:** `src/lib/pediatrics/{types,units,formulas/*,tools/*,registry}` (mevcut `PLANNED_CALCULATORS` ve `CALCULATOR_IDS` kırılmadan korunur). 9 atomik araç: `bsa_costeff`, `bsa_mosteller`, `corrected_age`, `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`.
+- **Doğrulama:** Türkçe virgül/nokta ayrıştırma, birim dönüşümleri, altın standart test vektörleri, sert sınırlar, iki katmanlı guardrail'ler ve HBYS özet formatlayıcı birim testleri.
+
+#### F16.3 Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran ve SVG görseller (L)
+- **Kapsam:** `CALCULATOR_IDS` yeni 9 atomik kimliğe geçirilir; `CalculatorsWorkspace`, `CalculatorSidebar`, `CalculatorInputForm`, `CalculatorOutputPanel`, `CalculatorVisuals` (saf SVG), `CalculatorReferencePanel` (5 bölüm + canlı adım çözüm + `NoteDialog`), `ui.css` (`< 960px` mobil, `≥ 1200px` Girdi\|Çıktı yan yana) devreye alınır; eski `PLANNED_CALCULATORS` kaldırılır. `functions/test/calculators.test.ts`, `functions/test/privacy.test.ts` (satır 129) ve `e2e/calculators.spec.ts` aynı adımda yeni kimliklere taşınır.
+
+#### F16.4 Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler (M)
+- **Kapsam:** Genişletilmiş `e2e/calculators.spec.ts`, `e2e/a11y.spec.ts`, `Plan.MD`, `UAT_SCENARIOS.md`, `TRACEABILITY.md` güncellemeleri ve tüm kabul kapıları (tam e2e dahil).
 
 ---
 
