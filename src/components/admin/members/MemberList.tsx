@@ -292,13 +292,21 @@ export function MemberList({ selfUid }: { selfUid: string }) {
         }}
       />
       <TypedNameDialog
-        key={typed ? `${typed.action}:${typed.member.uid}` : "kapali"}
+        key={typed ? `typed:${typed.action}:${typed.member.uid}` : "typed-kapali"}
         target={typed}
         onClose={() => setTyped(null)}
       />
       {/* Anahtar: başlangıç kıdemi ilk çizimde hazır (efektle doldurmak o arada yapılan seçimi ezebiliyordu). */}
-      <YearDialog key={yearFor?.uid ?? "kapali"} member={yearFor} onClose={() => setYearFor(null)} />
-      <PanelAccessDialog key={panelsFor?.uid ?? "panel-kapali"} member={panelsFor} onClose={() => setPanelsFor(null)} />
+      <YearDialog
+        key={yearFor ? `year:${yearFor.uid}` : "year-kapali"}
+        member={yearFor}
+        onClose={() => setYearFor(null)}
+      />
+      <PanelAccessDialog
+        key={panelsFor ? `panel:${panelsFor.uid}` : "panel-kapali"}
+        member={panelsFor}
+        onClose={() => setPanelsFor(null)}
+      />
     </Card>
   );
 }
