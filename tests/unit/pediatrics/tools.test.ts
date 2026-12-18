@@ -1,0 +1,336 @@
+import { describe, expect, it } from "vitest";
+import { PEDIATRIC_CALCULATORS, formatClinicalCopySummary, getCalculatorById } from "@/lib/pediatrics/registry";
+import type { CalculatorDefinition, PediatricCalculatorId, RawInputValues } from "@/lib/pediatrics/types";
+
+function runTool(id: PediatricCalculatorId, raw: RawInputValues) {
+  const tool = getCalculatorById(id)!;
+  const validated = tool.validate(raw);
+  if (!validated.ok) {
+    throw new Error(`Beklenmeyen doğrulama hatası (${id}): ${JSON.stringify(validated)}`);
+  }
+  return tool.compute(validated.canonical);
+}
+
+function expectInvalid(tool: CalculatorDefinition, raw: RawInputValues, fieldId: string) {
+  const res = tool.validate(raw);
+  expect(res.ok).toBe(false);
+  if (!res.ok) {
+    expect(res.fieldErrors[fieldId]).toBeTruthy();
+  }
+}
+
+describe("9 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
+  it("her aracın adım, formül özeti, geçerlilik kısıtı ve referans dizisi doludur", () => {
+    for (const tool of PEDIATRIC_CALCULATORS) {
+      expect(tool.formulaSummary.length).toBeGreaterThanOrEqual(1);
+      expect(tool.validityAndLimits.length).toBeGreaterThanOrEqual(1);
+      expect(tool.references.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it("bsa_costeff: gram birimi, virgüllü ondalık, sert sınır ve 1,5–100 kg uyarısı", () => {
+    const res12 = runTool("bsa_costeff", { weight: { raw: "12,0", unitId: "kg" } });
+    expect(res12.metrics[0].valueText).toBe("0,54");
+    expect(res12.warnings).toHaveLength(0);
+    expect(res12.steps).toHaveLength(3);
+
+    const res3500g = runTool("bsa_costeff", { weight: { raw: "3500", unitId: "g" } });
+    expect(res3500g.metrics[0].valueText).toBe("0,22");
+    expect(res3500g.summaryLine).toBe("VYA (Costeff, 3,5 kg): 0,22 m²");
+
+    const lowW = runTool("bsa_costeff", { weight: { raw: "1,2", unitId: "kg" } });
+    expect(lowW.warnings[0]?.severity).toBe("warning");
+
+    const highW = runTool("bsa_costeff", { weight: { raw: "110", unitId: "kg" } });
+    expect(highW.warnings[0]?.severity).toBe("warning");
+
+    const tool = getCalculatorById("bsa_costeff")!;
+    expectInvalid(tool, { weight: { raw: "0", unitId: "kg" } }, "weight");
+    expectInvalid(tool, { weight: { raw: "-2", unitId: "kg" } }, "weight");
+    expectInvalid(tool, { weight: { raw: "251", unitId: "kg" } }, "weight");
+  });
+
+  it("bsa_mosteller: boy+ağırlık, VKİ ve yenidoğan/erişkin uyarıları", () => {
+    const res = runTool("bsa_mosteller", {
+      heightCm: { raw: "100" },
+      weight: { raw: "16", unitId: "kg" },
+    });
+    expect(res.metrics[0].valueText).toBe("0,67");
+    expect(res.metrics[1].valueText).toBe("16,0");
+    expect(res.summaryLine).toBe("VYA (Mosteller, 100 cm / 16 kg): 0,67 m²");
+
+    const tiny = runTool("bsa_mosteller", {
+      heightCm: { raw: "38" },
+      weight: { raw: "1500", unitId: "g" },
+    });
+    expect(tiny.warnings.some((w) => w.severity === "warning")).toBe(true);
+
+    const large = runTool("bsa_mosteller", {
+      heightCm: { raw: "205" },
+      weight: { raw: "125", unitId: "kg" },
+    });
+    expect(large.warnings.some((w) => w.severity === "info")).toBe(true);
+
+    const tool = getCalculatorById("bsa_mosteller")!;
+    expectInvalid(tool, { heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+    expectInvalid(tool, { heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+  });
+
+  it("corrected_age: K-E1 term kuralı, negatif düzeltilmiş yaş (PMY), >24 ay ve O-02/O-05a", () => {
+    const preterm = runTool("corrected_age", {
+      gestationalWeeks: { raw: "28" },
+      gestationalDays: { raw: "0" },
+      birthDate: { raw: "2026-01-01" },
+      evaluationDate: { raw: "2026-05-01" }, // 120 gün
+    });
+    expect(preterm.metrics[0].valueText).toBe("1 ay 6 gün");
+    expect(preterm.metrics[2].sublabel).toContain("45+1");
+    expect(preterm.summaryLine).toContain("5 hf 1 gün (1 ay 6 gün)");
+    expect(preterm.warnings).toHaveLength(0);
+
+    const preTermEq = runTool("corrected_age", {
+      gestationalWeeks: { raw: "32" },
+      gestationalDays: { raw: "3" },
+      birthDate: { raw: "2026-01-01" },
+      evaluationDate: { raw: "2026-01-31" }, // 30 gün
+    });
+    expect(preTermEq.metrics[0].valueText).toContain("23 gün kaldı");
+    expect(preTermEq.warnings[0]?.severity).toBe("info");
+
+    // K-E1: GH 37+0 term sınır olgusu
+    const term = runTool("corrected_age", {
+      gestationalWeeks: { raw: "37" },
+      gestationalDays: { raw: "0" },
+      birthDate: { raw: "2026-01-01" },
+      evaluationDate: { raw: "2026-01-15" },
+    });
+    expect(term.metrics[3].valueText).toBe("0 gün");
+    expect(term.warnings.some((w) => w.severity === "warning" && w.message.includes("0 gün"))).toBe(true);
+
+    const over24m = runTool("corrected_age", {
+      gestationalWeeks: { raw: "30" },
+      gestationalDays: { raw: "0" },
+      birthDate: { raw: "2023-01-01" },
+      evaluationDate: { raw: "2025-06-01" },
+    });
+    expect(over24m.warnings.some((w) => w.id === "corrected_age_over_24m")).toBe(true);
+
+    const tool = getCalculatorById("corrected_age")!;
+    expect(tool.validityAndLimits.some((v) => v.includes("aşılama"))).toBe(true);
+    expectInvalid(
+      tool,
+      {
+        gestationalWeeks: { raw: "28.5" },
+        birthDate: { raw: "2026-01-01" },
+        evaluationDate: { raw: "2026-02-01" },
+      },
+      "gestationalWeeks"
+    );
+    expectInvalid(
+      tool,
+      {
+        gestationalWeeks: { raw: "28" },
+        birthDate: { raw: "2026-05-01" },
+        evaluationDate: { raw: "2026-04-01" },
+      },
+      "evaluationDate"
+    );
+    expectInvalid(
+      tool,
+      {
+        gestationalWeeks: { raw: "28" },
+        birthDate: { raw: "2000-01-01" },
+        evaluationDate: { raw: "2025-01-01" },
+      },
+      "evaluationDate"
+    );
+  });
+
+  it("holliday_segar: K-E4 yenidoğan alt notu, < 3 kg ve > 2400 mL uyarıları", () => {
+    const res15 = runTool("holliday_segar", { weight: { raw: "15", unitId: "kg" } });
+    expect(res15.metrics[0].valueText).toBe("1.250");
+    expect(res15.metrics[1].valueText).toBe("52,1");
+    expect(res15.interpretation?.text).toContain("28 gün altı yenidoğanlarda");
+    expect(res15.summaryLine).toBe("Holliday-Segar İdame (15 kg): 1.250 mL/24 sa (52,1 mL/sa)");
+
+    const low = runTool("holliday_segar", { weight: { raw: "2,5", unitId: "kg" } });
+    expect(low.warnings.some((w) => w.id === "holliday_under_3kg")).toBe(true);
+
+    const high = runTool("holliday_segar", { weight: { raw: "80", unitId: "kg" } });
+    expect(high.metrics[0].valueText).toBe("2.700");
+    expect(high.warnings.some((w) => w.id === "holliday_adult_cap")).toBe(true);
+  });
+
+  it("dehydration_fluid: zincir, stackedBar, Na kritik/uyarı kopyalama, O-02 bolus ve K-E4", () => {
+    const base = runTool("dehydration_fluid", {
+      weight: { raw: "10", unitId: "kg" },
+      dehydrationPct: { raw: "5" },
+    });
+    expect(base.metrics[0].valueText).toBe("72,9");
+    expect(base.metrics[1].valueText).toBe("57,3");
+    expect(base.interpretation?.text).toContain("28 gün altı yenidoğanlarda");
+    expect(base.visuals?.[0]?.kind).toBe("stackedBar");
+    expect(base.summaryLine).toBe(
+      "Dehidratasyon Sıvı Planı (10 kg, %5 defisit): İlk 8 sa 72,9 mL/sa (583 mL), Sonraki 16 sa 57,3 mL/sa (917 mL)"
+    );
+
+    const withBolus = runTool("dehydration_fluid", {
+      weight: { raw: "15", unitId: "kg" },
+      dehydrationPct: { raw: "8" },
+      bolusMl: { raw: "300" },
+    });
+    expect(withBolus.metrics[0].valueText).toBe("108,3");
+    expect(withBolus.metrics[1].valueText).toBe("80,2");
+    expect(withBolus.summaryLine).toContain("Bolus: 300 mL düşüldü");
+
+    const hyperNa = runTool("dehydration_fluid", {
+      weight: { raw: "12", unitId: "kg" },
+      dehydrationPct: { raw: "10" },
+      serumNa: { raw: "156" },
+    });
+    expect(hyperNa.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
+    expect(hyperNa.warnings.some((w) => w.id === "severe_dehydration")).toBe(true);
+    expect(formatClinicalCopySummary(hyperNa)).toContain("[UYARI:");
+
+    const hypoNa = runTool("dehydration_fluid", {
+      weight: { raw: "2,4", unitId: "kg" },
+      dehydrationPct: { raw: "5" },
+      bolusMl: { raw: "200" },
+      serumNa: { raw: "126" },
+    });
+    expect(hypoNa.warnings.some((w) => w.id === "hyponatremia" && w.includeInCopy)).toBe(true);
+    expect(hypoNa.warnings.some((w) => w.id === "bolus_covers_deficit")).toBe(true);
+    expect(hypoNa.warnings.some((w) => w.id === "holliday_under_3kg")).toBe(true);
+  });
+
+  it("schwartz_egfr: µmol/L dönüşümü, KDIGO evreleri ve O-03 yaş uyarısı birleştirme", () => {
+    const resUmol = runTool("schwartz_egfr", {
+      heightCm: { raw: "120" },
+      creatinine: { raw: "53,04", unitId: "umol_l" },
+    });
+    expect(resUmol.metrics[0].valueText).toBe("82,6");
+    expect(resUmol.metrics[1].valueText).toBe("G2");
+    expect(resUmol.visuals?.[0]?.kind).toBe("gauge");
+
+    const g5 = runTool("schwartz_egfr", {
+      heightCm: { raw: "90" },
+      creatinine: { raw: "2,5", unitId: "mg_dl" },
+    });
+    expect(g5.metrics[0].valueText).toBe("14,9");
+    expect(g5.metrics[1].valueText).toBe("G5");
+    expect(formatClinicalCopySummary(g5)).toContain("[UYARI: KDIGO G5");
+
+    // O-03: age < 1 yıl iken tek birleşik yaş uyarısı
+    const infant = runTool("schwartz_egfr", {
+      heightCm: { raw: "65" },
+      creatinine: { raw: "0,3", unitId: "mg_dl" },
+      age: { raw: "6", unitId: "months" },
+    });
+    const ageWarnings = infant.warnings.filter((w) => w.id.startsWith("schwartz_age_"));
+    expect(ageWarnings).toHaveLength(1);
+    expect(ageWarnings[0].id).toBe("schwartz_age_under_1");
+
+    const toddler = runTool("schwartz_egfr", {
+      heightCm: { raw: "82" },
+      creatinine: { raw: "0,35", unitId: "mg_dl" },
+      age: { raw: "1,5", unitId: "years" },
+    });
+    expect(toddler.warnings.some((w) => w.id === "schwartz_age_under_2")).toBe(true);
+
+    const adultAge = runTool("schwartz_egfr", {
+      heightCm: { raw: "170" },
+      creatinine: { raw: "0,8", unitId: "mg_dl" },
+      age: { raw: "18", unitId: "years" },
+    });
+    expect(adultAge.warnings.some((w) => w.id === "schwartz_age_over_16")).toBe(true);
+  });
+
+  it("pediatric_gcs: K-E2 <2 yaş sözel seçenek metinleri, koma kritik uyarısı ve özet", () => {
+    const tool = getCalculatorById("pediatric_gcs")!;
+    const verbalField = tool.inputs.find((f) => f.id === "verbal")!;
+    if (verbalField.kind !== "segmented" || !verbalField.optionsFor) {
+      throw new Error("verbal alanı segmented + optionsFor olmalıdır");
+    }
+    const lt2Opts = verbalField.optionsFor({ ageGroup: { raw: "lt2" } });
+    expect(lt2Opts.find((o) => o.value === "5")?.label).toContain("Agular / gülümser / sesle izler");
+    expect(lt2Opts.find((o) => o.value === "4")?.label).toContain("Ağlar ama avutulabilir");
+
+    const severe = runTool("pediatric_gcs", {
+      ageGroup: { raw: "lt2" },
+      eye: { raw: "2" },
+      verbal: { raw: "2" },
+      motor: { raw: "4" },
+    });
+    expect(severe.metrics[0].valueText).toBe("8 / 15");
+    expect(severe.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
+    expect(formatClinicalCopySummary(severe)).toContain("pGKS (< 2 yaş): 8/15 (G2 S2 M4 — Ağır)");
+    expect(formatClinicalCopySummary(severe)).toContain("[UYARI:");
+  });
+
+  it("westley_croup: K-E3 altın güvenlik testi (düşük toplam skor + siyanoz → kritik uyarı ve kopyalama)", () => {
+    const redFlagLowScore = runTool("westley_croup", {
+      stridor: { raw: "0" },
+      retractions: { raw: "0" },
+      airEntry: { raw: "0" },
+      cyanosis: { raw: "4" },
+      consciousness: { raw: "0" },
+    });
+    expect(redFlagLowScore.metrics[0].valueText).toBe("4 / 17");
+    expect(redFlagLowScore.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
+    expect(redFlagLowScore.warnings.some((w) => w.severity === "warning")).toBe(false);
+    expect(formatClinicalCopySummary(redFlagLowScore)).toContain("[UYARI: Siyanoz veya bilinç değişikliği mevcut!");
+
+    const moderate = runTool("westley_croup", {
+      stridor: { raw: "1" },
+      retractions: { raw: "2" },
+      airEntry: { raw: "1" },
+      cyanosis: { raw: "0" },
+      consciousness: { raw: "0" },
+    });
+    expect(moderate.metrics[0].valueText).toBe("4 / 17");
+    expect(moderate.warnings.some((w) => w.severity === "warning")).toBe(true);
+    expect(moderate.warnings.some((w) => w.severity === "critical")).toBe(false);
+
+    const failure = runTool("westley_croup", {
+      stridor: { raw: "2" },
+      retractions: { raw: "3" },
+      airEntry: { raw: "2" },
+      cyanosis: { raw: "5" },
+      consciousness: { raw: "5" },
+    });
+    expect(failure.metrics[0].valueText).toBe("17 / 17");
+    expect(failure.warnings.some((w) => w.id === "westley_impending_failure")).toBe(true);
+  });
+
+  it("apgar_score: O-06 boş dakika varsayılanı, O-03 sabit alt not ve düşük/orta uyarılar", () => {
+    const tool = getCalculatorById("apgar_score")!;
+    const minuteField = tool.inputs.find((f) => f.id === "minute")!;
+    expect(minuteField.kind === "segmented" && minuteField.defaultValue).toBeUndefined();
+
+    const okNoMin = runTool("apgar_score", {
+      minute: { raw: "" },
+      appearance: { raw: "2" },
+      pulse: { raw: "2" },
+      grimace: { raw: "2" },
+      activity: { raw: "2" },
+      respiration: { raw: "2" },
+    });
+    expect(okNoMin.metrics[0].valueText).toBe("10 / 10");
+    expect(okNoMin.interpretation?.text).toContain("1. dakika Apgar skoru beklenmez");
+    expect(okNoMin.summaryLine).toBe("Apgar: 10/10 (Güven verici — Renk:2, Nabız:2, Refleks:2, Tonus:2, Solunum:2)");
+    expect(okNoMin.warnings).toHaveLength(0);
+
+    const low = runTool("apgar_score", {
+      minute: { raw: "1" },
+      appearance: { raw: "0" },
+      pulse: { raw: "1" },
+      grimace: { raw: "0" },
+      activity: { raw: "1" },
+      respiration: { raw: "1" },
+    });
+    expect(low.metrics[0].valueText).toBe("1. dk: 3/10");
+    expect(low.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
+    expect(formatClinicalCopySummary(low)).toContain("Apgar (1. dk): 3/10");
+    expect(formatClinicalCopySummary(low)).toContain("[UYARI: Düşük Apgar skoru (0–3)");
+  });
+});

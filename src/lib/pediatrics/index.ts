@@ -67,3 +67,8 @@ const CATALOG: Record<CalculatorId, Omit<PlannedCalculator, "id">> = {
 
 /** Paylaşılan kimlik sırasıyla katalog (kimlik listesi tek kaynaktır: `@shared/constants`). */
 export const PLANNED_CALCULATORS: PlannedCalculator[] = CALCULATOR_IDS.map((id) => ({ id, ...CATALOG[id] }));
+
+export * from "./types";
+export * from "./units";
+export * from "./validate";
+export * from "./registry";

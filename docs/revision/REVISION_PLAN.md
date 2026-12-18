@@ -119,7 +119,7 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 | F15.1 | Hekim materyal listesinde arama (admin aramasıyla aynı mantık, mevcut süzgeçlere ek) | S | ✅ | (yeni talep) |
 | **F16** | **Pediatri Hesaplamaları Modülü** (kullanıcı talebi, 2026-12-18; D30, [`calculation_module_plan.md`](../calculation_module_plan.md)) | | | |
 | F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | ✅ | (yeni talep) |
-| F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ⬜ | (yeni talep) |
+| F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ✅ | (yeni talep) |
 | F16.3 | Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü | L | ⬜ | (yeni talep) |
 | F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ⬜ | (yeni talep) |
 
@@ -130,13 +130,12 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 > Her oturum sonunda **üzerine yazılır**. Kısa ve tam olarak eyleme dönük olmalı.
 
 - **Tarih:** 2026-12-18
-- **Son tamamlanan adım:** F16.1 (kırıcı olmayan favori hesaplayıcı backend'i, `ClinicSessionContext` senkronu ve KVKK dışa aktarımı).
-- **Doğrulama:** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + test), `check:no-mock`, `test:unit` (41 dosya / 306 test), `test:rules` (2 dosya / 59 test), `test:functions` (9 dosya / 113 test), `npm run build` ve `npm --prefix functions run build` yeşil.
-- **Devam eden adım:** F16.2 (`⬜` — saf hesaplama motoru ve 9 atomik formül).
+- **Son tamamlanan adım:** F16.2 (saf pediatri hesaplama motoru, 9 atomik formül ve altın standart birim testleri).
+- **Doğrulama:** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + testler), `check:no-mock`, `test:unit` (45 dosya / 335 test; `tests/unit/pediatrics/*` +29 yeni test), `npm run build` ve `npm --prefix functions run build` yeşil.
+- **Devam eden adım:** F16.3 (`⬜` — atomik `CALCULATOR_IDS` geçişi, Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü).
 - **Sıradaki iş:**
-  1. `src/lib/pediatrics/{types,units,validate,formulas/*,tools/*,registry,index}` altında saf hesaplama motoru ve 9 atomik aracı ekle (mevcut `PLANNED_CALCULATORS` ve `CALCULATOR_IDS` korunur).
-  2. `tests/unit/pediatrics/*` altın standart birim testlerini yaz ve tüm F16.2 kabul kapılarını doğrula.
-  3. F16.2 sonrası **`F16.3`** (atomik `CALCULATOR_IDS` geçişi, Master-Detail arayüz, 3 ekran, SVG görseller, test göçü) ve **`F16.4`** (E2E, a11y, UAT, belgeler).
+  1. **`F16.3`**'ü uygula: `functions/src/shared/constants.ts › CALCULATOR_IDS` yeni 9 atomik kimliğe geçir; `CalculatorsWorkspace`, `CalculatorSidebar`, `CalculatorInputForm`, `CalculatorOutputPanel`, `CalculatorVisuals` (saf SVG), `CalculatorReferencePanel` (`NoteDialog` + 5 bölüm + canlı adım çözüm), `ui.css` (`< 960px` mobil, `≥ 1200px` Girdi|Çıktı yan yana) devreye al; `PLANNED_CALCULATORS`'ı kaldır; `functions/test/calculators.test.ts`, `functions/test/privacy.test.ts:129` ve `e2e/calculators.spec.ts`'i yeni kimliklere geçir.
+  2. **`F16.4`**'ü uygula: genişletilmiş `e2e/calculators.spec.ts`, `e2e/a11y.spec.ts`, `Plan.MD`, `UAT_SCENARIOS.md`, `TRACEABILITY.md` güncellemeleri ve tam doğrulama.
   4. F16 dışında kullanıcı tarafında bekleyenler:
      - Staging: eski cihaz verisinin temizliği (`scripts/remove-attendance-device-data.ts`), `storage-cors.example.json` → `cors.json` → kovaya uygula (DEPLOY 1.1.7), canlı reCAPTCHA ile CSP kontrolü (STAGING C5).
      - KVKK 1.2 hukuk onayı (`KVKK_NOTICE_APPROVED`).
@@ -1859,6 +1858,10 @@ Tam mimari tasarım, klinik formüller, test vektörleri ve konsensus kararları
 #### F16.2 Saf hesaplama motoru ve 9 atomik formül (L)
 - **Kapsam:** `src/lib/pediatrics/{types,units,formulas/*,tools/*,registry}` (mevcut `PLANNED_CALCULATORS` ve `CALCULATOR_IDS` kırılmadan korunur). 9 atomik araç: `bsa_costeff`, `bsa_mosteller`, `corrected_age`, `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`.
 - **Doğrulama:** Türkçe virgül/nokta ayrıştırma, birim dönüşümleri, altın standart test vektörleri, sert sınırlar, iki katmanlı guardrail'ler ve HBYS özet formatlayıcı birim testleri.
+- **✅ Uygulanan F16.2:**
+  - `src/lib/pediatrics/{types,units,validate,registry,index}.ts`: `PEDIATRIC_CALCULATOR_IDS` kırıcı olmayan ara tip (`CALCULATOR_IDS` ve `PLANNED_CALCULATORS` F16.3'e kadar korundu, `K-F1`), `O-09` tek `validateInputs` doğrulayıcısı, `O-10` Faz 1 görsel tipleri (`gauge`/`stackedBar`), Türkçe virgül/nokta `parseDecimalInput`, `tr-TR` biçimleme, UTC tarih farkları, `WEIGHT_UNITS`/`CREATININE_UNITS`/`AGE_UNITS`, Türkçe arama `filterCalculators` ve `[UYARI: ...]` ekleyen `formatClinicalCopySummary`.
+  - `src/lib/pediatrics/formulas/{bsa,fluids,renal,neonatal,scores}.ts` & `src/lib/pediatrics/tools/{bsaCosteff,bsaMosteller,correctedAge,hollidaySegar,dehydrationFluid,schwartzEgfr,pediatricGcs,westleyCroup,apgarScore}.ts`: 9 atomik klinik araç (`K-E1` 37+0 term eksik 0 gün, `K-E2` pGKS `< 2 yaş` sözel 5/4 düzeltmesi, `K-E3` Westley siyanoz/bilinç bağımsız kritik uyarısı, `K-E4` sıvı araçlarında 28 gün altı yenidoğan hariç tutma alt notu; ayrıca `O-01`/`O-02`/`O-03`/`O-05`/`O-06` iyileştirmeleri).
+  - **Testler & Doğrulama (2026-12-18):** `tests/unit/pediatrics/{units,formulas,tools,registry}.test.ts` (+29 birim testi). `format:check`, `lint` (0 uyarı), `typecheck`, `check:no-mock`, `test:unit` (45 dosya / 335 test), `npm run build` ve `npm --prefix functions run build` yeşil.
 
 #### F16.3 Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran ve SVG görseller (L)
 - **Kapsam:** `CALCULATOR_IDS` yeni 9 atomik kimliğe geçirilir; `CalculatorsWorkspace`, `CalculatorSidebar`, `CalculatorInputForm`, `CalculatorOutputPanel`, `CalculatorVisuals` (saf SVG), `CalculatorReferencePanel` (5 bölüm + canlı adım çözüm + `NoteDialog`), `ui.css` (`< 960px` mobil, `≥ 1200px` Girdi\|Çıktı yan yana) devreye alınır; eski `PLANNED_CALCULATORS` kaldırılır. `functions/test/calculators.test.ts`, `functions/test/privacy.test.ts` (satır 129) ve `e2e/calculators.spec.ts` aynı adımda yeni kimliklere taşınır.

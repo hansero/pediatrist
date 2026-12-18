@@ -1,0 +1,212 @@
+import { calculateWestleyCroup } from "../formulas/scores";
+import type { CalculatorDefinition, ClinicalWarning } from "../types";
+import { validateInputs } from "../validate";
+
+const inputs: CalculatorDefinition["inputs"] = [
+  {
+    kind: "segmented",
+    id: "stridor",
+    label: "İnspiratuvar stridor",
+    required: true,
+    options: [
+      { value: "0", label: "0 — Yok" },
+      { value: "1", label: "1 — Yalnızca ajitasyonla / steteskopla" },
+      { value: "2", label: "2 — İstirahatte duyulur (steteskopsuz)" },
+    ],
+  },
+  {
+    kind: "segmented",
+    id: "retractions",
+    label: "Göğüs duvarı çekilmesi",
+    required: true,
+    options: [
+      { value: "0", label: "0 — Yok" },
+      { value: "1", label: "1 — Hafif" },
+      { value: "2", label: "2 — Orta" },
+      { value: "3", label: "3 — Ağır" },
+    ],
+  },
+  {
+    kind: "segmented",
+    id: "airEntry",
+    label: "Hava girişi",
+    required: true,
+    options: [
+      { value: "0", label: "0 — Normal" },
+      { value: "1", label: "1 — Azalmış" },
+      { value: "2", label: "2 — Belirgin azalmış" },
+    ],
+  },
+  {
+    kind: "segmented",
+    id: "cyanosis",
+    label: "Siyanoz",
+    required: true,
+    options: [
+      { value: "0", label: "0 — Yok" },
+      { value: "4", label: "4 — Ajitasyonla" },
+      { value: "5", label: "5 — İstirahatte" },
+    ],
+  },
+  {
+    kind: "segmented",
+    id: "consciousness",
+    label: "Bilinç düzeyi",
+    required: true,
+    options: [
+      { value: "0", label: "0 — Normal (uyku dahil)" },
+      { value: "5", label: "5 — Oryantasyon bozukluğu / letarji" },
+    ],
+  },
+];
+
+export const westleyCroupTool: CalculatorDefinition = {
+  id: "westley_croup",
+  code: "SKOR-02",
+  title: "Westley Krup Skoru",
+  shortTitle: "Westley Krup Skoru",
+  category: "emergency_scores",
+  categoryLabel: "Acil ve Skorlar",
+  summary: "Akut laringotrakeobronşitte (krup) 5 klinik bulgu üzerinden 0–17 puanlık şiddet değerlendirmesi.",
+  keywords: ["westley", "krup", "croup", "stridor", "laringotrakeobronşit", "solunum", "epiglottit"],
+  inputs,
+  formulaSummary: [
+    "Westley Skoru = Stridor (0–2) + Çekilme (0–3) + Hava girişi (0–2) + Siyanoz (0/4/5) + Bilinç (0/5) ∈ [0, 17]",
+    "Şiddet aralıkları: 0–2 Hafif · 3–7 Orta · 8–11 Ağır · 12–17 Solunum yetmezliği tehdidi",
+    "Güvenlik kuralı: Toplam skordan bağımsız olarak siyanoz (> 0) veya bilinç değişikliği (> 0) varlığı doğrudan kritik kırmızı uyarı tetikler.",
+  ],
+  validityAndLimits: [
+    "Stridor = 2 puanı hastaya steteskop yaklaştırmadan, istirahatte çıplak kulakla duyulan inspiratuvar stridoru ifade eder.",
+    "Atipik bulgularda (yüksek ateş, salya akması, toksik görünüm, hızlı kötüleşme veya ani başlangıç) epiglottit, bakteriyel trakeit ve yabancı cisim aspirasyonu ayırıcı tanısı mutlaka düşünülmelidir.",
+    "Şüpheli olgularda çocuğu ajite edecek girişimlerden (zorla yatırma, orofarenksi abeslang ile muayene) kaçınılmalıdır; ajitasyon hava yolu obstrüksiyonunu ağırlaştırabilir.",
+  ],
+  references: [
+    {
+      citation:
+        "Westley CR, Cotton EK, Brooks JG. Nebulized racemic epinephrine by IPPB for the treatment of croup: a double-blind study. Am J Dis Child. 1978;132(5):484–487.",
+      year: 1978,
+      doi: "10.1001/archpedi.1978.02120300044008",
+      pmid: "347921",
+    },
+  ],
+  validate: (raw) => validateInputs(inputs, raw),
+  compute: (canonical) => {
+    const stridor = Number(canonical.stridor);
+    const retractions = Number(canonical.retractions);
+    const airEntry = Number(canonical.airEntry);
+    const cyanosis = Number(canonical.cyanosis);
+    const consciousness = Number(canonical.consciousness);
+
+    const res = calculateWestleyCroup({ stridor, retractions, airEntry, cyanosis, consciousness });
+
+    const warnings: ClinicalWarning[] = [];
+    // K-E3: Siyanoz veya bilinç değişikliği toplam skordan bağımsız kritik kırmızı uyarı tetikler.
+    if (res.hasRedFlag) {
+      warnings.push({
+        id: "westley_red_flag",
+        severity: "critical",
+        title: "Siyanoz veya bilinç değişikliği mevcut!",
+        message:
+          "Solunum yorgunluğu nedeniyle stridor/çekilme azalmış olsa bile acil hava yolu değerlendirmesi, oksijen desteği ve nebülize epinefrin gerekir.",
+        includeInCopy: true,
+      });
+    }
+
+    if (res.total >= 12) {
+      warnings.push({
+        id: "westley_impending_failure",
+        severity: "critical",
+        title: "Westley ≥ 12 — Solunum yetmezliği tehdidi",
+        message:
+          "Acil yoğun bakım/hava yolu ekibi desteği, nebülize epinefrin ve sistemik kortikosteroid açısından acil müdahale gerekir.",
+        includeInCopy: true,
+      });
+    } else if (res.total >= 8) {
+      warnings.push({
+        id: "westley_severe",
+        severity: "critical",
+        title: "Ağır krup (Westley 8–11)",
+        message:
+          "Yakın monitörizasyon, nebülize epinefrin ve parenteral/oral deksametazon açısından acil klinik değerlendirme gerekir.",
+        includeInCopy: true,
+      });
+    } else if (res.total >= 3 && !res.hasRedFlag) {
+      warnings.push({
+        id: "westley_moderate",
+        severity: "warning",
+        title: "Orta krup (Westley 3–7)",
+        message: "Kortikosteroid tedavisi ve klinik gözlem (yanıta göre nebülize epinefrin) açısından değerlendirin.",
+      });
+    }
+
+    return {
+      metrics: [
+        {
+          id: "westleyTotal",
+          label: "Westley Krup Skoru",
+          valueText: `${res.total} / 17`,
+          sublabel: res.label,
+          primary: true,
+          tone: res.tone,
+          copyText: `${res.total}/17 (${res.label})`,
+        },
+        {
+          id: "westleySeverity",
+          label: "Klinik Şiddet",
+          valueText: res.hasRedFlag && res.total < 8 ? `${res.label} (Kırmızı bayrak)` : res.label,
+          tone: res.tone,
+          copyText: res.label,
+        },
+      ],
+      tables: [
+        {
+          caption: "Westley bileşen puanları",
+          columns: ["Bileşen", "Puan"],
+          rows: [
+            ["İnspiratuvar stridor", String(stridor)],
+            ["Göğüs duvarı çekilmesi", String(retractions)],
+            ["Hava girişi", String(airEntry)],
+            ["Siyanoz", String(cyanosis)],
+            ["Bilinç düzeyi", String(consciousness)],
+          ],
+        },
+      ],
+      visuals: [
+        {
+          kind: "gauge",
+          title: "Westley krup şiddet skalası (0–17)",
+          min: 0,
+          max: 17,
+          value: res.total,
+          valueLabel: `${res.total} / 17 (${res.shortLabel})`,
+          bands: [
+            { from: 0, to: 2, label: "Hafif (0–2)", tone: "success" },
+            { from: 2, to: 7, label: "Orta (3–7)", tone: "warning" },
+            { from: 7, to: 11, label: "Ağır (8–11)", tone: "critical" },
+            { from: 11, to: 17, label: "Yetmezlik tehdidi (12–17)", tone: "critical" },
+          ],
+          note: "Yüksek skor daha ağır üst hava yolu obstrüksiyonunu gösterir.",
+        },
+      ],
+      warnings,
+      steps: [
+        {
+          label: "Adım 1 — Üst Hava Yolu ve Solunum Çabası",
+          expression: `Stridor (${stridor}) + Çekilme (${retractions}) + Hava girişi (${airEntry})`,
+          resultText: `${stridor + retractions + airEntry} puan`,
+        },
+        {
+          label: "Adım 2 — Hipoksemi / Bilinç Bulguları",
+          expression: `Siyanoz (${cyanosis}) + Bilinç (${consciousness})`,
+          resultText: `${cyanosis + consciousness} puan`,
+        },
+        {
+          label: "Adım 3 — Toplam Westley Skoru",
+          expression: `${stridor} + ${retractions} + ${airEntry} + ${cyanosis} + ${consciousness}`,
+          resultText: `${res.total} / 17 (${res.label})`,
+        },
+      ],
+      summaryLine: `Westley Krup Skoru: ${res.total}/17 (${res.label} — Stridor: ${stridor}, Çekilme: ${retractions}, Hava: ${airEntry}, Siyanoz: ${cyanosis}, Bilinç: ${consciousness})`,
+    };
+  },
+};
