@@ -17,15 +17,12 @@ describe("updateCalculatorConfig (F7.4)", () => {
 
   it("admin protokol notunu kaydeder (kim, ne zaman), denetim kaydı düşer; boş not dokümanı siler", async () => {
     const res = await updateCalculatorConfig.run(
-      callableRequest(
-        { calculatorId: "calc_holliday_segar", protocolNote: "  Kurum sıvı protokolüne bakın.  " },
-        asAdmin()
-      )
+      callableRequest({ calculatorId: "holliday_segar", protocolNote: "  Kurum sıvı protokolüne bakın.  " }, asAdmin())
     );
     expect(CALLABLES.updateCalculatorConfig.response.parse(res)).toEqual({ saved: true, cleared: false });
-    const saved = await config("calc_holliday_segar");
+    const saved = await config("holliday_segar");
     expect(saved).toMatchObject({
-      calculatorId: "calc_holliday_segar",
+      calculatorId: "holliday_segar",
       protocolNote: "Kurum sıvı protokolüne bakın.",
       updatedBy: "admin",
       updatedByName: "Prof. Dr. Test admin",
@@ -34,10 +31,10 @@ describe("updateCalculatorConfig (F7.4)", () => {
     expect(await auditActions()).toContain("CALCULATOR_NOTE_UPDATED");
 
     const cleared = await updateCalculatorConfig.run(
-      callableRequest({ calculatorId: "calc_holliday_segar", protocolNote: "   " }, asAdmin())
+      callableRequest({ calculatorId: "holliday_segar", protocolNote: "   " }, asAdmin())
     );
     expect(cleared).toEqual({ saved: true, cleared: true });
-    expect(await config("calc_holliday_segar")).toBeUndefined();
+    expect(await config("holliday_segar")).toBeUndefined();
     expect(await auditActions()).toContain("CALCULATOR_NOTE_CLEARED");
   });
 
@@ -46,7 +43,7 @@ describe("updateCalculatorConfig (F7.4)", () => {
       (
         await errorOf(
           updateCalculatorConfig.run(
-            callableRequest({ calculatorId: "calc_holliday_segar", protocolNote: "x" }, asMember("r1"))
+            callableRequest({ calculatorId: "holliday_segar", protocolNote: "x" }, asMember("r1"))
           )
         )
       ).code
@@ -58,11 +55,11 @@ describe("updateCalculatorConfig (F7.4)", () => {
     expect(unknown.message).toContain("Hesaplayıcı bulunamadı.");
     const long = await errorOf(
       updateCalculatorConfig.run(
-        callableRequest({ calculatorId: "calc_holliday_segar", protocolNote: "a".repeat(2001) }, asAdmin())
+        callableRequest({ calculatorId: "holliday_segar", protocolNote: "a".repeat(2001) }, asAdmin())
       )
     );
     expect(long).toMatchObject({ code: "invalid-argument" });
-    expect(await config("calc_holliday_segar")).toBeUndefined();
+    expect(await config("holliday_segar")).toBeUndefined();
     expect(await auditActions()).not.toContain("CALCULATOR_NOTE_UPDATED");
   });
 });

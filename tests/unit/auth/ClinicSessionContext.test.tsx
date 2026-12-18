@@ -113,11 +113,11 @@ describe("ClinicSessionContext (F13.4: async yarış + F16.1: favoriler)", () =>
     act(() => {
       void fb.snapshotListener!(
         profile("Dr. Ayşe", {
-          favoriteCalculators: ["calc_holliday_segar", "emekli_id", 42, "calc_holliday_segar", "calc_bsa_schwartz"],
+          favoriteCalculators: ["holliday_segar", "emekli_id", 42, "holliday_segar", "bsa_costeff"],
         })
       );
     });
     await act(async () => tokens[1].resolve());
-    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:calc_holliday_segar,calc_bsa_schwartz");
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:holliday_segar,bsa_costeff");
   });
 });

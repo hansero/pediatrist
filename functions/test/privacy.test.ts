@@ -127,14 +127,12 @@ describe("deleteMember (F9.1)", () => {
       .doc("materials/m2")
       .set({ title: "Kılavuz", status: "published", uploadedBy: "admin2", uploadedByName: "Prof. Dr. Test admin2" });
     await db()
-      .doc("calculators_config/calc_holliday_segar")
+      .doc("calculators_config/holliday_segar")
       .set({ protocolNote: "x", updatedBy: "admin2", updatedByName: "Prof. Dr. Test admin2" });
     const res = await deleteMember.run(callableRequest({ targetUid: "admin2" }, asAdmin()));
     expect(res.anonymized.authoredItems).toBe(2);
     expect((await db().doc("materials/m2").get()).data()?.uploadedByName).toBe(DELETED_MEMBER_NAME);
-    expect((await db().doc("calculators_config/calc_holliday_segar").get()).data()?.updatedByName).toBe(
-      DELETED_MEMBER_NAME
-    );
+    expect((await db().doc("calculators_config/holliday_segar").get()).data()?.updatedByName).toBe(DELETED_MEMBER_NAME);
   });
 
   it("kendi hesabını silemez; hekim silemez; olmayan üye bulunamadı; yarım kalmış silme yeniden çalıştırılabilir", async () => {

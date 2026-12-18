@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
-import { defineConfig, devices } from "@playwright/test";
+import { chromium, defineConfig, devices } from "@playwright/test";
 
 /**
  * E2E testleri ÜRETİM derlemesine (next build + next start) karşı, emülatörlerle çalışır.
@@ -13,6 +13,13 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const PORT = 3100;
 const emulatorEnv = parseEnv(readFileSync(path.join(__dirname, ".env.development"), "utf8")) as Record<string, string>;
+const FALLBACK_BROWSERS = [
+  "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "/opt/pw-browsers/chromium",
+];
+const localBrowser =
+  !process.env.CI && !existsSync(chromium.executablePath()) ? FALLBACK_BROWSERS.find((p) => existsSync(p)) : undefined;
 
 export default defineConfig({
   testDir: "e2e",
@@ -27,6 +34,7 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "off",
     screenshot: "only-on-failure",
+    ...(localBrowser ? { launchOptions: { executablePath: localBrowser } } : {}),
   },
   projects: [
     { name: "masaustu", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },

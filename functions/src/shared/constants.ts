@@ -87,18 +87,22 @@ export const DEFAULT_REVEAL_POLICY: RevealPolicy = "after_close";
 /** Silinen üyenin kayıtlarda (sınav girişimi, yoklama, içerik imzası) adının yerine yazılan metin. */
 export const DELETED_MEMBER_NAME = "Silinmiş üye";
 
-// --- Hesaplayıcılar (D8) ---------------------------------------------------
+// --- Hesaplayıcılar (D30, F16.3) -------------------------------------------
 
 /**
- * Planlanan pediatri hesaplayıcılarının kimlikleri (F7.4). Formül motoru bu revizyonda yok (D8); kimlikler
- * `calculators_config/{id}` protokol notlarının anahtarıdır ve istemci kataloğu bunlara bağlıdır.
+ * Aktif pediatri hesaplayıcılarının kimlikleri (F16.3, D30). `calculators_config/{id}` protokol notlarının,
+ * `users/{uid}.favoriteCalculators` favori listesinin ve istemci kataloğunun tek kimlik kaynağıdır.
  */
 export const CALCULATOR_IDS = [
-  "calc_holliday_segar",
-  "calc_bsa_schwartz",
-  "calc_pals_emergency",
-  "calc_neonatal_bilirubin",
-  "calc_growth_clinical_scores",
+  "bsa_costeff",
+  "bsa_mosteller",
+  "corrected_age",
+  "holliday_segar",
+  "dehydration_fluid",
+  "schwartz_egfr",
+  "pediatric_gcs",
+  "westley_croup",
+  "apgar_score",
 ] as const;
 export type CalculatorId = (typeof CALCULATOR_IDS)[number];
 

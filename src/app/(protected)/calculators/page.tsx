@@ -1,10 +1,10 @@
 "use client";
 
-import { Calculators } from "@/components/calculators/Calculators";
+import { CalculatorsWorkspace } from "@/components/calculators/CalculatorsWorkspace";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useClinicSession } from "@/lib/auth/ClinicSessionContext";
 
-/** Pediatri hesaplayıcıları (F7.4, D8): planlanan araçlar ve kliniğin protokol notları; hesaplama yok. */
+/** Pediatri hesaplayıcıları (F16.3, D30): 9 doğrulanmış atomik klinik araç, referanslar ve kurum protokol notları. */
 export default function CalculatorsPage() {
   const { session } = useClinicSession();
   if (!session) return null;
@@ -12,13 +12,9 @@ export default function CalculatorsPage() {
     <>
       <PageHeader
         title="Pediatri hesaplayıcıları"
-        description={
-          session.role === "admin"
-            ? "Planlanan hesaplayıcılar ve her biri için kliniğin protokol notu."
-            : "Planlanan hesaplayıcılar ve kliniğin protokol notları."
-        }
+        description="Doğrulanmış pediatrik klinik hesaplayıcılar, referanslar ve kurum protokol notları."
       />
-      <Calculators isAdmin={session.role === "admin"} />
+      <CalculatorsWorkspace isAdmin={session.role === "admin"} favoriteIds={session.favoriteCalculators} />
     </>
   );
 }

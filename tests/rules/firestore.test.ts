@@ -128,7 +128,7 @@ describe("kimlik ve üyelik durumu (doküman yetkinin kaynağıdır)", () => {
       as(resident)
         .collection("users")
         .doc(resident.uid)
-        .update({ favoriteCalculators: ["calc_holliday_segar"] })
+        .update({ favoriteCalculators: ["holliday_segar"] })
     );
     await assertFails(as(pending).collection("users").doc(pending.uid).update({ status: "active" }));
     await assertFails(as(admin).collection("users").doc(other.uid).update({ status: "suspended" }));

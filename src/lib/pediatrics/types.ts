@@ -1,22 +1,10 @@
+import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/**
- * Faz 1 pediatri hesaplama motorunun 9 atomik araç kimliği.
- * Not: `functions/src/shared/constants.ts › CALCULATOR_IDS` F16.3'te atomik olarak bu listeye geçirilir (`K-F1`).
- */
-export const PEDIATRIC_CALCULATOR_IDS = [
-  "bsa_costeff",
-  "bsa_mosteller",
-  "corrected_age",
-  "holliday_segar",
-  "dehydration_fluid",
-  "schwartz_egfr",
-  "pediatric_gcs",
-  "westley_croup",
-  "apgar_score",
-] as const;
+/** Faz 1 pediatri hesaplama motorunun 9 atomik araç kimliği (`@shared/constants` tek kaynaktır). */
+export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
-export type PediatricCalculatorId = (typeof PEDIATRIC_CALCULATOR_IDS)[number];
+export type PediatricCalculatorId = CalculatorId;
 
 export type CalculatorCategory = "anthropometry" | "fluids" | "nephrology" | "neonatology" | "emergency_scores";
 

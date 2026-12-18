@@ -1,0 +1,220 @@
+"use client";
+
+import { useId } from "react";
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { Field } from "@/components/ui/Field";
+import { cx } from "@/components/ui/cx";
+import type { CalculatorDefinition, RawInputValues } from "@/lib/pediatrics";
+
+export interface CalculatorInputFormProps {
+  tool: CalculatorDefinition;
+  rawValues: RawInputValues;
+  touched: Record<string, boolean>;
+  fieldErrors: Record<string, string>;
+  formError?: string;
+  onChangeValue: (fieldId: string, raw: string) => void;
+  onChangeUnit: (fieldId: string, unitId: string) => void;
+  onBlurField: (fieldId: string) => void;
+  onReset: () => void;
+}
+
+/**
+ * Girdi Ekranı (F16.3): `InputFieldDef` tanımından form üretir; Türkçe virgül/nokta kabulü,
+ * alan içi birim anahtarı ve erişilebilir `<fieldset>`/`<legend>` skor grupları sunar.
+ */
+export function CalculatorInputForm({
+  tool,
+  rawValues,
+  touched,
+  fieldErrors,
+  formError,
+  onChangeValue,
+  onChangeUnit,
+  onBlurField,
+  onReset,
+}: CalculatorInputFormProps) {
+  const baseId = useId();
+
+  return (
+    <Card
+      title="Girdi parametreleri"
+      headingLevel={3}
+      actions={
+        <Button size="sm" variant="secondary" onClick={onReset}>
+          Girdileri temizle
+        </Button>
+      }
+    >
+      <div className="calc-form-stack">
+        {formError && <Alert tone="critical">{formError}</Alert>}
+        {tool.inputs.map((field) => {
+          const entry = rawValues[field.id] ?? { raw: "" };
+          const hasValue = entry.raw.trim() !== "";
+          const error =
+            Boolean(fieldErrors[field.id]) && (Boolean(touched[field.id]) || hasValue)
+              ? fieldErrors[field.id]
+              : undefined;
+
+          if (field.kind === "number") {
+            const activeUnitId = entry.unitId ?? field.defaultUnitId ?? field.units?.[0]?.id;
+            return (
+              <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+                {(p) => (
+                  <div className="calc-input-row">
+                    <input
+                      {...p}
+                      type="text"
+                      inputMode={field.integerOnly ? "numeric" : "decimal"}
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      placeholder={field.placeholder}
+                      className="form-input calc-mono-input"
+                      value={entry.raw}
+                      onChange={(e) => onChangeValue(field.id, e.target.value)}
+                      onBlur={() => onBlurField(field.id)}
+                    />
+                    {field.units && field.units.length > 1 ? (
+                      <div className="calc-unit-switch" role="group" aria-label={`${field.label} birimi`}>
+                        {field.units.map((unit) => {
+                          const selected = activeUnitId === unit.id;
+                          return (
+                            <button
+                              key={unit.id}
+                              type="button"
+                              className={cx("calc-unit-btn", selected && "active")}
+                              aria-pressed={selected}
+                              onClick={() => onChangeUnit(field.id, unit.id)}
+                            >
+                              {unit.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <span className="calc-unit-static">{field.units?.[0]?.label ?? field.canonicalUnit}</span>
+                    )}
+                  </div>
+                )}
+              </Field>
+            );
+          }
+
+          if (field.kind === "date") {
+            return (
+              <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+                {(p) => (
+                  <input
+                    {...p}
+                    type="date"
+                    className="form-input"
+                    value={entry.raw}
+                    onChange={(e) => onChangeValue(field.id, e.target.value)}
+                    onBlur={() => onBlurField(field.id)}
+                  />
+                )}
+              </Field>
+            );
+          }
+
+          if (field.kind === "select") {
+            const options = field.optionsFor ? field.optionsFor(rawValues) : field.options;
+            return (
+              <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+                {(p) => (
+                  <select
+                    {...p}
+                    className="form-select"
+                    value={entry.raw}
+                    onChange={(e) => onChangeValue(field.id, e.target.value)}
+                    onBlur={() => onBlurField(field.id)}
+                  >
+                    <option value="">Seçiniz…</option>
+                    {options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            );
+          }
+
+          // O-01 & O-12: Segmented skor grupları `<fieldset>` + `<legend>` ile bağlanır.
+          const options = field.optionsFor ? field.optionsFor(rawValues) : field.options;
+          const hintId = field.hint ? `${baseId}-${field.id}-hint` : undefined;
+          const errId = error ? `${baseId}-${field.id}-err` : undefined;
+          const describedBy = [hintId, errId].filter(Boolean).join(" ") || undefined;
+
+          return (
+            <fieldset key={field.id} className="calc-segmented-fieldset" aria-describedby={describedBy}>
+              <legend className="form-label">
+                {field.label}
+                {field.required && (
+                  <span className="ui-required" aria-hidden="true">
+                    {" "}
+                    *
+                  </span>
+                )}
+              </legend>
+
+              {field.required ? (
+                <div className="calc-segmented-grid">
+                  {options.map((opt) => {
+                    const checked = entry.raw === opt.value;
+                    return (
+                      <label key={opt.value} className={cx("calc-seg-option", checked && "active")}>
+                        <input
+                          type="radio"
+                          className="sr-only"
+                          name={`${baseId}-${field.id}`}
+                          value={opt.value}
+                          checked={checked}
+                          required
+                          onChange={() => onChangeValue(field.id, opt.value)}
+                          onBlur={() => onBlurField(field.id)}
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="calc-segmented-row" role="group" aria-label={field.label}>
+                  {options.map((opt) => {
+                    const pressed = entry.raw === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        className={cx("calc-seg-btn", pressed && "active")}
+                        aria-pressed={pressed}
+                        onClick={() => onChangeValue(field.id, pressed ? "" : opt.value)}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {field.hint && (
+                <p id={hintId} className="ui-field-hint">
+                  {field.hint}
+                </p>
+              )}
+              {error && (
+                <p id={errId} className="ui-field-error">
+                  {error}
+                </p>
+              )}
+            </fieldset>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}

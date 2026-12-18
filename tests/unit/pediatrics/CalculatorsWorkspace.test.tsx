@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "@/components/ui/Toast";
+import type { CalculatorNote } from "@/lib/pediatrics/config";
+
+const h = vi.hoisted(() => ({
+  notes: new Map<string, CalculatorNote>(),
+  updateCalculatorFavorites: vi.fn(),
+  updateCalculatorConfig: vi.fn(),
+  writeText: vi.fn(),
+}));
+
+vi.mock("@/lib/pediatrics/config", () => ({
+  useCalculatorNotes: () => ({ status: "ready", data: h.notes, error: null }),
+}));
+
+vi.mock("@/lib/firebase/callables", () => ({
+  updateCalculatorFavorites: (...args: unknown[]) => h.updateCalculatorFavorites(...args),
+  updateCalculatorConfig: (...args: unknown[]) => h.updateCalculatorConfig(...args),
+}));
+
+const { CalculatorsWorkspace } = await import("@/components/calculators/CalculatorsWorkspace");
+
+function renderWorkspace(props: { isAdmin?: boolean; favoriteIds?: Array<"bsa_costeff" | "holliday_segar"> } = {}) {
+  return render(
+    <ToastProvider>
+      <CalculatorsWorkspace isAdmin={props.isAdmin ?? false} favoriteIds={props.favoriteIds ?? []} />
+    </ToastProvider>
+  );
+}
+
+beforeEach(() => {
+  h.notes = new Map();
+  h.updateCalculatorFavorites.mockReset();
+  h.updateCalculatorConfig.mockReset();
+  h.writeText.mockReset().mockResolvedValue(undefined);
+  window.history.replaceState(null, "", "/calculators");
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes("min-width: 960px"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+  Object.defineProperty(navigator, "clipboard", {
+    writable: true,
+    value: { writeText: h.writeText },
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("CalculatorsWorkspace (F16.3)", () => {
+  it("canlı hesaplama yapar, geçersiz girdide eski çıktıyı temizler ve araç değişiminde girdileri sıfırlar", () => {
+    renderWorkspace();
+
+    const weightInput = screen.getByRole("textbox", { name: /Vücut ağırlığı/ });
+    fireEvent.change(weightInput, { target: { value: "12,5" } });
+    expect(screen.getByText("0,56")).toBeTruthy();
+
+    // Geçersiz değer (0) girilince eski çıktı anında temizlenir ve alan hatası görünür
+    fireEvent.change(weightInput, { target: { value: "0" } });
+    expect(screen.queryByText("0,56")).toBeNull();
+    expect(screen.getByText("Hesaplama bekleniyor")).toBeTruthy();
+    expect(screen.getByText(/değerinden büyük olmalıdır/)).toBeTruthy();
+
+    // Geçerli değer sonrası Referans sekmesinde canlı adım çözümü ve geri dönüşte girdi koruması
+    fireEvent.change(weightInput, { target: { value: "12" } });
+    expect(screen.getByText("0,54")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Referans" }));
+    expect(screen.getByText("(4 × 12) + 7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Hesapla" }));
+    expect((screen.getByRole("textbox", { name: /Vücut ağırlığı/ }) as HTMLInputElement).value).toBe("12");
+
+    // Başka araca geçip geri dönünce önceki girdi tamamen sıfırlanır (RAM izolasyonu)
+    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
+    fireEvent.click(within(sidebar).getByRole("button", { name: /Holliday-Segar İdame/ }));
+    fireEvent.click(within(sidebar).getByRole("button", { name: /VYA — Costeff/ }));
+    expect((screen.getByRole("textbox", { name: /Vücut ağırlığı/ }) as HTMLInputElement).value).toBe("");
+    expect(screen.queryByText("0,54")).toBeNull();
+  });
+
+  it("2 düzeyli kopyalama: Westley kritik uyarısını klinik özete ekler ve tekil metrik kopyalar", async () => {
+    renderWorkspace();
+    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
+    fireEvent.click(within(sidebar).getByRole("button", { name: /Westley Krup Skoru/ }));
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /İnspiratuvar stridor/ })).getByRole("radio", { name: /0 — Yok/ })
+    );
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Göğüs duvarı çekilmesi/ })).getByRole("radio", { name: /0 — Yok/ })
+    );
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Hava girişi/ })).getByRole("radio", { name: /0 — Normal/ })
+    );
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Siyanoz/ })).getByRole("radio", { name: /4 — Ajitasyonla/ })
+    );
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Bilinç düzeyi/ })).getByRole("radio", { name: /0 — Normal/ })
+    );
+
+    expect(screen.getByText("4 / 17")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Klinik özeti kopyala" }));
+    });
+    expect(h.writeText).toHaveBeenCalledTimes(1);
+    expect(h.writeText.mock.calls[0][0]).toContain("Westley Krup Skoru: 4/17");
+    expect(h.writeText.mock.calls[0][0]).toContain("[UYARI: Siyanoz veya bilinç değişikliği mevcut!");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Kopyala \(Westley Krup Skoru\)/ }));
+    });
+    expect(h.writeText).toHaveBeenCalledTimes(2);
+    expect(h.writeText.mock.calls[1][0]).toBe("4/17 (Orta krup)");
+  });
+
+  it("favori düğmesi pending süresince çift tıklamayı engeller ve sunucu yanıtını bekler", async () => {
+    let resolveFav!: (val: { favoriteIds: string[] }) => void;
+    h.updateCalculatorFavorites.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFav = resolve;
+        })
+    );
+
+    renderWorkspace();
+    const favBtn = screen.getByRole("button", { name: "☆ Favoriye ekle" });
+    fireEvent.click(favBtn);
+    fireEvent.click(favBtn);
+
+    expect(h.updateCalculatorFavorites).toHaveBeenCalledTimes(1);
+    expect(favBtn.getAttribute("aria-busy")).toBe("true");
+
+    await act(async () => {
+      resolveFav({ favoriteIds: ["bsa_costeff"] });
+    });
+    expect(screen.getByText("Favorilere eklendi.")).toBeTruthy();
+  });
+});
