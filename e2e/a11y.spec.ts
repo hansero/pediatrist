@@ -34,6 +34,26 @@ test("hekim sayfaları", async ({ page }) => {
     await page.goto(path);
     await check(page, `hekim ${path}`);
   }
+
+  // Aktif hesaplama çıktısı (uyarı, metrik kartları, DataTable, SVG) ve Referans sekmesi denetimi (F16.4)
+  await page.goto("/calculators");
+  const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
+  if (await backBtn.isVisible().catch(() => false)) {
+    await backBtn.click();
+  }
+  await page
+    .locator(".calc-sidebar")
+    .getByRole("button", { name: /Dehidratasyon Sıvı/ })
+    .first()
+    .click();
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("10");
+  await page.getByRole("textbox", { name: /Tahmini dehidratasyon yüzdesi/ }).fill("5");
+  await page.getByRole("textbox", { name: /Serum sodyum/ }).fill("156");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("72,9");
+  await check(page, "hekim /calculators › aktif hesaplama (Hesapla)");
+
+  await page.getByRole("tab", { name: "Referans" }).click();
+  await check(page, "hekim /calculators › Referans");
 });
 
 test("eğitim sorumlusu sayfaları ve sekmeleri", async ({ page }) => {

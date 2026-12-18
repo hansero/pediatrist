@@ -129,7 +129,7 @@ Temel ilkeler (ayrıntısı [`CLAUDE.md`](CLAUDE.md) ve `REVISION_PLAN.md` §3 k
 
 ## Bilinen sınırlar
 
-- Hesaplayıcılarda formül motoru yoktur (bilinçli karar: klinik doğrulama gerektirir).
+- Hesaplayıcılar modülünde Faz 1'in 9 kapalı formüllü/skorlu aracı (`VYA Costeff/Mosteller`, `Düzeltilmiş Yaş`, `Holliday-Segar`, `Dehidratasyon Sıvı`, `Bedside Schwartz eGFR`, `pGKS`, `Westley Krup`, `Apgar`) aktiftir (`D30`, F16); PALS resüsitasyon dozları, AAP 2022 bilirubin eşikleri ve WHO/Neyzi LMS persentilleri Faz 2 kapsamındadır.
 - KVKK aydınlatma metni kurumun hukuk birimince onaylanana kadar "taslak" olarak işaretlidir.
 - Dağıtım, alarm, yedekleme ve otomatik silme (TTL) adımları gerçek bir projede henüz denenmemiştir.
 - Sunucu tarafı sayfa koruması (oturum çerezi) yoktur; veriler kurallar ve Cloud Functions ile korunur.

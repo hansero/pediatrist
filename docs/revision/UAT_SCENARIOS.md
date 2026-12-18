@@ -397,12 +397,15 @@ katılım duruyor ama ad yerine "Silinmiş üye" yazıyor; mazeret notu silinmi�
 
 Sonuç: ☐ G ☐ K ☐ A — Not:
 
-### E7. Hesaplayıcılar sayfası — eğitim sorumlusu + hekim
+### E7. ⚠ Hesaplayıcılar sayfası — eğitim sorumlusu + hekim (bilgisayar ve telefon)
 
-1. Eğitim sorumlusu bir hesaplayıcıya protokol notu eklesin; hekim sayfayı açık tutsun.
+1. Hekim hesabıyla Hesaplayıcılar sayfasını açın; arama kutusuna `"vya"` ve kategori çiplerinden `"Nefroloji"`yi deneyin.
+2. `Bedside Schwartz eGFR` aracında birimi `µmol/L` yapıp virgüllü değer (`53,04`) girin; ardından `0` yazın.
+3. `Dehidratasyon Sıvı` (Na `156`) ve `Westley Krup Skoru` (`Siyanoz: 4`, diğerleri `0`) ile kritik uyarıları, SVG görselleri ve **"Klinik özeti kopyala"** çıktısını inceleyin; başka araca geçip geri dönün.
+4. `Referans` sekmesinde canlı adım adım çözümü ve bilimsel kaynakları inceleyin; bir aracı favoriye ekleyip sayfayı yenileyin.
+5. Eğitim sorumlusu `Holliday-Segar İdame Sıvısı` › `Referans` sekmesinden protokol notu eklesin; hekim açık ekranda `Hesapla` şeridini ve `Notu gör` bağlantısını izlesin.
 
-**Beklenen:** Sayfa hesaplama yapılmadığını açıkça söylüyor; hiçbir yerde çalışan bir doz hesabı ya da "etkin"
-güvenlik kilidi izlenimi yok. Not hekimin ekranında yenilemeden beliriyor.
+**Beklenen:** Katalogda 9 çalışan araç var ("Yakında" yer tutucusu yok); mobilde önce liste açılıyor ve yana kayma yok. `0` girilince eski sonuç anında siliniyor ve Türkçe hata çıkıyor. Kritik uyarılarda kırmızı şerit ve kopyalanan özette `[UYARI: ...]` satırı yer alıyor. Başka araca geçip dönünce girdiler sıfırlanıyor. Favori yıldızı yenilemeden sonra korunuyor; protokol notu hekimin ekranında yenilemeden beliriyor.
 
 Sonuç: ☐ G ☐ K ☐ A — Not:
 

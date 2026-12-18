@@ -133,3 +133,87 @@ test("9 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protok
   await doctorCtx.close();
   await adminCtx.close();
 });
+
+test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç değişiminde RAM sıfırlama", async ({ page }) => {
+  await loginAs(page, ACCOUNTS.asistan2);
+  await page.goto("/calculators");
+
+  const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
+  if (await backBtn.isVisible().catch(() => false)) {
+    await backBtn.click();
+  }
+
+  // 1) Arama ve kategori süzgeci
+  const sidebar = page.locator(".calc-sidebar");
+  const searchBox = sidebar.getByRole("searchbox", { name: "Ara" });
+  await searchBox.fill("vya");
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(2);
+
+  await searchBox.fill("olmayan_terim");
+  await expect(sidebar.getByText("Eşleşen araç bulunamadı")).toBeVisible();
+  await sidebar.getByRole("button", { name: "Süzgeci temizle" }).click();
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(9);
+
+  await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(1);
+  await expect(sidebar.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
+  await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(9);
+  await expectNoHorizontalOverflow(page);
+
+  // 2) Dehidratasyon Sıvı: kritik hipernatremi uyarısı, StackedBar SVG ve [UYARI:] özeti
+  await selectTool(page, "Dehidratasyon Sıvı");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("12");
+  await page.getByRole("textbox", { name: /Tahmini dehidratasyon yüzdesi/ }).fill("10");
+  await page.getByRole("textbox", { name: /Serum sodyum/ }).fill("156");
+  await expect(page.getByRole("alert").filter({ hasText: "Hipernatremik dehidratasyon" })).toBeVisible();
+  await expect(page.locator("svg[role='img']").first()).toBeVisible();
+  await expect(page.locator(".calc-summary-preview")).toContainText("[UYARI:");
+  await expectNoHorizontalOverflow(page);
+
+  // 3) Westley Krup Skoru: düşük toplam skorda siyanoz bağımsız kırmızı bayrağı (K-E3) ve RangeGauge SVG
+  await selectTool(page, "Westley Krup Skoru");
+  await page
+    .getByRole("group", { name: /İnspiratuvar stridor/ })
+    .locator("label")
+    .filter({ hasText: "0 — Yok" })
+    .click();
+  await page
+    .getByRole("group", { name: /Göğüs duvarı çekilmesi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Yok" })
+    .click();
+  await page
+    .getByRole("group", { name: /Hava girişi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Normal" })
+    .click();
+  await page
+    .getByRole("group", { name: /Siyanoz/ })
+    .locator("label")
+    .filter({ hasText: "4 — Ajitasyonla" })
+    .click();
+  await page
+    .getByRole("group", { name: /Bilinç düzeyi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Normal" })
+    .click();
+
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("4 / 17");
+  await expect(page.getByRole("alert").filter({ hasText: "Siyanoz veya bilinç değişikliği mevcut!" })).toBeVisible();
+  await expect(page.locator("svg[role='img']").first()).toBeVisible();
+  await expect(page.locator(".calc-summary-preview")).toContainText("[UYARI: Siyanoz veya bilinç değişikliği mevcut!");
+  await expectNoHorizontalOverflow(page);
+
+  // 4) Araç değişiminde RAM sıfırlama ve hasta verisinin URL'ye yazılmaması
+  await selectTool(page, "VYA — Costeff");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("12,5");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("0,56");
+  expect(page.url()).not.toContain("12,5");
+  expect(page.url()).not.toContain("weight");
+
+  await selectTool(page, "Holliday-Segar İdame");
+  await selectTool(page, "VYA — Costeff");
+  await expect(page.getByRole("textbox", { name: /Vücut ağırlığı/ })).toHaveValue("");
+  await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
+});

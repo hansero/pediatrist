@@ -121,7 +121,7 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 | F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | ✅ | (yeni talep) |
 | F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ✅ | (yeni talep) |
 | F16.3 | Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü | L | ✅ | (yeni talep) |
-| F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ⬜ | (yeni talep) |
+| F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ✅ | (yeni talep) |
 
 ---
 
@@ -130,15 +130,15 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 > Her oturum sonunda **üzerine yazılır**. Kısa ve tam olarak eyleme dönük olmalı.
 
 - **Tarih:** 2026-12-18
-- **Son tamamlanan adım:** F16.3 (atomik `CALCULATOR_IDS` geçişi, Master-Detail hesaplayıcı arayüzü, 3 ekran, saf SVG görseller ve test göçü).
-- **Doğrulama:** `format:check`, `lint` (0 uyarı), `typecheck`, `check:no-mock`, `test:unit` (46 dosya / 338 test; `CalculatorsWorkspace.test.tsx` +3 ve `contrast.test.ts` token bütünlüğü), `test:rules` (2 dosya / 59 test), `test:functions` (9 dosya / 113 test), `e2e/calculators.spec.ts` + `e2e/a11y.spec.ts` (10/10 — `masaustu` + `telefon`), `npm run build` ve `npm --prefix functions run build` yeşil.
-- **Devam eden adım:** F16.4 (`⬜` — genişletilmiş E2E, a11y, `Plan.MD`, `UAT_SCENARIOS.md`, `TRACEABILITY.md` güncellemeleri ve tam e2e paketi).
+- **Son tamamlanan adım:** F16.4 (genişletilmiş hesaplayıcı E2E, aktif hesaplayıcı & `Referans` axe denetimi, belgeler/UAT güncellemeleri ve `quiz-exam.spec.ts` stabilizasyonu — F16 Pediatri Hesaplamaları Modülü Faz 1 tamamlandı).
+- **Doğrulama:** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + testler), `check:no-mock`, `test:unit` (46 dosya / 338 test), `test:rules` (2 dosya / 59 test), `test:functions` (9 dosya / 113 test), tam `test:e2e` (119 geçti + 5 bilinçli atlanan), `npm run build` ve `npm --prefix functions run build` yeşil.
+- **Devam eden adım:** Yok (`F0`–`F16` Faz 1 tüm adımlar `✅`).
 - **Sıradaki iş:**
-  1. **`F16.4`**'ü uygula: genişletilmiş `e2e/calculators.spec.ts` (dehidratasyon kritik Na uyarısı, Westley kırmızı bayrak/kopyalama, pGKS/Apgar/Düzeltilmiş yaş akışları, arama/kategori süzme, araç değişiminde sıfırlama), `e2e/a11y.spec.ts` aktif hesaplayıcı & `Referans` sekmesi denetimi, `Plan.MD`, `UAT_SCENARIOS.md`, `TRACEABILITY.md` ve `README.md` (varsa) güncellemeleri, ardından tam doğrulama (`npm run test:e2e` dahil).
-  4. F16 dışında kullanıcı tarafında bekleyenler:
+  - İsteğe bağlı Faz 2: PALS resüsitasyon dozları, AAP 2022 Bilirubin ve WHO/Neyzi LMS persentil araçları ([`docs/calculation_module_plan.md`](../calculation_module_plan.md) §6 Faz 2).
+  - Kullanıcı tarafında bekleyenler:
      - Staging: eski cihaz verisinin temizliği (`scripts/remove-attendance-device-data.ts`), `storage-cors.example.json` → `cors.json` → kovaya uygula (DEPLOY 1.1.7), canlı reCAPTCHA ile CSP kontrolü (STAGING C5).
      - KVKK 1.2 hukuk onayı (`KVKK_NOTICE_APPROVED`).
-     - UAT: önce ⚠ senaryolar; C6 (sınav önizlemesi), D2 (materyal araması dahil) ve E4.2 (MFA kurmamış üyenin onay akışı).
+     - UAT: önce ⚠ senaryolar; `E7` (yeni 9 aktif hesaplayıcı, mobilde liste-önce, kritik uyarı/kopyalama ve canlı protokol notu), `C6` (sınav önizlemesi), `D2` (materyal araması dahil) ve `E4.2` (MFA kurmamış üyenin onay akışı).
   - Dış denetimden bilinçli olarak yapılmayanlar (gerekçe `EXTERNAL_AUDIT_2026-11-14.md`): #1, #2, #4, #16 (operasyon/hukuk), #9, #15 (yanlış bulgu), #12 (D8 → D30 ile ele alındı), #17 (ertelendi).
 - **Not (e2e):** `npm run test:e2e -- <playwright argümanı>` argümanı Playwright'a değil `firebase emulators:exec`'e geçirir (hata: `unknown option`). Argüman gerekiyorsa: `npm --prefix functions run build && node scripts/firebase.mjs emulators:exec --only auth,firestore,storage,functions --project demo-pediatrist "npm run seed && npx playwright test <argümanlar>"`. Testler ortak hesapları paylaştığı için `--workers` artırılmaz.
 - **Ortamı çalıştırma:** `npm run emulators` → `npm run seed` → `npm run dev`; testler: `npm run test:rules | test:functions | test:e2e`.
@@ -1873,6 +1873,12 @@ Tam mimari tasarım, klinik formüller, test vektörleri ve konsensus kararları
 
 #### F16.4 Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler (M)
 - **Kapsam:** Genişletilmiş `e2e/calculators.spec.ts`, `e2e/a11y.spec.ts`, `Plan.MD`, `UAT_SCENARIOS.md`, `TRACEABILITY.md` güncellemeleri ve tüm kabul kapıları (tam e2e dahil).
+- **✅ Uygulanan F16.4:**
+  - `e2e/calculators.spec.ts`: arama/kategori süzgeci (`"vya"`, boş durum temizleme, `"Nefroloji"`/`"Tümü"`), `Dehidratasyon Sıvı` kritik hipernatremi uyarısı + `StackedBarVisual` SVG + `[UYARI:]` özeti, `Westley Krup Skoru` `K-E3` düşük skorda siyanoz kırmızı bayrağı + `RangeGaugeVisual` SVG, araç değişiminde RAM sıfırlama ve hasta verisinin URL'ye yazılmaması + masaüstü/telefon yatay taşma denetimi eklendi.
+  - `e2e/a11y.spec.ts`: `"hekim sayfaları"` senaryosuna aktif hesaplama (`Dehidratasyon Sıvı` kritik hipernatremi çıktısı, `DataTable` ve SVG) ve `Referans` sekmesi `axe-core` WCAG 2.1 A/AA denetimi eklendi (`masaustu` + `telefon`).
+  - `e2e/quiz-exam.spec.ts`: soru geçişindeki ilk `saveAttemptDraft` cold-start kaydının tamamlanmasını bekleyerek ardından yazılan `"krup"` metninin debounce bekleme durumunun deterministik sınanması sağlandı.
+  - **Belgeler:** `Plan.MD` (`2026-12-18`, §0 `D8 → D30`, §4 Modül 2, §5 `calculators_config`, §8 durum ve Faz 2), `README.md` (`Bilinen sınırlar`), `docs/revision/UAT_SCENARIOS.md` (`E7` `⚠` yeni 9 araç ve mobil akışla güncellendi), `docs/revision/TRACEABILITY.md` (§3, §11, yeni `§13 Pediatri hesaplamaları modülü`, `Açık kalanlar` Faz 2).
+  - **Doğrulandı (2026-12-18):** `format:check`, `lint` (0 uyarı), `typecheck` (Next + functions + testler), `check:no-mock`, `test:unit` (46 dosya / 338 test), `test:rules` (2 dosya / 59 test), `test:functions` (9 dosya / 113 test), tam `test:e2e` (119 geçti + 5 bilinçli atlanan), `npm run build` ve `npm --prefix functions run build` yeşil.
 
 ---
 

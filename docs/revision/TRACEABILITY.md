@@ -75,7 +75,7 @@ doğrulanmalıdır (🔎). Kapanmayan ve kısmen kalanlar ile kapanan bulgularda
 | Projektör kodu küçük; tam ekran ve QR yok; süre sınırı tutarsız | ✅ 🔎 | F4.3, F12.1 | `e2e/attendance.spec.ts` (kod tek satıra sığar; QR yok, D28); `tests/unit/schemas.test.ts › "süre sınırını ortak LIMITS'ten alır (1–240)"` | Salonun arkasından okunabilirlik: UAT B2. |
 | Yoklama listesi sabit üç kişi; payda yanlış | ✅ | F4.1, F4.3, D22 | `functions/test/attendance.test.ts › "beklenen katılımcılar: dersin başladığı andaki etkin hekimler…"`, `"dersi bitirince beklenen ama kaydı olmayan hekime absent kaydı…"` | |
 | Sınav analitiği ada göre grupluyor | ✅ | F5.4 | `tests/unit/quiz/analytics.test.ts › "hekim gruplaması kimliğe göre: aynı ad karışmaz, ad değişse bölünmez…"` | |
-| Hesaplayıcılar "yer tutucu" ama güvenlik kilidi etkin gibi | ✅ | F7.4, D8 | `e2e/calculators.spec.ts › "…çalışmayan özellik iddiası yok"`; `functions/test/calculators.test.ts` (2 test) | Formül motorunun kendisi kapsam dışı (aşağıda ⬜). |
+| Hesaplayıcılar "yer tutucu" ama güvenlik kilidi etkin gibi | ✅ | F7.4 (D8) → F16 (D30) | `e2e/calculators.spec.ts` (2 test × 2 boyut); `functions/test/calculators.test.ts` (4 test) | F7.4'te dürüst "Yakında" sağlandı; F16'da Faz 1'in 9 atomik aracı ve gerçek iki katmanlı guardrail'ler devreye alındı (PALS/Bilirubin/LMS Faz 2'de; aşağıda §13). |
 | `not-found` / `error` / `loading` yok | ✅ | F3.2 | `e2e/nav.spec.ts › "bilinmeyen adres: Türkçe 404 sayfası ve geri dönüş bağlantısı"` | |
 
 ## 4. Görsel hiyerarşi
@@ -185,7 +185,7 @@ bilgi); düzeltme yapılmadı.
 | 1, 2, 4, 16 | Tuz, TOTP, IAM/ilk admin, KVKK onayı | — | — | `DEPLOY.md` §1–2; devir notu | Operasyon/hukuk adımı. 2'deki `requireMfa:false` önerisi D20'ye aykırı; 4'teki `bootstrapFirstAdmin` yok. |
 | 9 | IP başına kayıt sınırı | ✘ | — | `functions/src/rateLimit.ts` | Böyle bir sabit yok; sınır üye başına. |
 | 15 | 500 yazım sınırı | ✘ | — | Firestore sürüm notları (24 Mart 2023) | Sınır kaldırıldı; parçalama D22 atomikliğini bozar. |
-| 12 | Hesaplayıcı motoru | — | — | D8 | Ürün kararı. |
+| 12 | Hesaplayıcı motoru | ✅ (Faz 1) | D8 → D30 (F16) | §13 kanıtları (`tests/unit/pediatrics/*`, `e2e/calculators.spec.ts`) | Faz 1'in 9 atomik aracı tamamlandı; PALS/Bilirubin/LMS Faz 2'de. |
 | 17 | Kart başına dinleyici | ⬜ | — | — | Klinik ölçeğinde ertelendi. |
 
 ---
@@ -201,6 +201,17 @@ Denetim bulgusu değil; kullanıcı isteği. Karar `REVISION_PLAN.md` §3 D29 (y
 | Sıra ve silme | ✅ | F14.2, F14.3 | `tests/unit/quiz/useCsvQuestions.test.tsx › "taşıma ve silme…"`; e2e (q_001–q_003 sırası, 4. soru yok) | Silme onaylı; geri almak için CSV yeniden seçilir. |
 | Hatalı CSV satırı önizlemede düzeltilsin | ✅ | F14.1–F14.3 | `tests/unit/quizParser.test.ts › "satır taslakları (F14)…"`; `useCsvQuestions.test.tsx › "hatalı satır önizlemede görünür…"`; e2e ("Soruya git" → düzelt) | Dosya düzeyindeki hata (başlık, boyut) yine dosyada düzeltilir. |
 | Denetim izi | ✅ | F14.1 | `functions/test/quiz.test.ts › "önizlemede düzenlenmiş taslak denetim kaydında işaretlenir…"`; e2e (`editedInPreview: true`) | |
+
+## 13. Pediatri hesaplamaları modülü (F16, 2026-12-18; D30)
+
+Kullanıcı talebi ve uzman konsensusu: [`docs/calculation_module_plan.md`](../calculation_module_plan.md) ve [`docs/suggestion_calculation_module_plan.md`](../suggestion_calculation_module_plan.md).
+
+| Gereksinim / Konsensus | Durum | Adım | Kanıt | Not |
+| --- | --- | --- | --- | --- |
+| Favori backend'i, KVKK dökümü ve oturum senkronu (`K-F1`–`K-F3`) | ✅ | F16.1 | `functions/test/calculators.test.ts › "updateCalculatorFavorites (F16.1)"`; `functions/test/privacy.test.ts › "exportMemberData (F9.1 + F16.1)"`; `tests/unit/schemas.test.ts`; `tests/unit/auth/ClinicSessionContext.test.tsx`; `tests/rules/firestore.test.ts` | Ek Firestore okuması ve hız sınırı yok; kurallar değişmedi. |
+| Saf hesaplama motoru, 9 atomik araç, Türkçe ayrıştırma ve altın vektörler | ✅ | F16.2 | `tests/unit/pediatrics/units.test.ts` (6); `formulas.test.ts` (9); `tools.test.ts` (10); `registry.test.ts` (4) | Tüm girdiler yalnızca RAM'de; `check:no-mock` temiz. |
+| `K-E1` (37+0 term eksik 0 gün), `K-E2` (pGKS `< 2 yaş` sözel 5/4), `K-E3` (Westley siyanoz/bilinç kırmızı bayrak), `K-E4` (sıvı yenidoğan alt notu) | ✅ | F16.2–F16.4 | `tests/unit/pediatrics/formulas.test.ts`; `tools.test.ts`; `CalculatorsWorkspace.test.tsx`; `e2e/calculators.spec.ts` | `K-E3` `[UYARI:` satırını klinik özete otomatik ekler. |
+| Master-Detail arayüz, `K-A1` kırılma (`960px`/`1200px`), 3 ekran, saf SVG, protokol notu ve erişilebilirlik | ✅ | F16.3, F16.4 | `tests/unit/pediatrics/CalculatorsWorkspace.test.tsx` (3); `tests/unit/ui/contrast.test.ts` (26); `e2e/calculators.spec.ts` (2×2); `e2e/a11y.spec.ts` (aktif `Hesapla` + `Referans`) | Masaüstü (`1280px`) ve telefon (`390px`) yatay taşmasız ve axe ciddi/kritik ihlalsiz. |
 
 ## Açık kalanlar
 
@@ -222,7 +233,7 @@ engel değil; canlıya çıkmadan önce her biri için karar verilmelidir.
 
 | Konu | Bulgu | Neden yapılmadı | Risk |
 | --- | --- | --- | --- |
-| Hesaplayıcı formül motoru | Kullanılabilirlik, D8 | Klinik doğrulama ve referans değer testleri gerektirir; ayrı bir iş | Sayfa hesaplama yapmaz; yanlış doz riski yok, işlev de yok. |
+| Hesaplayıcı Faz 2 araçları (PALS, AAP 2022 Bilirubin, WHO/Neyzi LMS) | D30 (§6 Faz 2) | Büyük veri tabloları ve çift uzman klinik onayı gerektirir (Faz 1'in 9 atomik aracı D30 ile tamamlandı) | Faz 2 araçları hazır olana kadar arayüzde yer tutucu gösterilmez. |
 | Yoklamada konum ya da salon içi ikinci etken | S2 | Konum izni ve bina içi doğruluk sorunlu; önce işaretleme denenmeli | Kod ~60 sn içinde (30 sn + bir önceki pencere) iletilirse salonda olmayan hekim kendi hesabıyla katılabilir; kayıt "farklı ağ" olarak işaretlenir. |
 | Sunucuda sayfa görüntüsü üretme, imzalı kısa ömürlü adres | S13 | Kapsam ve maliyet; etiket düzeltildi | Erişimi olan üye özgün dosyayı tarayıcı araçlarıyla indirebilir; filigran yalnızca ekran görüntüsünü caydırır. |
 | App Check tek kullanımlık belirteçleri | S10 | Emülatörde sınanamaz, her çağrıya gecikme ekler; hız sınırı var | Ele geçirilen bir App Check belirteci süresi dolana kadar yeniden kullanılabilir (oturum belirteci yine gerekir). |
