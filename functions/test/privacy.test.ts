@@ -188,6 +188,7 @@ describe("exportMemberData (F9.1 + F16.1)", () => {
       email: "r1@example.test",
       role: "user",
       favoriteCalculators: [CALCULATOR_IDS[0], CALCULATOR_IDS[1]],
+      panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },
     });
     expect(res.profile.consent?.version).toBe(KVKK_NOTICE_VERSION);
     expect(res.profile).not.toHaveProperty("attendanceDeviceRegisteredAt");

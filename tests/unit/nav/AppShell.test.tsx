@@ -26,13 +26,13 @@ vi.mock("next/link", () => ({
 const { AppShell } = await import("@/components/nav/AppShell");
 const { isActivePath, visibleNavItems } = await import("@/components/nav/navItems");
 
-function session(role: "admin" | "user"): ClinicMemberSession {
+function session(role: "admin" | "user", overrides: Partial<ClinicMemberSession> = {}): ClinicMemberSession {
   return {
     uid: "u1",
     email: "a@b.test",
     fullName: "Deneme Kişi",
-    title: "Dr.",
-    residencyYear: 2,
+    title: role === "admin" ? "Prof. Dr." : "Asistan Dr.",
+    residencyYear: role === "admin" ? null : 2,
     role,
     status: "active",
     mfaVerified: false,
@@ -42,11 +42,14 @@ function session(role: "admin" | "user"): ClinicMemberSession {
     emailVerificationRequired: false,
     consentVersion: KVKK_NOTICE_VERSION,
     favoriteCalculators: [],
+    panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },
+    ...overrides,
   };
 }
 
 beforeEach(() => {
   nav.pathname = "/materials";
+  window.localStorage.clear();
 });
 
 describe("navItems", () => {
@@ -74,7 +77,29 @@ describe("navItems", () => {
     }
     // Uzmana yanlışlıkla kıdem yazılmış eski kayıt da yoklamaya tabi değildir.
     expect(keys({ role: "user", title: "Uzm. Dr.", residencyYear: 3 })).not.toContain("attendance");
+    expect(keys({ role: "user", title: "Uzm. Dr.", residencyYear: null })).not.toContain("quizzes");
     expect(keys({ role: "user", title: "Uzm. Dr.", residencyYear: null })).toContain("materials");
+    expect(keys({ role: "user", title: "Uzm. Dr.", residencyYear: null })).toContain("calculators");
+
+    // D31: Eğitim sorumlusu üye bazında panel erişimlerini dinamik açıp kapatabilir.
+    const openedExpert = {
+      role: "user" as const,
+      title: "Uzm. Dr.",
+      residencyYear: null,
+      panelAccess: { attendance: true, quizzes: true },
+    };
+    expect(keys(openedExpert)).toContain("attendance");
+    expect(keys(openedExpert)).toContain("quizzes");
+
+    const restrictedResident = {
+      role: "user" as const,
+      title: "Asistan Dr.",
+      residencyYear: 2,
+      panelAccess: { materials: false, quizzes: false },
+    };
+    expect(keys(restrictedResident)).not.toContain("materials");
+    expect(keys(restrictedResident)).not.toContain("quizzes");
+    expect(keys(restrictedResident)).toContain("attendance");
   });
 });
 
@@ -155,6 +180,40 @@ describe("AppShell", () => {
     });
     expect(onSignOut).toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toContain("Beklenmeyen bir hata");
+  });
+
+  it("masaüstü sol kontrol paneli toggle edilir ve tercihi localStorage'da saklar (D31)", () => {
+    const first = render(
+      <AppShell session={session("user")} onSignOut={async () => {}}>
+        <h1>İçerik</h1>
+      </AppShell>
+    );
+
+    const hideBtn = screen.getByRole("button", { name: "Kontrol panelini gizle" });
+    expect(hideBtn.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(hideBtn);
+
+    const aside = document.getElementById("desktop-sidebar");
+    expect(aside?.hasAttribute("hidden")).toBe(true);
+    const showBtn = screen.getByRole("button", { name: "Kontrol panelini aç" });
+    expect(showBtn.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(showBtn);
+    expect(window.localStorage.getItem("pediatrist.sidebarCollapsed")).toBe("1");
+
+    // Yeniden mount edildiğinde tercih korunur.
+    first.unmount();
+    render(
+      <AppShell session={session("user")} onSignOut={async () => {}}>
+        <h1>İçerik</h1>
+      </AppShell>
+    );
+    expect(document.getElementById("desktop-sidebar")?.hasAttribute("hidden")).toBe(true);
+    const reopenedBtn = screen.getByRole("button", { name: "Kontrol panelini aç" });
+    fireEvent.click(reopenedBtn);
+
+    expect(document.getElementById("desktop-sidebar")?.hasAttribute("hidden")).toBe(false);
+    expect(window.localStorage.getItem("pediatrist.sidebarCollapsed")).toBe("0");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Kontrol panelini gizle" }));
   });
 });
 

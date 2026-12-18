@@ -365,3 +365,29 @@ describe("sınav taslağı: güncelleme, silme, görsel kontrolü", () => {
     expect((await db().collection("quizzes").get()).size).toBe(0);
   });
 });
+
+describe("D31: sınav panel erişim kontrolü (panelAccess.quizzes)", () => {
+  it("uzman varsayılan olarak sınava giremez; yönetici panelAccess.quizzes=true açınca girebilir; asistan kapatılınca reddedilir", async () => {
+    await createMember("uzm", "user", "active", { title: "Uzm. Dr.", residencyYear: null });
+    const quizId = await published({ revealPolicy: "immediate" });
+
+    const uzmDenied = await errorOf(start(quizId, "uzm"));
+    expect(uzmDenied).toEqual({
+      code: "permission-denied",
+      message: "Sınavlar paneline erişim yetkiniz kapalıdır.",
+    });
+
+    await db()
+      .doc("users/uzm")
+      .update({ panelAccess: { quizzes: true } });
+    const started = await start(quizId, "uzm");
+    expect(started.questions).toHaveLength(3);
+    const sub = await submit(quizId, "uzm", allCorrect);
+    expect(sub.score).toBe(100);
+
+    await db()
+      .doc("users/r1")
+      .update({ panelAccess: { quizzes: false } });
+    expect((await errorOf(start(quizId, "r1"))).code).toBe("permission-denied");
+  });
+});

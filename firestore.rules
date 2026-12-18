@@ -81,6 +81,31 @@ service cloud.firestore {
       return isActive() && profile().role == 'admin';
     }
 
+    // D31 üye bazlı dinamik panel erişimi: `admin` her zaman tam yetkilidir; diğer aktif üyelerde
+    // `users/{uid}.panelAccess[panel]` geçerli bir boolean ise geçersiz kılma uygulanır, yoksa
+    // `materials` ve `calculators` herkese, `attendance` ve `quizzes` yalnızca 1.–4. yıl Asistan Dr.'lara açıktır.
+    function isResidentProfile() {
+      return profile().get('title', '') == 'Asistan Dr.'
+        && profile().get('residencyYear', 0) in [1, 2, 3, 4];
+    }
+
+    function defaultPanelAccess(panel) {
+      return panel in ['materials', 'calculators'] || isResidentProfile();
+    }
+
+    function hasPanelAccess(panel) {
+      return isAdmin() || (
+        isActive()
+        && (
+          profile().get('panelAccess', null) is map
+            && panel in profile().panelAccess
+            && profile().panelAccess[panel] is bool
+            ? profile().panelAccess[panel]
+            : defaultPanelAccess(panel)
+        )
+      );
+    }
+
     // ===================================================================================
     // Üyeler
     // ===================================================================================
@@ -111,14 +136,14 @@ service cloud.firestore {
     // ===================================================================================
     match /materials/{materialId} {
       // Taslak (yükleme bekleyen) yalnızca admin'e görünür; hekim listesi `status == 'published'` ile sorgular.
-      allow read: if isAdmin() || (isActive() && resource.data.status == 'published');
+      allow read: if isAdmin() || (hasPanelAccess('materials') && resource.data.status == 'published');
       allow write: if false; // yalnızca callable'lar: createMaterial / finalizeMaterialUpload / updateMaterial / deleteMaterial
 
       // Kişisel okuma ilerlemesi: yalnızca sahibi, yalnızca tanımlı alanlarla yazar.
       match /progress/{uid} {
-        allow read: if (isSelf(uid) && isActive()) || isAdmin();
+        allow read: if (isSelf(uid) && hasPanelAccess('materials')) || isAdmin();
         // Yalnızca yayındaki materyale (taslağa / silinmişe ilerleme yazılmaz, F6.1).
-        allow create, update: if isSelf(uid) && isActive()
+        allow create, update: if isSelf(uid) && hasPanelAccess('materials')
           && get(/databases/$(database)/documents/materials/$(materialId)).data.status == 'published'
           && request.resource.data.keys().hasOnly(['uid', 'secondsSpent', 'lastPage', 'completed', 'updatedAt'])
           && request.resource.data.keys().hasAll(['uid', 'secondsSpent', 'lastPage', 'completed', 'updatedAt'])
@@ -142,7 +167,7 @@ service cloud.firestore {
     // Modül 2: Hesaplayıcı protokol notları
     // ===================================================================================
     match /calculators_config/{calcId} {
-      allow read: if isActive();
+      allow read: if hasPanelAccess('calculators');
       allow write: if false; // F7.4: callable (denetim kaydı ile)
     }
 
@@ -151,18 +176,18 @@ service cloud.firestore {
     // ===================================================================================
     match /attendance_sessions/{sessionId} {
       // Hekim yalnızca canlı dersi görür; geçmiş dersler admin'e özel.
-      allow read: if isAdmin() || (isActive() && resource.data.status == 'live');
+      allow read: if isAdmin() || (hasPanelAccess('attendance') && resource.data.status == 'live');
       allow write: if false;
 
       match /records/{uid} {
-        allow read: if (isSelf(uid) && isActive()) || isAdmin();
+        allow read: if (isSelf(uid) && hasPanelAccess('attendance')) || isAdmin();
         allow write: if false;
       }
     }
 
     // Ders ve katılımcı bazlı raporlar için düz katılım logu.
     match /attendance_logs/{logId} {
-      allow read: if isAdmin() || (isActive() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (hasPanelAccess('attendance') && resource.data.uid == request.auth.uid);
       allow write: if false;
     }
 
@@ -176,7 +201,7 @@ service cloud.firestore {
     // ===================================================================================
     match /quizzes/{quizId} {
       // Taslaklar yalnızca admin'e görünür; hekim yayındaki / kapanmış sınavın başlık bilgisini görür.
-      allow read: if isAdmin() || (isActive() && resource.data.status in ['published', 'closed']);
+      allow read: if isAdmin() || (hasPanelAccess('quizzes') && resource.data.status in ['published', 'closed']);
       allow write: if false;
 
       // Sorular hekime DOĞRUDAN açılmaz (AUDIT C7): sınava başlamadan okunup süre sınırı atlatılabiliyordu.
@@ -202,7 +227,7 @@ service cloud.firestore {
     // Girişimde yalnızca puan ve soru başına doğru/yanlış + kendi yanıtı vardır; doğru cevap ve feedback
     // girişime yazılmaz, `getAttemptReport` revealPolicy'ye (D7) göre döndürür (F5.1).
     match /quiz_attempts/{attemptId} {
-      allow read: if isAdmin() || (isActive() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin() || (hasPanelAccess('quizzes') && resource.data.uid == request.auth.uid);
       allow write: if false;
     }
 

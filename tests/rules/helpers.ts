@@ -58,7 +58,14 @@ export async function seedMembers(
       await db
         .collection("users")
         .doc(m.uid)
-        .set({ uid: m.uid, role: m.role, status: m.status, residencyYear: 2, ...extra });
+        .set({
+          uid: m.uid,
+          role: m.role,
+          status: m.status,
+          title: m.role === "admin" ? "Prof. Dr." : "Asistan Dr.",
+          residencyYear: m.role === "admin" ? null : 2,
+          ...extra,
+        });
     }
   });
 }

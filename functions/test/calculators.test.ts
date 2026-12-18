@@ -118,5 +118,13 @@ describe("updateCalculatorFavorites (F16.1)", () => {
     );
     expect(overLimit).toMatchObject({ code: "invalid-argument" });
     expect(overLimit.message).toContain(`En fazla ${LIMITS.maxFavoriteCalculators} favori seçilebilir.`);
+
+    // D31: Hesaplayıcılar paneli kapatılmış üye favori güncelleyemez.
+    await getFirestore()
+      .doc("users/r1")
+      .update({ panelAccess: { calculators: false } });
+    expect(
+      (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid }, asMember("r1"))))).code
+    ).toBe("permission-denied");
   });
 });

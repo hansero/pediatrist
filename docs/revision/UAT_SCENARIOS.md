@@ -409,6 +409,18 @@ Sonuç: ☐ G ☐ K ☐ A — Not:
 
 Sonuç: ☐ G ☐ K ☐ A — Not:
 
+### E8. Sol kontrol paneli toggle ve üye bazlı dinamik panel erişimi — eğitim sorumlusu + uzman/asistan
+
+1. Masaüstünde sol kenar çubuğunun üstündeki **Kontrol panelini gizle** düğmesine basın; sayfayı yenileyin ve ardından üstteki **Kontrol panelini aç** düğmesiyle geri getirin.
+2. `uzman@pediatrist.test` hesabıyla giriş yapın; sol menüyü, Genel Bakış kartlarını ve adres çubuğundan `/quizzes` ile `/attendance` sayfalarını kontrol edin.
+3. Eğitim Sorumlusu hesabıyla **Üyeler ve Güvenlik › Üyeler** tablosunda `Paneller` sütununu inceleyin; uzman üye için **İşlemler › Panel erişimlerini düzenle** diyaloğundan **Sınavlar**'ı açıp kaydedin.
+4. Uzman oturumunda sayfa yenilemeden sol menüde **Sınavlar** bağlantısının belirdiğini ve `/quizzes` ekranının açıldığını doğrulayın.
+5. Aynı diyalogdan **Varsayılana dön › Kaydet** yapıp erişimin anında kapandığını görün.
+
+**Beklenen:** Masaüstünde kenar çubuğu gizlenip açılıyor ve tercih yenilemede korunuyor. Uzman varsayılan olarak Sınava giremez / Yoklama veremez (`2 / 4`). Yönetici açtığında anında yetki verilir (`Özel` etiketiyle), sıfırladığında anında kapatılır.
+
+Sonuç: ☐ G ☐ K ☐ A — Not:
+
 ---
 
 ## F. Genel kullanım

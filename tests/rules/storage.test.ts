@@ -177,3 +177,21 @@ describe("e-posta doğrulama zorunluluğu (D21)", () => {
     );
   });
 });
+
+describe("dinamik üye panel erişimleri (D31, F17)", () => {
+  const expert = member("t-expert", "user", "active");
+
+  it("uzman varsayılan olarak materyal okur, sınav görselini okuyamaz; panelAccess ile tersine çevrilir", async () => {
+    await seedMembers(env, [expert], { title: "Uzm. Dr.", residencyYear: null });
+    await assertSucceeds(as(expert).ref(FILE).getMetadata());
+    await assertFails(as(expert).ref(IMAGE).getMetadata());
+
+    await seedMembers(env, [expert], {
+      title: "Uzm. Dr.",
+      residencyYear: null,
+      panelAccess: { quizzes: true, materials: false },
+    });
+    await assertFails(as(expert).ref(FILE).getMetadata());
+    await assertSucceeds(as(expert).ref(IMAGE).getMetadata());
+  });
+});

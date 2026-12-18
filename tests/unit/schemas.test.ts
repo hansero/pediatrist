@@ -50,12 +50,23 @@ describe("UpdateMemberAccessRequest", () => {
       UpdateMemberAccessRequest.parse({ targetUid: "u1", status: "active", resetBoundDevice: true })
     ).not.toHaveProperty("resetBoundDevice");
   });
-  it("geçerli isteği kabul eder", () => {
+  it("geçerli isteği ve panelAccess güncellemelerini kabul eder, bilinmeyen panel anahtarını reddeder", () => {
     expect(UpdateMemberAccessRequest.parse({ targetUid: "u1", status: "active", residencyYear: 2 })).toEqual({
       targetUid: "u1",
       status: "active",
       residencyYear: 2,
     });
+    expect(UpdateMemberAccessRequest.parse({ targetUid: "u1", panelAccess: { quizzes: true } })).toEqual({
+      targetUid: "u1",
+      panelAccess: { quizzes: true },
+    });
+    expect(UpdateMemberAccessRequest.parse({ targetUid: "u1", panelAccess: null })).toEqual({
+      targetUid: "u1",
+      panelAccess: null,
+    });
+    expect(UpdateMemberAccessRequest.safeParse({ targetUid: "u1", panelAccess: { secretPanel: true } }).success).toBe(
+      false
+    );
   });
 });
 
@@ -195,6 +206,7 @@ describe("ExportMemberDataResponse (F16.1)", () => {
         createdAt: null,
         consent: null,
         favoriteCalculators: ["calc_holliday_segar", "eski_emekli_arac"],
+        panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },
       },
       quizAttempts: [],
       attendance: [],

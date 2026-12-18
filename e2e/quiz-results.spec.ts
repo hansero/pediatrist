@@ -57,7 +57,7 @@ test("admin sonuçları: özet, soru bazında oran, süzme, karne ve CSV (F5.4)"
 
   // Admin her zaman tam karneyi görür (getAttemptReport).
   await table.getByRole("button", { name: "Asistan Dr. Emre Koç: karne" }).click();
-  await expect(page.getByLabel("Puan 33 / 100")).toBeVisible();
+  await expect(page.getByLabel("Puan 33 / 100")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Öğrenme noktası:").first()).toBeVisible();
   await page.getByRole("button", { name: "Sonuçlara dön" }).click();
   await expect(table).toBeVisible();

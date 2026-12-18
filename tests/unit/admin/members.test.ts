@@ -29,6 +29,7 @@ describe("üye işlemleri (F7.1)", () => {
       "suspend",
       "resetMfa",
       "changeYear",
+      "panelAccess",
       "exportData",
       "delete",
     ]);
@@ -36,6 +37,7 @@ describe("üye işlemleri (F7.1)", () => {
       "reactivate",
       "resetMfa",
       "changeYear",
+      "panelAccess",
       "exportData",
       "delete",
     ]);
@@ -44,6 +46,7 @@ describe("üye işlemleri (F7.1)", () => {
       "makeAdmin",
       "resetMfa",
       "changeYear",
+      "panelAccess",
       "exportData",
       "delete",
     ]);
@@ -58,11 +61,14 @@ describe("üye işlemleri (F7.1)", () => {
     ]);
   });
 
-  it("kıdem yılı değiştirme yalnızca asistanlarda (uzman ve öğretim üyesinde yok; D24)", () => {
+  it("kıdem yılı değiştirme yalnızca asistanlarda; panel erişimi hekim üyelerin tamamında (D24, D31)", () => {
     for (const title of ["Uzm. Dr.", "Doç. Dr.", "Prof. Dr."]) {
-      expect(availableActions(member("u", { title, residencyYear: null }), "me")).not.toContain("changeYear");
+      const actions = availableActions(member("u", { title, residencyYear: null }), "me");
+      expect(actions).not.toContain("changeYear");
+      expect(actions).toContain("panelAccess");
     }
     expect(availableActions(member("r", { title: "Asistan Dr." }), "me")).toContain("changeYear");
+    expect(availableActions(member("b", { role: "admin" }), "me")).not.toContain("panelAccess");
   });
 
   it("sıralama: önce bekleyenler, sonra ada göre; arama ad ve e-postada, Türkçe harf duyarsız", () => {

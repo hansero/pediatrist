@@ -11,6 +11,7 @@ import {
   type DocumentData,
   type Timestamp,
 } from "firebase/firestore";
+import { sanitizePanelAccessOverride, type PanelAccessOverride } from "@shared/constants";
 import { COLLECTIONS, type AttendanceStatus } from "@shared/types";
 import { useFirestoreSnapshot as useSnapshot } from "@/hooks/useFirestoreSnapshot";
 import { initPediatristFirebase } from "@/lib/firebase/client";
@@ -89,17 +90,24 @@ export function isLectureOpen(lecture: Lecture | null, nowMs = Date.now()): lect
 }
 
 /** Canlı ders (en fazla bir tane; tek canlı ders kilidi sunucuda, F4.1). */
-export function useLiveLecture(): LiveState<Lecture | null> {
-  return useSnapshot<Lecture | null>((onData, onError) => {
-    const db = initPediatristFirebase()?.db;
-    if (!db) return null;
-    const q = query(collection(db, COLLECTIONS.attendanceSessions), where("status", "==", "live"), limit(1));
-    return onSnapshot(
-      q,
-      (snap) => onData(snap.empty ? null : toLecture(snap.docs[0].id, snap.docs[0].data())),
-      onError
-    );
-  }, []);
+export function useLiveLecture(enabled = true): LiveState<Lecture | null> {
+  return useSnapshot<Lecture | null>(
+    (onData, onError) => {
+      if (!enabled) {
+        onData(null);
+        return () => {};
+      }
+      const db = initPediatristFirebase()?.db;
+      if (!db) return null;
+      const q = query(collection(db, COLLECTIONS.attendanceSessions), where("status", "==", "live"), limit(1));
+      return onSnapshot(
+        q,
+        (snap) => onData(snap.empty ? null : toLecture(snap.docs[0].id, snap.docs[0].data())),
+        onError
+      );
+    },
+    [enabled]
+  );
 }
 
 /** Tek ders (projektör ve admin kartı). */
@@ -185,6 +193,7 @@ export interface MemberSummary {
   fullName: string;
   title: string;
   residencyYear: number | null;
+  panelAccess?: PanelAccessOverride;
 }
 
 /** Admin: etkin hekimler (yoklama listesi için). */
@@ -204,6 +213,7 @@ export function useActiveDoctors(): LiveState<MemberSummary[]> {
               fullName: String(u.fullName ?? ""),
               title: String(u.title ?? ""),
               residencyYear: typeof u.residencyYear === "number" ? u.residencyYear : null,
+              panelAccess: sanitizePanelAccessOverride(u.panelAccess),
             };
           })
         ),

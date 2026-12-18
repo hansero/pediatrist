@@ -81,20 +81,61 @@ describe("katılım geçmişi (F4.4, D22)", () => {
   });
 });
 
-describe("isAttendanceEligible (D24: yoklamayı yalnızca 1.–4. yıl asistan verir)", () => {
-  it("hekim rolünde, asistan ünvanlı ve kıdemi 1–4 olan üye; diğerleri değil", async () => {
-    const { isAttendanceEligible } = await import("@shared/constants");
+describe("isAttendanceEligible ve dinamik panel erişimi (D24, D31)", () => {
+  it("varsayılan: 1.–4. yıl asistan yoklama verir ve sınava girer; uzman/öğretim üyesi veremez", async () => {
+    const { defaultPanelAccess, hasPanelAccess, isAttendanceEligible, resolvePanelAccess } =
+      await import("@shared/constants");
     for (const y of [1, 2, 3, 4]) {
       expect(isAttendanceEligible({ role: "user", title: "Asistan Dr.", residencyYear: y })).toBe(true);
+      expect(defaultPanelAccess({ role: "user", title: "Asistan Dr.", residencyYear: y })).toEqual({
+        materials: true,
+        calculators: true,
+        attendance: true,
+        quizzes: true,
+      });
     }
     expect(isAttendanceEligible({ role: "admin", title: "Asistan Dr.", residencyYear: 2 })).toBe(false);
+    expect(
+      resolvePanelAccess({ role: "admin", title: "Prof. Dr.", residencyYear: null, panelAccess: { quizzes: false } })
+    ).toEqual({
+      materials: true,
+      calculators: true,
+      attendance: true,
+      quizzes: true,
+    });
     for (const title of ["Uzm. Dr.", "Doç. Dr.", "Prof. Dr."]) {
       expect(isAttendanceEligible({ role: "user", title, residencyYear: null })).toBe(false);
       expect(isAttendanceEligible({ role: "user", title, residencyYear: 2 })).toBe(false);
+      expect(defaultPanelAccess({ role: "user", title, residencyYear: null })).toEqual({
+        materials: true,
+        calculators: true,
+        attendance: false,
+        quizzes: false,
+      });
     }
     expect(isAttendanceEligible({ role: "user", title: "Asistan Dr.", residencyYear: null })).toBe(false);
     expect(isAttendanceEligible({ role: "user", title: "Asistan Dr.", residencyYear: 5 })).toBe(false);
     expect(isAttendanceEligible({ role: "user", title: "Asistan Dr.", residencyYear: undefined })).toBe(false);
+
+    // Yönetici override'ı ile uzman yoklama verebilir / sınava girebilir; asistan kısıtlanabilir.
+    const openedExpert = {
+      role: "user",
+      title: "Uzm. Dr.",
+      residencyYear: null,
+      panelAccess: { attendance: true, quizzes: true },
+    };
+    expect(isAttendanceEligible(openedExpert)).toBe(true);
+    expect(hasPanelAccess(openedExpert, "quizzes")).toBe(true);
+
+    const restrictedResident = {
+      role: "user",
+      title: "Asistan Dr.",
+      residencyYear: 2,
+      panelAccess: { attendance: false, materials: false },
+    };
+    expect(isAttendanceEligible(restrictedResident)).toBe(false);
+    expect(hasPanelAccess(restrictedResident, "materials")).toBe(false);
+    expect(hasPanelAccess(restrictedResident, "quizzes")).toBe(true);
   });
 });
 

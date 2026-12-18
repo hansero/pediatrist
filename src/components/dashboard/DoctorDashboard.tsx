@@ -1,6 +1,6 @@
 "use client";
 
-import { ATTENDANCE_WARN_RATE, isAttendanceEligible } from "@shared/constants";
+import { ATTENDANCE_WARN_RATE, hasPanelAccess, isAttendanceEligible } from "@shared/constants";
 import { Alert } from "@/components/ui/Alert";
 import type { ClinicMemberSession } from "@/lib/auth/types";
 import { isLectureOpen, useLiveLecture, useMyRecord } from "@/lib/attendance/live";
@@ -59,52 +59,59 @@ function stepCard(step: DoctorStep) {
   }
 }
 
-/** Hekim ana sayfası (F7.3): sıradaki tek iş ve kişisel göstergeler. */
+/** Hekim ana sayfası (F7.3; D31 panel erişimlerine duyarlı): sıradaki tek iş ve kişisel göstergeler. */
 export function DoctorDashboard({ session }: { session: ClinicMemberSession }) {
   const now = useMinuteClock();
-  // D24: yoklama yalnızca 1.–4. yıl asistanlar içindir; uzman/öğretim üyesinde canlı ders adımı ve katılım göstergesi yok.
+  // D24 + D31: yalnızca erişim yetkisi açık olan paneller için Firestore dinleyicisi ve KPI çalışır.
   const attends = isAttendanceEligible(session);
-  const lecture = useLiveLecture();
+  const canQuiz = hasPanelAccess(session, "quizzes");
+  const canMaterials = hasPanelAccess(session, "materials");
+  const lecture = useLiveLecture(attends);
   const openLecture = attends && isLectureOpen(lecture.data, now) ? lecture.data : null;
-  const myRecord = useMyRecord(openLecture?.id ?? null, session.uid);
-  const quiz = usePublishedQuiz();
-  const attempts = useMyAttempts(session.uid);
-  const materials = usePublishedMaterials();
+  const myRecord = useMyRecord(attends ? (openLecture?.id ?? null) : null, session.uid);
+  const quiz = usePublishedQuiz(canQuiz);
+  const attempts = useMyAttempts(session.uid, 200, canQuiz);
+  const materials = usePublishedMaterials(canMaterials);
 
-  const mandatory = mandatoryFor(materials.data ?? [], session);
+  const mandatory = canMaterials ? mandatoryFor(materials.data ?? [], session) : [];
   const mandatoryKey = mandatory.map((m) => m.id).join(",");
   const completed = useReportQuery(
-    materials.status === "ready"
+    canMaterials && materials.status === "ready"
       ? () =>
           fetchCompletedMaterialIds(
             session.uid,
             mandatory.map((m) => m.id)
           )
       : null,
-    [session.uid, mandatoryKey, materials.status]
+    [session.uid, mandatoryKey, materials.status, canMaterials]
   );
   const attendance = useReportQuery(attends ? () => fetchMyAttendanceCounts(session.uid) : null, [
     session.uid,
     attends,
   ]);
 
-  const sources = [lecture, myRecord, quiz, attempts, materials, completed];
+  const sources = [
+    ...(attends ? [lecture, myRecord] : []),
+    ...(canQuiz ? [quiz, attempts] : []),
+    ...(canMaterials ? [materials, completed] : []),
+  ];
   const loading = sources.some((s) => s.status === "loading");
   const errors = [...new Set(sources.map((s) => s.error).filter(Boolean))];
 
-  const pendingMaterials = completed.data ? mandatory.filter((m) => !completed.data.has(m.id)) : [];
+  const pendingMaterials = canMaterials && completed.data ? mandatory.filter((m) => !completed.data.has(m.id)) : [];
   const step = doctorNextStep({
     lecture: openLecture,
     myRecordStatus: myRecord.data?.status ?? null,
-    quiz: quiz.data,
-    attempts: attempts.data ?? [],
+    quiz: canQuiz ? quiz.data : null,
+    attempts: canQuiz ? (attempts.data ?? []) : [],
     pendingMaterials,
     nowMs: now,
   });
 
-  const scored = (attempts.data ?? []).filter((a) => a.status === "submitted" && a.score !== null);
+  const scored = canQuiz ? (attempts.data ?? []).filter((a) => a.status === "submitted" && a.score !== null) : [];
   const scores = summarizeScores(scored.map((a) => ({ score: a.score ?? 0, submittedAtMs: a.submittedAtMs ?? 0 })));
   const att = attendance.data;
+  const hasAnyKpi = canQuiz || canMaterials || attends;
 
   return (
     <div className="attendance-admin">
@@ -119,41 +126,51 @@ export function DoctorDashboard({ session }: { session: ClinicMemberSession }) {
 
       <section aria-labelledby="kpi-heading" className="auth-stack">
         <h2 id="kpi-heading">Göstergelerim</h2>
-        <dl className="grid-3 kpi-grid">
-          <Kpi
-            label="Sınav ortalaması"
-            state={attempts}
-            value={scores.average ?? "—"}
-            foot={
-              scores.count
-                ? `${scores.count} puanlanmış sınav · son puan ${scores.latest}`
-                : "Henüz puanlanmış sınavınız yok."
-            }
-          />
-          <Kpi
-            label="Zorunlu materyal"
-            state={materials.status === "ready" ? completed : materials}
-            value={mandatory.length ? `${mandatory.length - pendingMaterials.length} / ${mandatory.length}` : "—"}
-            foot={mandatory.length ? "tamamlandı" : "Kıdeminize yönelik zorunlu materyal yok."}
-          />
-          {attends && (
-            <Kpi
-              label="Derse katılım"
-              state={attendance}
-              value={percent(att?.rate ?? null)}
-              foot={
-                att && att.present + att.absent > 0
-                  ? `${att.present} derse katıldınız · ${att.absent} derse katılmadınız${att.excused ? ` · ${att.excused} mazeretli` : ""}`
-                  : "Henüz kapanmış ders kaydınız yok."
-              }
-              warning={
-                att && isBelowThreshold(att.rate)
-                  ? `Katılımınız %${Math.round(ATTENDANCE_WARN_RATE * 100)} eşiğinin altında.`
-                  : undefined
-              }
-            />
-          )}
-        </dl>
+        {hasAnyKpi ? (
+          <dl className="grid-3 kpi-grid">
+            {canQuiz && (
+              <Kpi
+                label="Sınav ortalaması"
+                state={attempts}
+                value={scores.average ?? "—"}
+                foot={
+                  scores.count
+                    ? `${scores.count} puanlanmış sınav · son puan ${scores.latest}`
+                    : "Henüz puanlanmış sınavınız yok."
+                }
+              />
+            )}
+            {canMaterials && (
+              <Kpi
+                label="Zorunlu materyal"
+                state={materials.status === "ready" ? completed : materials}
+                value={mandatory.length ? `${mandatory.length - pendingMaterials.length} / ${mandatory.length}` : "—"}
+                foot={mandatory.length ? "tamamlandı" : "Kıdeminize yönelik zorunlu materyal yok."}
+              />
+            )}
+            {attends && (
+              <Kpi
+                label="Derse katılım"
+                state={attendance}
+                value={percent(att?.rate ?? null)}
+                foot={
+                  att && att.present + att.absent > 0
+                    ? `${att.present} derse katıldınız · ${att.absent} derse katılmadınız${att.excused ? ` · ${att.excused} mazeretli` : ""}`
+                    : "Henüz kapanmış ders kaydınız yok."
+                }
+                warning={
+                  att && isBelowThreshold(att.rate)
+                    ? `Katılımınız %${Math.round(ATTENDANCE_WARN_RATE * 100)} eşiğinin altında.`
+                    : undefined
+                }
+              />
+            )}
+          </dl>
+        ) : (
+          <p className="page-header-subtitle">
+            Erişim yetkisi tanımlanan klinik modülleriniz burada gösterge olarak yer alır.
+          </p>
+        )}
       </section>
     </div>
   );

@@ -55,6 +55,30 @@ service firebase.storage {
       return isActive() && profile().role == 'admin';
     }
 
+    // D31 (F17): Üye bazlı dinamik panel erişimi (ek Firestore okuması yok; profile() zaten yüklü).
+    // Varsayılan: materials/calculators tüm aktif üyelere açık; attendance/quizzes yalnızca 1–4. yıl Asistan Dr.
+    function isResidentProfile() {
+      return profile().get('title', '') == 'Asistan Dr.'
+        && profile().get('residencyYear', 0) in [1, 2, 3, 4];
+    }
+
+    function defaultPanelAccess(panel) {
+      return panel in ['materials', 'calculators'] ? true : isResidentProfile();
+    }
+
+    function hasPanelAccess(panel) {
+      return isAdmin() || (
+        isActive()
+        && (
+          profile().get('panelAccess', null) is map
+            && panel in profile().panelAccess
+            && profile().panelAccess[panel] is bool
+            ? profile().panelAccess[panel]
+            : defaultPanelAccess(panel)
+        )
+      );
+    }
+
     function sizeBelowMb(mb) {
       return request.resource.size < mb * 1024 * 1024;
     }
@@ -65,7 +89,7 @@ service firebase.storage {
 
     // Modül 1: eğitim materyalleri — materials/{materialId}/{dosya}
     match /materials/{materialId}/{fileName} {
-      allow read: if isActive();
+      allow read: if hasPanelAccess('materials');
       allow create, update: if isAdmin()
         && sizeBelowMb(150)
         && (contentTypeMatches('application/pdf')
@@ -77,7 +101,7 @@ service firebase.storage {
 
     // Modül 4: sınav görselleri — quiz_media/{dosya}
     match /quiz_media/{fileName} {
-      allow read: if isActive();
+      allow read: if hasPanelAccess('quizzes');
       // Yalnızca yeni dosya (D29): aynı adlı görselin üzerine yazılamaz; yayındaki/arşivdeki soruların görseli
       // sessizce değişmesin. Yeni sürüm yeni adla yüklenir. `update` izni yok; ayrıca `resource == null`
       // açıkça denetlenir (emülatör var olan nesneye yazmayı da `create` olarak değerlendiriyor, F14.1'de görüldü).

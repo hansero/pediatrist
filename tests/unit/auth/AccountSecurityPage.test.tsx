@@ -63,6 +63,7 @@ function session(overrides: Partial<ClinicMemberSession> = {}): ClinicMemberSess
     emailVerificationRequired: false,
     consentVersion: KVKK_NOTICE_VERSION,
     favoriteCalculators: [],
+    panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },
     ...overrides,
   };
 }

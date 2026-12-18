@@ -166,6 +166,50 @@ describe("kıdem yılı yalnızca asistanlarda (D24)", () => {
     await updateMemberAccess.run(callableRequest({ targetUid: "uzm", status: "suspended" }, asAdmin()));
     expect((await profile("uzm"))?.status).toBe("suspended");
   });
+
+  it("D31: panel erişimlerini dinamik günceller, yalnızca varsayılandan farkı saklar ve varsayılana sıfırlar", async () => {
+    await createMember("uzm", "user", "active", { title: "Uzm. Dr.", residencyYear: null });
+    await createMember("asi", "user", "active");
+
+    // Uzmana Sınava girme + Yoklama aç → yalnızca farklar yazılır
+    const granted = await updateMemberAccess.run(
+      callableRequest({ targetUid: "uzm", panelAccess: { quizzes: true, attendance: true } }, asAdmin())
+    );
+    CALLABLES.updateMemberAccess.response.parse(granted);
+    expect(granted.panelAccess).toEqual({
+      materials: true,
+      calculators: true,
+      attendance: true,
+      quizzes: true,
+    });
+    expect((await profile("uzm"))?.panelAccess).toEqual({ attendance: true, quizzes: true });
+
+    // Varsayılana döndürme (null) alanı temizler
+    const reset = await updateMemberAccess.run(callableRequest({ targetUid: "uzm", panelAccess: null }, asAdmin()));
+    expect(reset.panelAccess).toEqual({
+      materials: true,
+      calculators: true,
+      attendance: false,
+      quizzes: false,
+    });
+    expect(await profile("uzm")).not.toHaveProperty("panelAccess");
+
+    // Asistanda panel kapatma WARN denetim kaydı düşer
+    const restricted = await updateMemberAccess.run(
+      callableRequest({ targetUid: "asi", panelAccess: { quizzes: false } }, asAdmin())
+    );
+    expect(restricted.panelAccess.quizzes).toBe(false);
+    const logs = (await db().collection("audit_logs").where("action", "==", "MEMBER_ACCESS_UPDATED").get()).docs.map(
+      (d) => d.data()
+    );
+    expect(logs.some((l) => l.resourceId === "asi" && l.severity === "WARN")).toBe(true);
+
+    // Admin için panel kısıtlaması reddedilir
+    const adminErr = await errorOf(
+      updateMemberAccess.run(callableRequest({ targetUid: "admin", panelAccess: { quizzes: false } }, asAdmin()))
+    );
+    expect(adminErr.code).toBe("failed-precondition");
+  });
 });
 
 describe("son aktif admin koruması", () => {

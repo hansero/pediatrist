@@ -3,23 +3,25 @@ import {
   requireActive,
   requireAdmin,
   requireAttendee,
+  requirePanelAccess,
   requireSignedIn,
   type MemberContext,
   type SignedInContext,
 } from "./guards";
 import { AUDIT_IP_SALT } from "./config";
 import { contextOf, runWithContext } from "./requestContext";
-import { REGION } from "./shared/constants";
+import { REGION, type PanelKey } from "./shared/constants";
 import { CALLABLES, type CallableName, type CallableRequestData, type CallableResponse } from "./shared/schemas";
 import { parse } from "./validate";
 
 /**
- * - "admin":    aktif Eğitim Sorumlusu
- * - "member":   aktif üye
- * - "attendee": yoklama veren üye: aktif, hekim rolünde 1.–4. yıl asistan (D24)
- * - "signedIn": yalnızca oturum (profil şartı yok) — YALNIZCA `completeRegistration` için
+ * - "admin":       aktif Eğitim Sorumlusu
+ * - "member":      aktif üye
+ * - "attendee":    yoklama veren üye: aktif, hekim rolünde `attendance` yetkili (D24, D31)
+ * - "panel:<key>": aktif üye + ilgili klinik panel yetkisi açık (D31)
+ * - "signedIn":    yalnızca oturum (profil şartı yok) — YALNIZCA `completeRegistration` için
  */
-export type Access = "admin" | "member" | "attendee" | "signedIn";
+export type Access = "admin" | "member" | "attendee" | "signedIn" | `panel:${PanelKey}`;
 type ContextFor<A extends Access> = A extends "signedIn" ? SignedInContext : MemberContext;
 
 /**
@@ -50,7 +52,9 @@ export function defineCallable<N extends CallableName, A extends Access>(
             ? await requireActive(request)
             : access === "attendee"
               ? await requireAttendee(request)
-              : requireSignedIn(request);
+              : access.startsWith("panel:")
+                ? await requirePanelAccess(request, access.slice(6) as PanelKey)
+                : requireSignedIn(request);
       const data = parse(contract.request, request.data) as CallableRequestData<N>;
       return handler(data, ctx as ContextFor<A>);
     })

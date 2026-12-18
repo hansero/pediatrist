@@ -376,6 +376,20 @@ describe("D24: yoklamayı yalnızca 1.–4. yıl asistan verir", () => {
     await db().doc("users/r2").update({ title: "Uzm. Dr.", residencyYear: null });
     expect((await errorOf(excuse(sessionId, "r2"))).code).toBe("ok");
   });
+
+  it("D31: yönetici uzmana attendance=true açarsa beklenene girip yoklama verir; asistana kapatırsa veremez", async () => {
+    await db()
+      .doc("users/uzm")
+      .update({ panelAccess: { attendance: true } });
+    await db()
+      .doc("users/r2")
+      .update({ panelAccess: { attendance: false } });
+    const { sessionId, code } = await startLive();
+
+    expect((await sessionDoc(sessionId))?.expectedAttendees).toEqual(["r1", "uzm"]);
+    expect(await verify(sessionId, code, "uzm")).toEqual({ verified: true, alreadyRecorded: false });
+    expect((await errorOf(verify(sessionId, code, "r2"))).code).toBe("permission-denied");
+  });
 });
 
 describe("iletilen kod işareti (AUDIT S2, F9.2)", () => {

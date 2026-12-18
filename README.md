@@ -15,11 +15,11 @@ materyalleri ve üyelik yönetimi. Arayüz dili Türkçedir.
 | Sayfa | Eğitim sorumlusu (admin) | Hekim |
 |---|---|---|
 | `/dashboard` | Sıradaki iş (süren ders, bekleyen başvuru, yayındaki sınav) ve klinik göstergeleri | Sıradaki iş (yoklama, sınav, zorunlu materyal) ve kişisel göstergeler |
-| `/attendance` | Ders başlatma, projektör ekranı (30 sn'de değişen kod), canlı liste, mazeret, raporlar ve CSV | Projektördeki kodu elle girerek katılım (yalnızca 1.–4. yıl asistanlar; uzman ve öğretim üyeleri yoklamaya tabi değil); kişisel geçmiş |
-| `/quizzes` | CSV ile sınav hazırlama, önizleme, yayınlama/kapatma, görsel yükleme, sonuç analitiği, soru arşivi | Süreli sınav (yanıtlar sunucuya kaydedilir), karne, gelişim grafiği |
+| `/attendance` | Ders başlatma, projektör ekranı (30 sn'de değişen kod), canlı liste, mazeret, raporlar ve CSV | Projektördeki kodu elle girerek katılım (varsayılan: 1.–4. yıl asistanlar; Eğitim Sorumlusu üye bazında açıp kapatabilir); kişisel geçmiş |
+| `/quizzes` | CSV ile sınav hazırlama, önizleme, yayınlama/kapatma, görsel yükleme, sonuç analitiği, soru arşivi | Süreli sınav, karne, gelişim grafiği (varsayılan: 1.–4. yıl asistanlar açık, uzman/öğretim üyesi kapalı; dinamik yetkili) |
 | `/materials` | PDF / video / görsel yükleme, hedef kıdem, zorunlu okuma, okunma raporu | Filigranlı görüntüleme, ilerleme takibi, izin varsa indirme |
-| `/calculators` | Planlanan hesaplayıcılar için klinik protokol notu | Planlanan hesaplayıcılar ve protokol notları (**hesaplama henüz yok**) |
-| `/admin` | Üye onayı, rol ve durum, iki aşamalı doğrulama sıfırlama, üye silme, veri dökümü, davetler, denetim kayıtları | — |
+| `/calculators` | 9 aktif doğrulanmış pediatri hesaplayıcısı (`Girdi → Çıktı` + `Referans`) ve klinik protokol notu | 9 aktif pediatri hesaplayıcısı (yalnızca RAM, HBYS kopyalama, favoriler) ve kurum protokol notları |
+| `/admin` | Üye onayı, rol/durum/kıdem, üye bazlı panel erişimi, iki aşamalı doğrulama sıfırlama, üye silme, veri dökümü, davetler, denetim kayıtları | — |
 | `/account/*` | İki aşamalı doğrulama, kişisel veri dökümü | Aynı |
 
 ## Yerel kurulum

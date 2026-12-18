@@ -7,7 +7,18 @@ import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
 import { auditIn, writeAuditLog } from "./auditLogger";
 import { defineCallable } from "./callable";
 import { enforceRateLimit } from "./rateLimit";
-import { ATTENDANCE_CODE_ALPHABET, isResidentTitle, REGION, type MemberStatus, type Role } from "./shared/constants";
+import {
+  ATTENDANCE_CODE_ALPHABET,
+  defaultPanelAccess,
+  isResidentTitle,
+  PANEL_KEYS,
+  REGION,
+  resolvePanelAccess,
+  sanitizePanelAccessOverride,
+  type MemberStatus,
+  type PanelAccessOverride,
+  type Role,
+} from "./shared/constants";
 import { COLLECTIONS, type InvitationDoc, type MemberClaims, type MemberDoc } from "./shared/types";
 
 /**
@@ -142,6 +153,13 @@ export const updateMemberAccess = defineCallable("updateMemberAccess", "admin", 
     const status = data.status ?? normalizeStatus(existing.status);
     const residencyYear = data.residencyYear ?? existing.residencyYear ?? null;
 
+    if (data.panelAccess !== undefined && role === "admin") {
+      throw new HttpsError(
+        "failed-precondition",
+        "Eğitim Sorumlusu tüm panellere tam erişime sahiptir; panel kısıtlaması yalnızca hekim üyeler için tanımlanır."
+      );
+    }
+
     // Son aktif admin korunur (sistem yönetilemez hale gelmesin).
     const wasActiveAdmin = existing.role === "admin" && existing.status === "active";
     const staysActiveAdmin = role === "admin" && status === "active";
@@ -155,12 +173,35 @@ export const updateMemberAccess = defineCallable("updateMemberAccess", "admin", 
       }
     }
 
+    const title = String(existing.title ?? "");
+    const prevPanelAccess = resolvePanelAccess(existing);
+    let nextOverride: PanelAccessOverride | undefined;
+    if (role === "admin" || data.panelAccess === null) {
+      nextOverride = undefined;
+    } else {
+      const currentOverride = sanitizePanelAccessOverride(existing.panelAccess) ?? {};
+      const merged: PanelAccessOverride = data.panelAccess
+        ? { ...currentOverride, ...data.panelAccess }
+        : currentOverride;
+      const base = defaultPanelAccess({ role, title, residencyYear });
+      const diff: PanelAccessOverride = {};
+      for (const key of PANEL_KEYS) {
+        if (typeof merged[key] === "boolean" && merged[key] !== base[key]) {
+          diff[key] = merged[key];
+        }
+      }
+      nextOverride = Object.keys(diff).length > 0 ? diff : undefined;
+    }
+    const nextPanelAccess = resolvePanelAccess({ role, title, residencyYear, panelAccess: nextOverride });
+    const panelRestricted = PANEL_KEYS.some((key) => prevPanelAccess[key] && !nextPanelAccess[key]);
+
     const downgrade = isDowngrade(existing, { role, status });
     const revoke = downgrade;
     const payload: Record<string, unknown> = {
       role,
       status,
       residencyYear,
+      panelAccess: nextOverride ?? FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: actor.uid,
     };
@@ -174,16 +215,22 @@ export const updateMemberAccess = defineCallable("updateMemberAccess", "admin", 
       action: "MEMBER_ACCESS_UPDATED",
       resourceType: "admin",
       resourceId: data.targetUid,
-      severity: revoke ? "WARN" : "INFO",
+      severity: revoke || panelRestricted ? "WARN" : "INFO",
       metadata: {
-        previous: { role: existing.role, status: existing.status, residencyYear: existing.residencyYear ?? null },
+        previous: {
+          role: existing.role,
+          status: existing.status,
+          residencyYear: existing.residencyYear ?? null,
+          panelAccess: prevPanelAccess,
+        },
         role,
         status,
         residencyYear,
+        panelAccess: nextPanelAccess,
         sessionsRevoked: revoke,
       },
     });
-    return { role, status, residencyYear, revoke };
+    return { role, status, residencyYear, panelAccess: nextPanelAccess, revoke };
   });
 
   // Claim önbelleği ve oturum iptali (syncUserClaims da yapar; burada gecikmesiz).
@@ -200,6 +247,7 @@ export const updateMemberAccess = defineCallable("updateMemberAccess", "admin", 
     role: result.role,
     status: result.status,
     residencyYear: result.residencyYear,
+    panelAccess: result.panelAccess,
   };
 });
 

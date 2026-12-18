@@ -450,7 +450,7 @@ async function savedResponsesOf(attemptId: string): Promise<Record<string, strin
  * Hekim: sınava girer veya yarıda kalan girişimine döner. Sorular (1–7. alanlar) ve kaydedilmiş yanıtlar bu
  * yanıtla gelir. Kapatılmış sınavda süresi devam eden girişim de sürdürülebilir.
  */
-export const startQuizAttempt = defineCallable("startQuizAttempt", "member", async (data, actor) => {
+export const startQuizAttempt = defineCallable("startQuizAttempt", "panel:quizzes", async (data, actor) => {
   const attemptId = attemptIdOf(data.quizId, actor.uid);
   const attemptRef = attempts().doc(attemptId);
 
@@ -520,7 +520,7 @@ export const startQuizAttempt = defineCallable("startQuizAttempt", "member", asy
 });
 
 /** Hekim: yanıtları ara kaydeder (istemci debounce'lu çağırır). Süre + tolerans geçtiyse reddedilir. */
-export const saveAttemptDraft = defineCallable("saveAttemptDraft", "member", async (data, actor) => {
+export const saveAttemptDraft = defineCallable("saveAttemptDraft", "panel:quizzes", async (data, actor) => {
   const attemptId = attemptIdOf(data.quizId, actor.uid);
   return db().runTransaction(async (tx) => {
     const nowMs = quizClock.now();
@@ -602,7 +602,7 @@ async function finalizeAttempt({ attemptRef, questions, submitted, tabSwitchCoun
 }
 
 /** Hekim: yanıtları teslim eder; puanlama sunucuda. Karne politikası açıksa doğru cevaplar ve feedback döner. */
-export const submitQuizAttempt = defineCallable("submitQuizAttempt", "member", async (data, actor) => {
+export const submitQuizAttempt = defineCallable("submitQuizAttempt", "panel:quizzes", async (data, actor) => {
   const attemptRef = attempts().doc(attemptIdOf(data.quizId, actor.uid));
   const questions = await loadQuestions(data.quizId);
   const { graded, late, revealed, revealAtMs } = await finalizeAttempt({
@@ -651,7 +651,7 @@ export async function finalizeExpiredAttempts(nowMs = quizClock.now()): Promise<
 const isAdminActor = (actor: MemberContext) => actor.profile.role === "admin";
 
 /** Girişim sahibi veya admin: karne. Doğru cevap ve feedback yalnızca karne açıksa (D7) ya da admin'e. */
-export const getAttemptReport = defineCallable("getAttemptReport", "member", async (data, actor) => {
+export const getAttemptReport = defineCallable("getAttemptReport", "panel:quizzes", async (data, actor) => {
   const snap = await attempts().doc(data.attemptId).get();
   const attempt = snap.data() as Attempt | undefined;
   // Başkasının girişiminin varlığı da sızmasın: sahibi/admin değilse "bulunamadı".

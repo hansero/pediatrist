@@ -15,6 +15,7 @@ import type {
   CalculatorId,
   MaterialFileType,
   MemberStatus,
+  PanelAccessOverride,
   QuestionType,
   RevealPolicy,
   Role,
@@ -75,6 +76,8 @@ export interface MemberDoc<T> {
   consent?: { version: string; acceptedAt: T } | null;
   /** Kullanıcının sabitlediği favori hesaplayıcı kimlikleri (F16.1, D30). */
   favoriteCalculators?: CalculatorId[];
+  /** Eğitim Sorumlusu tarafından varsayılandan farklı ayarlanmış panel erişimleri (F17, D31). */
+  panelAccess?: PanelAccessOverride | null;
   /**
    * Bu zamandan (epoch SANİYE) önce açılmış oturumlar geçersizdir: askıya alma / rol düşürme
    * anında yazılır ve `auth_time` ile karşılaştırılır (D3). F2.3'te `syncUserClaims` yazar.

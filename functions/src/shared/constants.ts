@@ -29,22 +29,100 @@ export type ResidencyYear = (typeof RESIDENCY_YEARS)[number];
 export const RESIDENT_TITLE: Title = "Asistan Dr.";
 export const isResidentTitle = (title: string): boolean => title === RESIDENT_TITLE;
 
-/**
- * Yoklama verebilir mi? (D24, F11.4) Yalnızca hekim rolündeki (`user`) 1.–4. yıl asistan. Uzman ve öğretim
- * üyeleri (Uzm./Doç./Prof.) ile Eğitim Sorumlusu (admin) yoklamaya tabi değildir; dersin beklenen listesine
- * girmez, kapanışta "katılmadı" yazılmaz. Sunucu (`guards.ts › requireAttendee`), ders başlatma ve istemci
- * (menü, sayfa, dashboard, raporlar) bu tek kuralı kullanır.
- */
-export function isAttendanceEligible(member: {
+// --- Panel erişimleri (D31, F17) -----------------------------------------
+
+/** Eğitim Sorumlusu tarafından üye bazında yönetilebilen klinik modül panelleri (D31). */
+export const PANEL_KEYS = ["materials", "calculators", "attendance", "quizzes"] as const;
+export type PanelKey = (typeof PANEL_KEYS)[number];
+export type PanelAccessMap = Record<PanelKey, boolean>;
+export type PanelAccessOverride = Partial<Record<PanelKey, boolean>>;
+
+export interface PanelAccessSubject {
   role: string;
   title: string;
   residencyYear: number | null | undefined;
-}): boolean {
-  return (
+  panelAccess?: unknown;
+}
+
+export const PANEL_LABELS: Record<PanelKey, string> = {
+  materials: "Eğitim Materyalleri",
+  calculators: "Pediatri Hesaplamaları",
+  attendance: "Ders Yoklaması",
+  quizzes: "Sınavlar",
+};
+
+export const PANEL_DENIED_MESSAGES: Record<PanelKey, string> = {
+  materials: "Eğitim Materyalleri paneline erişim yetkiniz kapalıdır.",
+  calculators: "Pediatri Hesaplamaları paneline erişim yetkiniz kapalıdır.",
+  attendance: "Ders Yoklaması paneline erişim yetkiniz kapalıdır.",
+  quizzes: "Sınavlar paneline erişim yetkiniz kapalıdır.",
+};
+
+/**
+ * Üye profiline göre varsayılan panel erişimleri (D31):
+ * - Eğitim Sorumlusu (`admin`): 4 panel açık.
+ * - Hekim (`user`) ve 1.–4. yıl `Asistan Dr.`: 4 panel açık.
+ * - Hekim (`user`) ve uzman/öğretim üyesi (veya kıdemsiz üye): yalnızca Materyaller ve Hesaplamalar açık;
+ *   varsayılan olarak Yoklama Veremez ve Sınava Giremez.
+ */
+export function defaultPanelAccess(
+  member: Pick<PanelAccessSubject, "role" | "title" | "residencyYear">
+): PanelAccessMap {
+  if (member.role === "admin") {
+    return { materials: true, calculators: true, attendance: true, quizzes: true };
+  }
+  const resident =
     member.role === "user" &&
     isResidentTitle(member.title) &&
-    (RESIDENCY_YEARS as readonly number[]).includes(member.residencyYear ?? 0)
-  );
+    (RESIDENCY_YEARS as readonly number[]).includes(member.residencyYear ?? 0);
+  return {
+    materials: true,
+    calculators: true,
+    attendance: resident,
+    quizzes: resident,
+  };
+}
+
+/** Firestore dokümanındaki `panelAccess` haritasını yalnızca geçerli boolean anahtarlara süzer. */
+export function sanitizePanelAccessOverride(raw: unknown): PanelAccessOverride | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: PanelAccessOverride = {};
+  let count = 0;
+  for (const key of PANEL_KEYS) {
+    if (typeof src[key] === "boolean") {
+      out[key] = src[key];
+      count += 1;
+    }
+  }
+  return count > 0 ? out : undefined;
+}
+
+/** Varsayılan erişimler ile varsa üye bazlı yönetici geçersiz kılmalarını (`panelAccess`) birleştirir. */
+export function resolvePanelAccess(member: PanelAccessSubject): PanelAccessMap {
+  const base = defaultPanelAccess(member);
+  if (member.role === "admin") return base;
+  const override = sanitizePanelAccessOverride(member.panelAccess);
+  if (!override) return base;
+  return {
+    materials: override.materials ?? base.materials,
+    calculators: override.calculators ?? base.calculators,
+    attendance: override.attendance ?? base.attendance,
+    quizzes: override.quizzes ?? base.quizzes,
+  };
+}
+
+/** Üyenin belirli bir klinik panele erişim yetkisi var mı? (D31: admin her zaman tam yetkili). */
+export function hasPanelAccess(member: PanelAccessSubject, panel: PanelKey): boolean {
+  return resolvePanelAccess(member)[panel];
+}
+
+/**
+ * Yoklama verebilir mi? (D24, F11.4; D31 ile dinamik): `user` rolünde `attendance` panel yetkisi açık olan
+ * üyeler (varsayılan: 1.–4. yıl asistanlar açık; uzman/öğretim üyeleri kapalı, yönetici tarafından açılıp kapatılabilir).
+ */
+export function isAttendanceEligible(member: PanelAccessSubject): boolean {
+  return member.role === "user" && hasPanelAccess(member, "attendance");
 }
 
 export const ATTENDANCE_INELIGIBLE_MESSAGE = "Ders yoklaması yalnızca 1.–4. yıl asistan hekimler içindir.";

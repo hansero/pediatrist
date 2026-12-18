@@ -26,6 +26,7 @@ const session = (status: "active" | "pending"): ClinicMemberSession => ({
   emailVerificationRequired: false,
   consentVersion: KVKK_NOTICE_VERSION,
   favoriteCalculators: [],
+  panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },
 });
 
 beforeEach(() => vi.useFakeTimers());

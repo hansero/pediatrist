@@ -115,6 +115,10 @@ h3 {
   min-height: 100vh;
 }
 
+.app-shell--collapsed {
+  grid-template-columns: 1fr;
+}
+
 .app-sidebar {
   background-color: var(--bg-sidebar);
   color: var(--text-on-dark);
@@ -126,6 +130,55 @@ h3 {
   top: 0;
   height: 100vh;
   overflow-y: auto;
+}
+
+.app-sidebar[hidden] {
+  display: none;
+}
+
+.sidebar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.4rem 0.4rem 1.15rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 1rem;
+}
+
+.sidebar-header-row .brand-header {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sidebar-toggle-btn {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-on-dark);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.sidebar-toggle-btn:hover {
+  background: var(--bg-sidebar-hover);
+}
+
+.desktop-collapsed-bar {
+  display: flex;
+  align-items: center;
+  padding: var(--space-4) var(--space-6) 0;
+  max-width: 1380px;
+  width: 100%;
+  margin: 0 auto;
 }
 
 .brand-header {
@@ -615,7 +668,8 @@ h3 {
   }
 
   /* Telefonda kenar çubuğu yerine üst çubuk + çekmece (F3.2) */
-  .app-sidebar--desktop {
+  .app-sidebar--desktop,
+  .desktop-collapsed-bar {
     display: none;
   }
 

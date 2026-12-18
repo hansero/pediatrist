@@ -1,4 +1,4 @@
-import type { CalculatorId, MemberStatus, Role } from "@shared/constants";
+import type { CalculatorId, MemberStatus, PanelAccessMap, Role } from "@shared/constants";
 
 /**
  * İstemcideki oturum görünümü (UI için). Rol ve durum `users/{uid}` dokümanından gelir (D3);
@@ -27,4 +27,6 @@ export interface ClinicMemberSession {
   consentVersion: string | null;
   /** Kullanıcının sabitlediği favori hesaplayıcı kimlikleri (`users/{uid}`, F16.1, D30). */
   favoriteCalculators: CalculatorId[];
+  /** Üyenin erişebildiği klinik modül panelleri (D31, F17). */
+  panelAccess: PanelAccessMap;
 }

@@ -6,7 +6,7 @@ import { defineCallable } from "./callable";
 import { requireSelfOrAdmin } from "./guards";
 import { enforceRateLimit } from "./rateLimit";
 import { KVKK_NOTICE_VERSION } from "./shared/consent";
-import { DELETED_MEMBER_NAME } from "./shared/constants";
+import { DELETED_MEMBER_NAME, resolvePanelAccess } from "./shared/constants";
 import {
   COLLECTIONS,
   type AttendanceLogDoc,
@@ -212,6 +212,7 @@ export const exportMemberData = defineCallable("exportMemberData", "member", asy
       favoriteCalculators: Array.isArray(profile.favoriteCalculators)
         ? (profile.favoriteCalculators as unknown[]).filter((id): id is string => typeof id === "string")
         : [],
+      panelAccess: resolvePanelAccess(profile),
     },
     quizAttempts: attempts.docs
       .slice(0, EXPORT_LIMIT)

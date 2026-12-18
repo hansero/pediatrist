@@ -35,7 +35,15 @@ const { ClinicSessionProvider, useClinicSession } = await import("@/lib/auth/Cli
 function Probe() {
   const { phase, session } = useClinicSession();
   const favs = session?.favoriteCalculators.join(",") ?? "-";
-  return <p data-testid="phase">{`${phase}:${session?.fullName ?? "-"}:${favs}`}</p>;
+  const panels = session
+    ? `${Number(session.panelAccess.materials)}${Number(session.panelAccess.calculators)}${Number(session.panelAccess.attendance)}${Number(session.panelAccess.quizzes)}`
+    : "-";
+  return (
+    <>
+      <p data-testid="phase">{`${phase}:${session?.fullName ?? "-"}:${favs}`}</p>
+      <p data-testid="panels">{panels}</p>
+    </>
+  );
 }
 
 function deferredToken() {
@@ -119,5 +127,35 @@ describe("ClinicSessionContext (F13.4: async yarış + F16.1: favoriler)", () =>
     });
     await act(async () => tokens[1].resolve());
     expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:holliday_segar,bsa_costeff");
+  });
+
+  it("panelAccess uzman varsayılanını ve yönetici geçersiz kılmasını canlı çözer (D31)", async () => {
+    render(
+      <ClinicSessionProvider>
+        <Probe />
+      </ClinicSessionProvider>
+    );
+    const tokens = [deferredToken(), deferredToken()];
+    let call = 0;
+    const user = { uid: "u1", email: "a@b.test", emailVerified: true, getIdTokenResult: () => tokens[call++].promise };
+    act(() => fb.authListener!(user));
+
+    act(() => {
+      void fb.snapshotListener!(profile("Uzm. Zeynep", { title: "Uzm. Dr.", residencyYear: null }));
+    });
+    await act(async () => tokens[0].resolve());
+    expect(screen.getByTestId("panels").textContent).toBe("1100");
+
+    act(() => {
+      void fb.snapshotListener!(
+        profile("Uzm. Zeynep", {
+          title: "Uzm. Dr.",
+          residencyYear: null,
+          panelAccess: { quizzes: true, materials: false },
+        })
+      );
+    });
+    await act(async () => tokens[1].resolve());
+    expect(screen.getByTestId("panels").textContent).toBe("0101");
   });
 });

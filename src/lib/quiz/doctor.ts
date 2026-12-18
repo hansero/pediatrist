@@ -16,17 +16,24 @@ const ms = (v: unknown): number | null =>
   v && typeof (v as Timestamp).toMillis === "function" ? (v as Timestamp).toMillis() : null;
 
 /** Yayındaki sınav (en fazla bir tane; sunucu yeni yayında öncekini kapatır). */
-export function usePublishedQuiz(): LiveState<QuizSummary | null> {
-  return useFirestoreSnapshot<QuizSummary | null>((onData, onError) => {
-    const db = initPediatristFirebase()?.db;
-    if (!db) return null;
-    const q = query(collection(db, COLLECTIONS.quizzes), where("status", "==", "published"), limit(1));
-    return onSnapshot(
-      q,
-      (snap) => onData(snap.empty ? null : toQuizSummary(snap.docs[0].id, snap.docs[0].data())),
-      onError
-    );
-  }, []);
+export function usePublishedQuiz(enabled = true): LiveState<QuizSummary | null> {
+  return useFirestoreSnapshot<QuizSummary | null>(
+    (onData, onError) => {
+      if (!enabled) {
+        onData(null);
+        return () => {};
+      }
+      const db = initPediatristFirebase()?.db;
+      if (!db) return null;
+      const q = query(collection(db, COLLECTIONS.quizzes), where("status", "==", "published"), limit(1));
+      return onSnapshot(
+        q,
+        (snap) => onData(snap.empty ? null : toQuizSummary(snap.docs[0].id, snap.docs[0].data())),
+        onError
+      );
+    },
+    [enabled]
+  );
 }
 
 export interface MyAttempt {
@@ -63,9 +70,13 @@ export function toMyAttempt(id: string, d: DocumentData): MyAttempt {
  * Hekimin bütün girişimleri (canlı). Doküman tek tek okunmaz: kural `uid == me` içeren sorguyu açar.
  * Devam eden girişim yayındaki sınava ait olmayabilir (sınav erken kapandıysa süresi sürer, F5.1).
  */
-export function useMyAttempts(uid: string, count = 200): CappedState<MyAttempt> {
+export function useMyAttempts(uid: string, count = 200, enabled = true): CappedState<MyAttempt> {
   const state = useFirestoreSnapshot<MyAttempt[]>(
     (onData, onError) => {
+      if (!enabled) {
+        onData([]);
+        return () => {};
+      }
       const db = initPediatristFirebase()?.db;
       if (!db) return null;
       const q = query(collection(db, COLLECTIONS.quizAttempts), where("uid", "==", uid), limit(count + 1));
@@ -80,7 +91,7 @@ export function useMyAttempts(uid: string, count = 200): CappedState<MyAttempt> 
         onError
       );
     },
-    [uid, count]
+    [uid, count, enabled]
   );
   return useCapped(state, count);
 }

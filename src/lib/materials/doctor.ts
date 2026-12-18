@@ -19,22 +19,29 @@ import { createSaveQueue } from "@/lib/saveQueue";
 export const MATERIAL_PARAM = "materyal";
 
 /** Yayındaki materyaller (yeniden eskiye, istemcide sıralanır: tek alanlı filtre, ek indeks gerekmez). */
-export function usePublishedMaterials(): LiveState<MaterialView[]> {
-  return useFirestoreSnapshot<MaterialView[]>((onData, onError) => {
-    const db = initPediatristFirebase()?.db;
-    if (!db) return null;
-    const q = query(collection(db, COLLECTIONS.materials), where("status", "==", "published"));
-    return onSnapshot(
-      q,
-      (snap) =>
-        onData(
-          snap.docs
-            .map((d) => toMaterialView(d.id, d.data()))
-            .sort((a, b) => (b.publishedAtMs ?? b.createdAtMs ?? 0) - (a.publishedAtMs ?? a.createdAtMs ?? 0))
-        ),
-      onError
-    );
-  }, []);
+export function usePublishedMaterials(enabled = true): LiveState<MaterialView[]> {
+  return useFirestoreSnapshot<MaterialView[]>(
+    (onData, onError) => {
+      if (!enabled) {
+        onData([]);
+        return () => {};
+      }
+      const db = initPediatristFirebase()?.db;
+      if (!db) return null;
+      const q = query(collection(db, COLLECTIONS.materials), where("status", "==", "published"));
+      return onSnapshot(
+        q,
+        (snap) =>
+          onData(
+            snap.docs
+              .map((d) => toMaterialView(d.id, d.data()))
+              .sort((a, b) => (b.publishedAtMs ?? b.createdAtMs ?? 0) - (a.publishedAtMs ?? a.createdAtMs ?? 0))
+          ),
+        onError
+      );
+    },
+    [enabled]
+  );
 }
 
 export interface MyProgress {

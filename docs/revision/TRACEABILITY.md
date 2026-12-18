@@ -213,6 +213,13 @@ Kullanıcı talebi ve uzman konsensusu: [`docs/calculation_module_plan.md`](../c
 | `K-E1` (37+0 term eksik 0 gün), `K-E2` (pGKS `< 2 yaş` sözel 5/4), `K-E3` (Westley siyanoz/bilinç kırmızı bayrak), `K-E4` (sıvı yenidoğan alt notu) | ✅ | F16.2–F16.4 | `tests/unit/pediatrics/formulas.test.ts`; `tools.test.ts`; `CalculatorsWorkspace.test.tsx`; `e2e/calculators.spec.ts` | `K-E3` `[UYARI:` satırını klinik özete otomatik ekler. |
 | Master-Detail arayüz, `K-A1` kırılma (`960px`/`1200px`), 3 ekran, saf SVG, protokol notu ve erişilebilirlik | ✅ | F16.3, F16.4 | `tests/unit/pediatrics/CalculatorsWorkspace.test.tsx` (3); `tests/unit/ui/contrast.test.ts` (26); `e2e/calculators.spec.ts` (2×2); `e2e/a11y.spec.ts` (aktif `Hesapla` + `Referans`) | Masaüstü (`1280px`) ve telefon (`390px`) yatay taşmasız ve axe ciddi/kritik ihlalsiz. |
 
+## 14. V1 dağıtım öncesi revizyonlar (F17, 2026-12-18; D31)
+
+| Gereksinim | Durum | Adım | Kanıt | Not |
+| --- | --- | --- | --- | --- |
+| Masaüstü sol kontrol paneli toggle (`localStorage`, `aria-expanded`, odak, mobil izolasyonu) | ✅ | F17 | `tests/unit/nav/AppShell.test.tsx`; `e2e/panel-access.spec.ts` (masaüstü + telefon + axe) | Varsayılan açık; tercih tarayıcıda saklanır. |
+| Uzman varsayılanları (Sınav/Yoklama kapalı) + `users/{uid}.panelAccess` yönetici düzenleyicisi (Zero-Trust) | ✅ | F17 | `tests/unit/attendance/attendance.test.ts`; `tests/unit/nav/AppShell.test.tsx`; `tests/unit/admin/members.test.ts`; `tests/unit/schemas.test.ts`; `tests/unit/auth/ClinicSessionContext.test.tsx`; `tests/rules/{firestore,storage}.test.ts`; `functions/test/{members,quiz,attendance,calculators,privacy}.test.ts`; `e2e/panel-access.spec.ts` | Yalnızca varsayılandan farklar yazılır; eski dokümanlar migrasyonsuz çalışır, ek Firestore okuması yoktur. |
+
 ## Açık kalanlar
 
 Aşağıdakiler bilinçli olarak yapılmadı ya da yalnızca siz yapabilirsiniz. Hiçbiri otomatik testlerin geçmesine

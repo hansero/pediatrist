@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { multiFactor, onIdTokenChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, onSnapshot, type Timestamp } from "firebase/firestore";
-import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
+import { CALCULATOR_IDS, resolvePanelAccess, type CalculatorId } from "@shared/constants";
 import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfig } from "@shared/security";
 import type { MemberDoc } from "@shared/types";
 import { toUserMessage, NOT_CONFIGURED_MESSAGE } from "@/lib/errors";
@@ -76,6 +76,7 @@ function toSession(
           )
         )
       : [],
+    panelAccess: resolvePanelAccess(profile),
   };
 }
 

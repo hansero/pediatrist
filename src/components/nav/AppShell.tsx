@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
@@ -102,30 +102,96 @@ function UserFooter({ session, onSignOut }: Pick<AppShellProps, "session" | "onS
   );
 }
 
+const SIDEBAR_STORAGE_KEY = "pediatrist.sidebarCollapsed";
+
 /**
- * Korumalı alan iskeleti (F3.2):
+ * Korumalı alan iskeleti (F3.2; D31 masaüstü kontrol paneli toggle):
  * - `next/link` ile istemci tarafı gezinme (sayfa yeniden yüklenmez, oturum yeniden doğrulanmaz).
  * - Aktif menü öğesi `aria-current="page"` + `.active`.
+ * - >960 px: masaüstü kenar çubuğu daraltılıp açılabilir (tercih tarayıcıda saklanır).
  * - ≤960 px: üst çubuk + "Menü" düğmesi → kipli çekmece (odak tuzağı, Esc); sayfa değişince kapanır.
  * - "İçeriğe geç" bağlantısı (WCAG 2.4.1).
  */
 export function AppShell({ session, onSignOut, children }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const collapseBtnRef = useRef<HTMLButtonElement>(null);
+  const expandBtnRef = useRef<HTMLButtonElement>(null);
+  const focusTargetRef = useRef<"collapse" | "expand" | null>(null);
   const pathname = usePathname();
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // Depolama erişimi kısıtlıysa varsayılan açık durum korunur.
+    }
+  }, []);
+
+  useEffect(() => {
+    const target = focusTargetRef.current;
+    if (!target) return;
+    focusTargetRef.current = null;
+    (target === "expand" ? expandBtnRef : collapseBtnRef).current?.focus();
+  }, [sidebarCollapsed]);
+
+  function toggleSidebar() {
+    const next = !sidebarCollapsed;
+    focusTargetRef.current = next ? "expand" : "collapse";
+    setSidebarCollapsed(next);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Yoksay
+    }
+  }
+
   return (
     <>
       <a href="#main-content" className="skip-link">
         İçeriğe geç
       </a>
-      <div className="app-shell">
-        <aside className="app-sidebar app-sidebar--desktop" aria-label="Kenar çubuğu">
+      <div className={sidebarCollapsed ? "app-shell app-shell--collapsed" : "app-shell"}>
+        <aside
+          id="desktop-sidebar"
+          className="app-sidebar app-sidebar--desktop"
+          aria-label="Kenar çubuğu"
+          hidden={sidebarCollapsed}
+        >
           <div>
-            <Brand />
+            <div className="sidebar-header-row">
+              <Brand />
+              <button
+                ref={collapseBtnRef}
+                type="button"
+                className="sidebar-toggle-btn"
+                aria-label="Kontrol panelini gizle"
+                aria-expanded={!sidebarCollapsed}
+                aria-controls="desktop-sidebar"
+                title="Kontrol panelini gizle"
+                onClick={toggleSidebar}
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <line x1="9" y1="4" x2="9" y2="20" />
+                  <polyline points="15 9 12 12 15 15" />
+                </svg>
+              </button>
+            </div>
             <NavLinks session={session} idPrefix="nav-link" />
           </div>
           <UserFooter session={session} onSignOut={onSignOut} />
@@ -144,6 +210,33 @@ export function AppShell({ session, onSignOut, children }: AppShellProps) {
               Menü
             </Button>
           </header>
+          {sidebarCollapsed && (
+            <div className="desktop-collapsed-bar">
+              <Button
+                ref={expandBtnRef}
+                variant="secondary"
+                size="sm"
+                aria-expanded={false}
+                aria-controls="desktop-sidebar"
+                onClick={toggleSidebar}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <line x1="9" y1="4" x2="9" y2="20" />
+                  <polyline points="13 9 16 12 13 15" />
+                </svg>
+                <span>Kontrol panelini aç</span>
+              </Button>
+            </div>
+          )}
           <main id="main-content" className="app-content" tabIndex={-1}>
             {children}
           </main>

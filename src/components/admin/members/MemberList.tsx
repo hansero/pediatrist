@@ -1,7 +1,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { RESIDENCY_YEARS, type MemberStatus, type ResidencyYear } from "@shared/constants";
+import {
+  defaultPanelAccess,
+  PANEL_KEYS,
+  PANEL_LABELS,
+  RESIDENCY_YEARS,
+  resolvePanelAccess,
+  type MemberStatus,
+  type PanelAccessMap,
+  type ResidencyYear,
+} from "@shared/constants";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -40,7 +49,7 @@ interface ActionSpec {
 /** Adı yazarak onaylanan (yetki veren ya da geri alınamayan) işlemler. */
 type TypedAction = "makeAdmin" | "delete";
 
-const ACTIONS: Record<Exclude<MemberAction, TypedAction | "changeYear">, ActionSpec> = {
+const ACTIONS: Record<Exclude<MemberAction, TypedAction | "changeYear" | "panelAccess">, ActionSpec> = {
   exportData: {
     label: "Veri dökümünü indir",
     describe: (n) =>
@@ -113,6 +122,7 @@ export function MemberList({ selfUid }: { selfUid: string }) {
   const [confirm, setConfirm] = useState<{ member: MemberRow; action: keyof typeof ACTIONS } | null>(null);
   const [typed, setTyped] = useState<{ member: MemberRow; action: TypedAction } | null>(null);
   const [yearFor, setYearFor] = useState<MemberRow | null>(null);
+  const [panelsFor, setPanelsFor] = useState<MemberRow | null>(null);
 
   const all = members.data ?? [];
   const rows = filterMembers(all, { status, search });
@@ -122,6 +132,7 @@ export function MemberList({ selfUid }: { selfUid: string }) {
     setMenuFor(null);
     if (action === "makeAdmin" || action === "delete") setTyped({ member, action });
     else if (action === "changeYear") setYearFor(member);
+    else if (action === "panelAccess") setPanelsFor(member);
     else setConfirm({ member, action });
   }
 
@@ -148,6 +159,23 @@ export function MemberList({ selfUid }: { selfUid: string }) {
           {STATUS_LABEL[m.status]}
         </StatusChip>
       ),
+    },
+    {
+      key: "panels",
+      header: "Paneller",
+      cell: (m) => {
+        if (m.role === "admin") return "Tümü";
+        const resolved = resolvePanelAccess(m);
+        const openCount = PANEL_KEYS.filter((k) => resolved[k]).length;
+        return (
+          <span className="member-panels-cell">
+            <span>
+              {openCount} / {PANEL_KEYS.length}
+            </span>
+            {m.panelAccess && <StatusChip tone="info">Özel</StatusChip>}
+          </span>
+        );
+      },
     },
     {
       key: "actions",
@@ -231,7 +259,9 @@ export function MemberList({ selfUid }: { selfUid: string }) {
                   ? TYPED_ACTIONS[a].title
                   : a === "changeYear"
                     ? "Kıdemi değiştir"
-                    : ACTIONS[a].label}
+                    : a === "panelAccess"
+                      ? "Panel erişimlerini düzenle"
+                      : ACTIONS[a].label}
               </Button>
             ))}
           {menuFor?.uid === selfUid && (
@@ -268,6 +298,7 @@ export function MemberList({ selfUid }: { selfUid: string }) {
       />
       {/* Anahtar: başlangıç kıdemi ilk çizimde hazır (efektle doldurmak o arada yapılan seçimi ezebiliyordu). */}
       <YearDialog key={yearFor?.uid ?? "kapali"} member={yearFor} onClose={() => setYearFor(null)} />
+      <PanelAccessDialog key={panelsFor?.uid ?? "panel-kapali"} member={panelsFor} onClose={() => setPanelsFor(null)} />
     </Card>
   );
 }
@@ -419,6 +450,95 @@ function YearDialog({ member, onClose }: { member: MemberRow | null; onClose: ()
           )}
         </Field>
         <div className="ui-dialog-actions">
+          <Button variant="secondary" onClick={close} disabled={run.pending}>
+            Vazgeç
+          </Button>
+          <Button type="submit" loading={run.pending} loadingText="Kaydediliyor…">
+            Kaydet
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+const EMPTY_PANEL_MAP: PanelAccessMap = {
+  materials: true,
+  calculators: true,
+  attendance: false,
+  quizzes: false,
+};
+
+function PanelAccessDialog({ member, onClose }: { member: MemberRow | null; onClose: () => void }) {
+  const toast = useToast();
+  const defaults = member ? defaultPanelAccess(member) : EMPTY_PANEL_MAP;
+  const [draft, setDraft] = useState<PanelAccessMap>(() => (member ? resolvePanelAccess(member) : EMPTY_PANEL_MAP));
+  const run = useAsyncAction(updateMemberAccess);
+
+  const hasDiff = member !== null && PANEL_KEYS.some((key) => draft[key] !== defaults[key]);
+
+  function close() {
+    if (run.pending) return;
+    onClose();
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!member) return;
+    if (await run.run({ targetUid: member.uid, panelAccess: hasDiff ? draft : null })) {
+      toast.show(
+        hasDiff
+          ? `${memberName(member)}: panel erişimleri kaydedildi.`
+          : `${memberName(member)}: panel erişimleri varsayılana döndürüldü.`,
+        { tone: "success" }
+      );
+      close();
+    }
+  }
+
+  return (
+    <Dialog
+      open={member !== null}
+      onClose={close}
+      title="Panel erişimlerini düzenle"
+      description={
+        member
+          ? `${memberName(member)} · ${member.residencyYear ? `${member.residencyYear}. yıl` : member.title}`
+          : undefined
+      }
+      dismissible={!run.pending}
+    >
+      <form className="auth-stack" onSubmit={onSubmit} noValidate>
+        {run.error && <Alert tone="critical">{run.error}</Alert>}
+        <p className="ui-field-hint">
+          Üyenin sol menüde görebileceği ve erişebileceği klinik panelleri seçin. Değişiklik anında uygulanır.
+        </p>
+        <fieldset className="ui-fieldset">
+          <legend className="form-label">Klinik panel erişimleri</legend>
+          <div className="panel-access-list">
+            {PANEL_KEYS.map((key) => {
+              const isCustom = draft[key] !== defaults[key];
+              return (
+                <label key={key} className="panel-access-row">
+                  <input
+                    type="checkbox"
+                    checked={draft[key]}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, [key]: e.target.checked }))}
+                  />
+                  <span className="panel-access-label">{PANEL_LABELS[key]}</span>
+                  <span className="panel-access-meta">
+                    <span className="ui-field-hint">Varsayılan: {defaults[key] ? "Açık" : "Kapalı"}</span>
+                    {isCustom && <StatusChip tone="info">Özel</StatusChip>}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="ui-dialog-actions">
+          <Button variant="secondary" onClick={() => setDraft({ ...defaults })} disabled={!hasDiff || run.pending}>
+            Varsayılana dön
+          </Button>
           <Button variant="secondary" onClick={close} disabled={run.pending}>
             Vazgeç
           </Button>

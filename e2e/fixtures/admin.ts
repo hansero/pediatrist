@@ -13,11 +13,13 @@ export async function createMember(
   fullName: string,
   {
     status = "pending",
+    title = "Asistan Dr.",
     residencyYear = 2,
     consent = true,
   }: {
     status?: "pending" | "active";
-    residencyYear?: number;
+    title?: string;
+    residencyYear?: number | null;
     /** Güncel aydınlatma metni onaylı mı? */ consent?: boolean;
   } = {}
 ): Promise<string> {
@@ -34,7 +36,7 @@ export async function createMember(
   const { localId } = (await res.json()) as { localId: string };
   await writeDocument(`users/${localId}`, {
     uid: localId,
-    title: "Asistan Dr.",
+    title,
     fullName,
     email,
     residencyYear,

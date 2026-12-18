@@ -41,10 +41,14 @@ export const updateCalculatorConfig = defineCallable("updateCalculatorConfig", "
  * Kurallar istemcinin `users/{uid}` yazımını kapalı tutar; üye yalnızca kendi profilindeki bu alanı
  * günceller. Tekrarlı kimlikler sırası korunarak tekilleştirilir.
  */
-export const updateCalculatorFavorites = defineCallable("updateCalculatorFavorites", "member", async (data, actor) => {
-  const uniqueIds = Array.from(new Set(data.favoriteIds));
-  await getFirestore().collection(COLLECTIONS.users).doc(actor.uid).update({
-    favoriteCalculators: uniqueIds,
-  });
-  return { favoriteIds: uniqueIds };
-});
+export const updateCalculatorFavorites = defineCallable(
+  "updateCalculatorFavorites",
+  "panel:calculators",
+  async (data, actor) => {
+    const uniqueIds = Array.from(new Set(data.favoriteIds));
+    await getFirestore().collection(COLLECTIONS.users).doc(actor.uid).update({
+      favoriteCalculators: uniqueIds,
+    });
+    return { favoriteIds: uniqueIds };
+  }
+);

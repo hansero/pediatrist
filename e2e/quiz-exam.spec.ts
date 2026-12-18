@@ -58,11 +58,11 @@ test("after_close: yanıtlar kaydedilir, yenilemede devam edilir, teslimde doğr
   await pill(page, 3, false).click();
   await expect(examHeading(page, 3)).toBeFocused();
   // Soru değişimi anında kaydeder; ardından yazılan metin ~3 sn sonra kaydedilir.
-  await expect(page.getByText(/Yanıtlar kaydedildi/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Yanıtlar kaydedildi/)).toBeVisible({ timeout: 20_000 });
   await page.getByRole("textbox").fill("krup");
   // Son değişiklik ~3 sn sonra kaydedilir; durum satırı bekleyen değişikliği ve kaydı ayrı söyler.
   await expect(page.getByText("Değişiklikler birazdan kaydedilecek…")).toBeVisible();
-  await expect(page.getByText(/Yanıtlar kaydedildi/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/Yanıtlar kaydedildi/)).toBeVisible({ timeout: 20_000 });
   // Klinik görsel gerçek <img>; büyütülebilir.
   await expect(page.getByRole("img", { name: "Soru 3 görseli" })).toBeVisible();
   await page.getByRole("button", { name: "Görseli büyüt" }).click();

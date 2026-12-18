@@ -82,6 +82,25 @@ const residencyYearSchema = z.union(
   { error: "Kıdem yılı 1–4 arasında olmalıdır." }
 );
 
+const panelAccessBoolean = z.boolean({ error: "Panel erişim değeri açık veya kapalı olmalıdır." });
+
+/** Üye bazında yalnızca geçersiz kılınan (veya açıkça gönderilen) panel erişim alanları (D31). */
+export const PanelAccessOverrideSchema = z
+  .object({
+    materials: panelAccessBoolean.optional(),
+    calculators: panelAccessBoolean.optional(),
+    attendance: panelAccessBoolean.optional(),
+    quizzes: panelAccessBoolean.optional(),
+  })
+  .strict();
+
+export const PanelAccessMapSchema = z.object({
+  materials: panelAccessBoolean,
+  calculators: panelAccessBoolean,
+  attendance: panelAccessBoolean,
+  quizzes: panelAccessBoolean,
+});
+
 // --- Üyelik ---------------------------------------------------------------------
 
 export const UpdateMemberAccessRequest = z
@@ -90,16 +109,21 @@ export const UpdateMemberAccessRequest = z
     role: roleSchema.optional(),
     status: statusSchema.optional(),
     residencyYear: residencyYearSchema.optional(),
+    /** `null`: varsayılan erişimlere sıfırlar. Nesne: belirtilen panelleri açar/kapatır (D31). */
+    panelAccess: PanelAccessOverrideSchema.nullable().optional(),
   })
-  .refine((v) => v.role !== undefined || v.status !== undefined || v.residencyYear !== undefined, {
-    error: "Değiştirilecek en az bir alan gönderilmelidir.",
-  });
+  .refine(
+    (v) =>
+      v.role !== undefined || v.status !== undefined || v.residencyYear !== undefined || v.panelAccess !== undefined,
+    { error: "Değiştirilecek en az bir alan gönderilmelidir." }
+  );
 export const UpdateMemberAccessResponse = z.object({
   ok: z.literal(true),
   targetUid: z.string(),
   role: roleSchema,
   status: statusSchema,
   residencyYear: z.number().nullable(),
+  panelAccess: PanelAccessMapSchema,
 });
 
 /** Davet kodu: büyük harfe çevrilir; harf, rakam ve tire. */
@@ -233,6 +257,7 @@ export const ExportMemberDataResponse = z.object({
     createdAt: isoOrNull,
     consent: z.object({ version: z.string(), acceptedAt: isoOrNull }).nullable(),
     favoriteCalculators: z.array(z.string()),
+    panelAccess: PanelAccessMapSchema,
   }),
   quizAttempts: z.array(
     z.object({

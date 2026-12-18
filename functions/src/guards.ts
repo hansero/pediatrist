@@ -1,7 +1,14 @@
 import { HttpsError, type CallableRequest } from "firebase-functions/v2/https";
 import { getFirestore, type Timestamp } from "firebase-admin/firestore";
 import { ENFORCE_APP_CHECK } from "./config";
-import { ATTENDANCE_INELIGIBLE_MESSAGE, isAttendanceEligible } from "./shared/constants";
+import {
+  ATTENDANCE_INELIGIBLE_MESSAGE,
+  defaultPanelAccess,
+  hasPanelAccess,
+  isAttendanceEligible,
+  PANEL_DENIED_MESSAGES,
+  type PanelKey,
+} from "./shared/constants";
 import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfigDoc } from "./shared/security";
 import { COLLECTIONS, type MemberDoc } from "./shared/types";
 
@@ -102,13 +109,25 @@ export async function requireAdmin(request: CallableRequest<unknown>): Promise<M
 }
 
 /**
- * Yoklama veren üye (D24, F11.4): aktif ve `isAttendanceEligible` (hekim rolünde 1.–4. yıl asistan).
- * Eğitim Sorumlusu ile uzman/öğretim üyeleri yoklama veremez.
+ * Yoklama veren üye (D24, F11.4; D31 ile dinamik): aktif ve `isAttendanceEligible`
+ * (hekim rolünde `attendance` panel yetkisi açık üye).
  */
 export async function requireAttendee(request: CallableRequest<unknown>): Promise<MemberContext> {
   const ctx = await requireActive(request);
   if (!isAttendanceEligible(ctx.profile)) {
-    throw new HttpsError("permission-denied", ATTENDANCE_INELIGIBLE_MESSAGE);
+    const message = !defaultPanelAccess(ctx.profile).attendance
+      ? ATTENDANCE_INELIGIBLE_MESSAGE
+      : PANEL_DENIED_MESSAGES.attendance;
+    throw new HttpsError("permission-denied", message);
+  }
+  return ctx;
+}
+
+/** Aktif üye + belirtilen klinik panel erişimi açık (`admin` her zaman tam yetkili, D31). */
+export async function requirePanelAccess(request: CallableRequest<unknown>, panel: PanelKey): Promise<MemberContext> {
+  const ctx = await requireActive(request);
+  if (!hasPanelAccess(ctx.profile, panel)) {
+    throw new HttpsError("permission-denied", PANEL_DENIED_MESSAGES[panel]);
   }
   return ctx;
 }

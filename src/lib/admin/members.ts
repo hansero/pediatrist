@@ -16,9 +16,11 @@ import {
 } from "firebase/firestore";
 import {
   isResidentTitle,
+  sanitizePanelAccessOverride,
   type AuditResourceType,
   type AuditSeverity,
   type MemberStatus,
+  type PanelAccessOverride,
   type Role,
 } from "@shared/constants";
 import { COLLECTIONS } from "@shared/types";
@@ -51,6 +53,7 @@ export interface MemberRow {
   residencyYear: number | null;
   role: Role;
   status: MemberStatus;
+  panelAccess?: PanelAccessOverride;
   createdAtMs: number | null;
 }
 
@@ -65,6 +68,7 @@ export function toMemberRow(uid: string, d: DocumentData): MemberRow {
     residencyYear: typeof d.residencyYear === "number" ? d.residencyYear : null,
     role: d.role === "admin" ? "admin" : "user",
     status: d.status === "active" || d.status === "suspended" ? d.status : "pending",
+    panelAccess: sanitizePanelAccessOverride(d.panelAccess),
     createdAtMs: ms(d.createdAt),
   };
 }
@@ -120,6 +124,7 @@ export type MemberAction =
   | "removeAdmin"
   | "resetMfa"
   | "changeYear"
+  | "panelAccess"
   | "exportData"
   | "delete";
 
@@ -139,6 +144,8 @@ export function availableActions(m: MemberRow, selfUid: string): MemberAction[] 
   if (!self) actions.push("resetMfa");
   // Kıdem yılı yalnızca asistanlar içindir (sunucu da reddeder; D24 yoklama uygunluğu buna bağlı).
   if (m.role === "user" && isResidentTitle(m.title)) actions.push("changeYear");
+  // Dinamik panel erişimi hekim üyeler içindir (admin zaten tam yetkilidir, D31).
+  if (m.role === "user") actions.push("panelAccess");
   // KVKK (F9.1): döküm herkes için (kendisi dahil); silme kendi hesabında yok (sunucu da reddeder).
   actions.push("exportData");
   if (!self) actions.push("delete");
