@@ -92,6 +92,7 @@ export const saveAttemptDraft = bind("saveAttemptDraft");
 export const getAttemptReport = bind("getAttemptReport");
 export const resetMemberMfa = bind("resetMemberMfa");
 export const updateCalculatorConfig = bind("updateCalculatorConfig");
+export const updateCalculatorFavorites = bind("updateCalculatorFavorites");
 export const acceptConsent = bind("acceptConsent");
 export const deleteMember = bind("deleteMember");
 export const exportMemberData = bind("exportMemberData");

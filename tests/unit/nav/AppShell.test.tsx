@@ -41,6 +41,7 @@ function session(role: "admin" | "user"): ClinicMemberSession {
     mfaRequired: true,
     emailVerificationRequired: false,
     consentVersion: KVKK_NOTICE_VERSION,
+    favoriteCalculators: [],
   };
 }
 

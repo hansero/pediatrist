@@ -161,6 +161,8 @@ export const LIMITS = {
   protocolNoteLength: 2000,
   /** Materyal etiketleri (D25): materyal başına en çok `max` etiket, her biri en çok `length` karakter. */
   materialLabels: { max: 8, length: 40 },
+  /** Üyenin sabitleyebileceği en fazla favori hesaplayıcı sayısı (F16.1, D30). */
+  maxFavoriteCalculators: 20,
   idLength: 128,
   tabSwitchCountMax: 999,
 } as const;

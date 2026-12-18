@@ -177,6 +177,20 @@ export const UpdateCalculatorConfigRequest = z.object({
 });
 export const UpdateCalculatorConfigResponse = z.object({ saved: z.literal(true), cleared: z.boolean() });
 
+/** Üye: kendi favori hesaplayıcı listesini günceller (F16.1, D30). */
+export const UpdateCalculatorFavoritesRequest = z.object({
+  favoriteIds: z
+    .array(z.enum(CALCULATOR_IDS, { error: "Geçersiz hesaplayıcı kimliği." }), {
+      error: "Favori listesi dizi olmalıdır.",
+    })
+    .max(LIMITS.maxFavoriteCalculators, {
+      error: `En fazla ${LIMITS.maxFavoriteCalculators} favori seçilebilir.`,
+    }),
+});
+export const UpdateCalculatorFavoritesResponse = z.object({
+  favoriteIds: z.array(z.enum(CALCULATOR_IDS)),
+});
+
 // --- KVKK (F9.1) -------------------------------------------------------------------------------
 
 /** Üye: güncel aydınlatma metnini okuduğunu onaylar (sürüm değişince yeniden istenir). */
@@ -218,6 +232,7 @@ export const ExportMemberDataResponse = z.object({
     status: z.enum(MEMBER_STATUSES),
     createdAt: isoOrNull,
     consent: z.object({ version: z.string(), acceptedAt: isoOrNull }).nullable(),
+    favoriteCalculators: z.array(z.string()),
   }),
   quizAttempts: z.array(
     z.object({
@@ -576,6 +591,10 @@ export const CALLABLES = {
   updateMaterial: { request: UpdateMaterialRequest, response: UpdateMaterialResponse },
   deleteMaterial: { request: DeleteMaterialRequest, response: DeleteMaterialResponse },
   updateCalculatorConfig: { request: UpdateCalculatorConfigRequest, response: UpdateCalculatorConfigResponse },
+  updateCalculatorFavorites: {
+    request: UpdateCalculatorFavoritesRequest,
+    response: UpdateCalculatorFavoritesResponse,
+  },
   acceptConsent: { request: AcceptConsentRequest, response: AcceptConsentResponse },
   deleteMember: { request: DeleteMemberRequest, response: DeleteMemberResponse },
   exportMemberData: { request: ExportMemberDataRequest, response: ExportMemberDataResponse },

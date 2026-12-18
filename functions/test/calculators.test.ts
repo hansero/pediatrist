@@ -1,10 +1,12 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { beforeEach, describe, expect, it } from "vitest";
-import { updateCalculatorConfig } from "../src/calculatorsService";
+import { updateCalculatorConfig, updateCalculatorFavorites } from "../src/calculatorsService";
+import { CALCULATOR_IDS, LIMITS } from "../src/shared/constants";
 import { CALLABLES } from "../src/shared/schemas";
 import { asAdmin, asMember, auditActions, callableRequest, createMember, errorOf, resetEmulators } from "./helpers";
 
 const config = async (id: string) => (await getFirestore().doc(`calculators_config/${id}`).get()).data();
+const memberDoc = async (uid: string) => (await getFirestore().doc(`users/${uid}`).get()).data();
 
 describe("updateCalculatorConfig (F7.4)", () => {
   beforeEach(async () => {
@@ -62,5 +64,62 @@ describe("updateCalculatorConfig (F7.4)", () => {
     expect(long).toMatchObject({ code: "invalid-argument" });
     expect(await config("calc_holliday_segar")).toBeUndefined();
     expect(await auditActions()).not.toContain("CALCULATOR_NOTE_UPDATED");
+  });
+});
+
+describe("updateCalculatorFavorites (F16.1)", () => {
+  beforeEach(async () => {
+    await resetEmulators();
+    await createMember("admin", "admin", "active");
+    await createMember("r1", "user", "active");
+    await createMember("r2", "user", "active");
+    await createMember("p1", "user", "pending");
+    await createMember("s1", "user", "suspended");
+  });
+
+  it("aktif hekim ve admin kendi favorilerini sırayla tekilleştirerek kaydeder ve temizler; başkasını ve denetim kaydını etkilemez", async () => {
+    const first = CALCULATOR_IDS[0];
+    const second = CALCULATOR_IDS[1];
+    const res = await updateCalculatorFavorites.run(
+      callableRequest({ favoriteIds: [first, second, first] }, asMember("r1"))
+    );
+    expect(CALLABLES.updateCalculatorFavorites.response.parse(res)).toEqual({ favoriteIds: [first, second] });
+    expect((await memberDoc("r1"))?.favoriteCalculators).toEqual([first, second]);
+    expect((await memberDoc("r2"))?.favoriteCalculators).toBeUndefined();
+
+    const adminRes = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: [second] }, asAdmin()));
+    expect(CALLABLES.updateCalculatorFavorites.response.parse(adminRes)).toEqual({ favoriteIds: [second] });
+    expect((await memberDoc("admin"))?.favoriteCalculators).toEqual([second]);
+
+    const cleared = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: [] }, asMember("r1")));
+    expect(CALLABLES.updateCalculatorFavorites.response.parse(cleared)).toEqual({ favoriteIds: [] });
+    expect((await memberDoc("r1"))?.favoriteCalculators).toEqual([]);
+    expect(await auditActions()).toEqual([]);
+  });
+
+  it("oturumsuz, bekleyen veya askıdaki kullanıcı ile geçersiz kimlik ve sınır aşımı reddedilir", async () => {
+    const valid = [CALCULATOR_IDS[0]];
+    expect(
+      (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid })))).code
+    ).toBe("unauthenticated");
+    expect(
+      (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid }, asMember("p1"))))).code
+    ).toBe("permission-denied");
+    expect(
+      (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid }, asMember("s1"))))).code
+    ).toBe("permission-denied");
+
+    const invalidId = await errorOf(
+      updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["calc_yok"] }, asMember("r1")))
+    );
+    expect(invalidId).toMatchObject({ code: "invalid-argument" });
+    expect(invalidId.message).toContain("Geçersiz hesaplayıcı kimliği.");
+
+    const tooMany = Array.from({ length: LIMITS.maxFavoriteCalculators + 1 }, () => CALCULATOR_IDS[0]);
+    const overLimit = await errorOf(
+      updateCalculatorFavorites.run(callableRequest({ favoriteIds: tooMany }, asMember("r1")))
+    );
+    expect(overLimit).toMatchObject({ code: "invalid-argument" });
+    expect(overLimit.message).toContain(`En fazla ${LIMITS.maxFavoriteCalculators} favori seçilebilir.`);
   });
 });

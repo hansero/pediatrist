@@ -209,6 +209,9 @@ export const exportMemberData = defineCallable("exportMemberData", "member", asy
       consent: profile.consent
         ? { version: String(profile.consent.version), acceptedAt: iso(profile.consent.acceptedAt) }
         : null,
+      favoriteCalculators: Array.isArray(profile.favoriteCalculators)
+        ? (profile.favoriteCalculators as unknown[]).filter((id): id is string => typeof id === "string")
+        : [],
     },
     quizAttempts: attempts.docs
       .slice(0, EXPORT_LIMIT)

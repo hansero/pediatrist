@@ -5,11 +5,12 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { endLectureSession, markAttendanceExcused, startLectureSession } from "../src/attendanceService";
+import { updateCalculatorFavorites } from "../src/calculatorsService";
 import { completeRegistration } from "../src/members";
 import { acceptConsent, deleteMember, exportMemberData } from "../src/privacyService";
 import { publishQuiz, saveQuizDraft, startQuizAttempt, submitQuizAttempt } from "../src/quizService";
 import { KVKK_NOTICE_VERSION } from "../src/shared/consent";
-import { DELETED_MEMBER_NAME } from "../src/shared/constants";
+import { CALCULATOR_IDS, DELETED_MEMBER_NAME } from "../src/shared/constants";
 import { parseNineFieldQuizCsv } from "../src/shared/quizCsv";
 import { CALLABLES } from "../src/shared/schemas";
 import { asAdmin, asMember, auditActions, callableRequest, createMember, errorOf, resetEmulators } from "./helpers";
@@ -168,14 +169,28 @@ describe("deleteMember (F9.1)", () => {
   });
 });
 
-describe("exportMemberData (F9.1)", () => {
-  it("üye kendi verisini alır: profil, sınav (kendi yanıtları), yoklama, materyal, işlemler; cevap anahtarı yok", async () => {
+describe("exportMemberData (F9.1 + F16.1)", () => {
+  it("üye kendi verisini alır: profil, favoriler, sınav (kendi yanıtları), yoklama, materyal, işlemler; cevap anahtarı yok", async () => {
     await populate();
     await acceptConsent.run(callableRequest({ consentVersion: KVKK_NOTICE_VERSION }, asMember("r1")));
+    const withoutFavs = CALLABLES.exportMemberData.response.parse(
+      await exportMemberData.run(callableRequest({ targetUid: "r1" }, asMember("r1")))
+    );
+    expect(withoutFavs.profile.favoriteCalculators).toEqual([]);
+
+    await updateCalculatorFavorites.run(
+      callableRequest({ favoriteIds: [CALCULATOR_IDS[0], CALCULATOR_IDS[1]] }, asMember("r1"))
+    );
     const res = CALLABLES.exportMemberData.response.parse(
       await exportMemberData.run(callableRequest({ targetUid: "r1" }, asMember("r1")))
     );
-    expect(res.profile).toMatchObject({ uid: "r1", fullName: "Test r1", email: "r1@example.test", role: "user" });
+    expect(res.profile).toMatchObject({
+      uid: "r1",
+      fullName: "Test r1",
+      email: "r1@example.test",
+      role: "user",
+      favoriteCalculators: [CALCULATOR_IDS[0], CALCULATOR_IDS[1]],
+    });
     expect(res.profile.consent?.version).toBe(KVKK_NOTICE_VERSION);
     expect(res.profile).not.toHaveProperty("attendanceDeviceRegisteredAt");
     expect(res.quizAttempts).toHaveLength(1);
@@ -198,9 +213,18 @@ describe("exportMemberData (F9.1)", () => {
     expect(await auditActions()).toContain("MEMBER_DATA_EXPORTED");
   });
 
+  it("emekli/eski favori kimliği taşıyan üyede KVKK dışa aktarımı bad-response vermeden çalışır (K-F2)", async () => {
+    await db().doc("users/r1").update({ favoriteCalculators: ["emekli_eski_arac", CALCULATOR_IDS[0]] });
+    const res = CALLABLES.exportMemberData.response.parse(
+      await exportMemberData.run(callableRequest({ targetUid: "r1" }, asMember("r1")))
+    );
+    expect(res.profile.favoriteCalculators).toEqual(["emekli_eski_arac", CALCULATOR_IDS[0]]);
+  });
+
   it("admin her üyenin verisini alır; hekim başkasınınkini alamaz; olmayan üye bulunamadı", async () => {
     const res = await exportMemberData.run(callableRequest({ targetUid: "r1" }, asAdmin()));
     expect(res.profile.uid).toBe("r1");
+    expect(res.profile.favoriteCalculators).toEqual([]);
     const denied = await errorOf(exportMemberData.run(callableRequest({ targetUid: "r2" }, asMember("r1"))));
     expect(denied).toMatchObject({
       code: "permission-denied",

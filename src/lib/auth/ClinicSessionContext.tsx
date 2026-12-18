@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { multiFactor, onIdTokenChanged, signOut, type User } from "firebase/auth";
 import { doc, getDoc, onSnapshot, type Timestamp } from "firebase/firestore";
+import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfig } from "@shared/security";
 import type { MemberDoc } from "@shared/types";
 import { toUserMessage, NOT_CONFIGURED_MESSAGE } from "@/lib/errors";
@@ -44,6 +45,8 @@ const ClinicSessionContext = createContext<SessionState>({
 
 type InternalState = Pick<SessionState, "phase" | "session" | "error">;
 
+const VALID_CALCULATOR_IDS = new Set<string>(CALCULATOR_IDS);
+
 function toSession(
   user: User,
   profile: MemberDoc<Timestamp>,
@@ -64,6 +67,15 @@ function toSession(
     mfaRequired: security.requireMfa,
     emailVerificationRequired: security.requireEmailVerified,
     consentVersion: typeof profile.consent?.version === "string" ? profile.consent.version : null,
+    favoriteCalculators: Array.isArray(profile.favoriteCalculators)
+      ? Array.from(
+          new Set(
+            (profile.favoriteCalculators as unknown[]).filter(
+              (id): id is CalculatorId => typeof id === "string" && VALID_CALCULATOR_IDS.has(id)
+            )
+          )
+        )
+      : [],
   };
 }
 

@@ -12,6 +12,7 @@
 import type {
   AuditResourceType,
   AuditSeverity,
+  CalculatorId,
   MaterialFileType,
   MemberStatus,
   QuestionType,
@@ -72,6 +73,8 @@ export interface MemberDoc<T> {
   inviteCode?: string | null;
   /** KVKK aydınlatma metni onayı (F3.5'te zorunlu). */
   consent?: { version: string; acceptedAt: T } | null;
+  /** Kullanıcının sabitlediği favori hesaplayıcı kimlikleri (F16.1, D30). */
+  favoriteCalculators?: CalculatorId[];
   /**
    * Bu zamandan (epoch SANİYE) önce açılmış oturumlar geçersizdir: askıya alma / rol düşürme
    * anında yazılır ve `auth_time` ile karşılaştırılır (D3). F2.3'te `syncUserClaims` yazar.

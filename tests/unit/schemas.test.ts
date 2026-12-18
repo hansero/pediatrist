@@ -2,11 +2,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  CALCULATOR_IDS,
   CALLABLES,
+  ExportMemberDataResponse,
   LIMITS,
   SaveQuizDraftRequest,
   StartLectureSessionRequest,
   SubmitQuizAttemptRequest,
+  UpdateCalculatorFavoritesRequest,
   UpdateMemberAccessRequest,
   VerifyRealTimeAttendanceRequest,
   docId,
@@ -151,6 +154,55 @@ describe("SubmitQuizAttemptRequest", () => {
   it("tabSwitchCount varsayılanı 0'dır, yanıtlar dizi olmalıdır", () => {
     expect(SubmitQuizAttemptRequest.parse({ quizId: "q1", responses: { q_001: ["A"] } }).tabSwitchCount).toBe(0);
     expect(SubmitQuizAttemptRequest.safeParse({ quizId: "q1", responses: { q_001: "A" } }).success).toBe(false);
+  });
+});
+
+describe("UpdateCalculatorFavoritesRequest (F16.1)", () => {
+  it("geçerli CALCULATOR_IDS dizisini ve boş listeyi kabul eder", () => {
+    expect(UpdateCalculatorFavoritesRequest.parse({ favoriteIds: [CALCULATOR_IDS[0], CALCULATOR_IDS[1]] })).toEqual({
+      favoriteIds: [CALCULATOR_IDS[0], CALCULATOR_IDS[1]],
+    });
+    expect(UpdateCalculatorFavoritesRequest.parse({ favoriteIds: [] })).toEqual({ favoriteIds: [] });
+  });
+
+  it("geçersiz kimliği, dizi olmayan değeri ve üst sınır aşımını reddeder", () => {
+    expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: ["calc_yok"] }))).toContain(
+      "Geçersiz hesaplayıcı kimliği."
+    );
+    expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: "calc_holliday_segar" }))).toContain(
+      "Favori listesi dizi olmalıdır."
+    );
+    const over = Array.from({ length: LIMITS.maxFavoriteCalculators + 1 }, () => CALCULATOR_IDS[0]);
+    expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: over }))).toContain(
+      `En fazla ${LIMITS.maxFavoriteCalculators} favori seçilebilir.`
+    );
+  });
+});
+
+describe("ExportMemberDataResponse (F16.1)", () => {
+  it("profile.favoriteCalculators emekli veya eski string kimlikleri de kabul eder", () => {
+    const parsed = ExportMemberDataResponse.parse({
+      exportedAt: "2026-12-18T00:00:00.000Z",
+      noticeVersion: "1.2",
+      profile: {
+        uid: "u1",
+        title: "Asistan Dr.",
+        fullName: "Deneme",
+        email: "a@b.test",
+        residencyYear: 1,
+        role: "user",
+        status: "active",
+        createdAt: null,
+        consent: null,
+        favoriteCalculators: ["calc_holliday_segar", "eski_emekli_arac"],
+      },
+      quizAttempts: [],
+      attendance: [],
+      materialProgress: [],
+      activity: [],
+      truncated: false,
+    });
+    expect(parsed.profile.favoriteCalculators).toEqual(["calc_holliday_segar", "eski_emekli_arac"]);
   });
 });
 

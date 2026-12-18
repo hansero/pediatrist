@@ -35,3 +35,16 @@ export const updateCalculatorConfig = defineCallable("updateCalculatorConfig", "
   await batch.commit();
   return { saved: true as const, cleared };
 });
+
+/**
+ * Üyenin favori hesaplayıcı listesi (F16.1, D30): `users/{uid}.favoriteCalculators`.
+ * Kurallar istemcinin `users/{uid}` yazımını kapalı tutar; üye yalnızca kendi profilindeki bu alanı
+ * günceller. Tekrarlı kimlikler sırası korunarak tekilleştirilir.
+ */
+export const updateCalculatorFavorites = defineCallable("updateCalculatorFavorites", "member", async (data, actor) => {
+  const uniqueIds = Array.from(new Set(data.favoriteIds));
+  await getFirestore().collection(COLLECTIONS.users).doc(actor.uid).update({
+    favoriteCalculators: uniqueIds,
+  });
+  return { favoriteIds: uniqueIds };
+});

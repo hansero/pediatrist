@@ -118,7 +118,7 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 | **F15** | **Kullanıcı talebi (2026-11-14)** | | | |
 | F15.1 | Hekim materyal listesinde arama (admin aramasıyla aynı mantık, mevcut süzgeçlere ek) | S | ✅ | (yeni talep) |
 | **F16** | **Pediatri Hesaplamaları Modülü** (kullanıcı talebi, 2026-12-18; D30, [`calculation_module_plan.md`](../calculation_module_plan.md)) | | | |
-| F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | ⬜ | (yeni talep) |
+| F16.1 | Kırıcı olmayan favori backend'i & KVKK export (`updateCalculatorFavorites`, `ExportMemberDataResponse`, `ClinicSessionContext`) | S | 🟨 | (yeni talep) |
 | F16.2 | Saf hesaplama motoru ve 9 atomik formül (`src/lib/pediatrics/*` + altın standart birim testleri) | L | ⬜ | (yeni talep) |
 | F16.3 | Atomik geçiş (`CALCULATOR_IDS`), Master-Detail arayüz, 3 ekran, SVG görseller ve test göçü | L | ⬜ | (yeni talep) |
 | F16.4 | Genişletilmiş E2E, Erişilebilirlik, UAT ve belgeler | M | ⬜ | (yeni talep) |
@@ -129,16 +129,19 @@ Boyut: **S** küçük (tek oturumda rahat), **M** orta, **L** büyük (gerekirse
 
 > Her oturum sonunda **üzerine yazılır**. Kısa ve tam olarak eyleme dönük olmalı.
 
-- **Tarih:** 2026-11-14
-- **Son tamamlanan adım:** F15.1 (hekim materyal araması). Öncesinde F14 (sınav önizlemesinde düzenleme ve görsel ekleme, D29) tamamlandı: F14.1 ortak katman ve `quiz_media` üzerine yazma yasağı, F14.2 durum modeli, F14.3 arayüz, F14.4 e2e ve belgeler. Kanıt: TRACEABILITY §12.
-- **Doğrulama:** lint, format, typecheck, no-mock temiz; unit 301, rules 59, functions 110. **Tam e2e: 117 geçti + 5 bilinçli atlanan.** Functions ve Next derlemeleri yeşil.
-- **Devam eden adım:** —
-- **Sıradaki iş:** Planlı kod işi yok. UAT'ta C6 (sınav önizlemesi) ve D2 (materyal araması dahil) denenmeli. F14 dışında kullanıcı tarafında bekleyenler:
-  1. Staging: eski cihaz verisinin temizliği (`scripts/remove-attendance-device-data.ts`), `storage-cors.example.json` → `cors.json` → kovaya uygula (DEPLOY 1.1.7), canlı reCAPTCHA ile CSP kontrolü (STAGING C5).
-  2. KVKK 1.2 hukuk onayı (`KVKK_NOTICE_APPROVED`).
-  3. UAT: önce ⚠ senaryolar; yeni: E4.2 (MFA kurmamış üyenin onay akışı).
-  - Dış denetimden bilinçli olarak yapılmayanlar (gerekçe `EXTERNAL_AUDIT_2026-11-14.md`): #1, #2, #4, #16 (operasyon/hukuk), #9, #15 (yanlış bulgu), #12 (D8), #17 (ertelendi).
-  - Yeni istek gelirse: §1'e F16.x satırı ekle, aynı ritüelle ilerle.
+- **Tarih:** 2026-12-18
+- **Son tamamlanan adım:** F15.1 (hekim materyal araması). F16 planı onaylandı ve işlendi (`D8 → D30`, [`calculation_module_plan.md`](../calculation_module_plan.md), [`suggestion_calculation_module_plan.md`](../suggestion_calculation_module_plan.md)).
+- **Doğrulama:** `npm run check:no-mock` geçti (ihlal yok). Bulut VM'inde `registry.npmjs.org` erişimi kapalı olduğu için `npm ci` (`EAI_AGAIN`) çalışmadı; F16.1 kabul kapıları (`format:check`, `lint`, `typecheck`, `test:unit`, `test:rules`, `test:functions`, `build`) yerel ortamda doğrulanmayı bekliyor.
+- **Devam eden adım:** F16.1 (`🟨` WIP — 17 kod/test dosyası yazıldı: `updateCalculatorFavorites`, `MemberDoc.favoriteCalculators`, `ExportMemberDataResponse`, `privacyService`, `ClinicSessionContext`, birim/rules/functions testleri; `CALCULATOR_IDS`, `firestore.rules` ve `rateLimit.ts` korundu).
+- **Sıradaki iş:**
+  1. Yerel ortamda `npm ci && npm --prefix functions ci` çalıştır.
+  2. F16.1 kabul kapılarını doğrula: `npm run format:check` (gerekirse `npm run format`), `npm run lint`, `npm run typecheck`, `npm run check:no-mock`, `npm run test:unit`, `npm run test:rules`, `npm run test:functions`, `npm run build && npm --prefix functions run build`.
+  3. Yeşil olunca §1'de `F16.1`'i `✅` yap, §5 `F16.1` altına `- **✅ Uygulanan F16.1:**` özetini ekle, Devir Notu'nu güncelle, `rev(F16.1)` final commit'i + push yap ve **`F16.2`**'ye (saf hesaplama motoru ve 9 atomik formül) geç.
+  4. F16 dışında kullanıcı tarafında bekleyenler:
+     - Staging: eski cihaz verisinin temizliği (`scripts/remove-attendance-device-data.ts`), `storage-cors.example.json` → `cors.json` → kovaya uygula (DEPLOY 1.1.7), canlı reCAPTCHA ile CSP kontrolü (STAGING C5).
+     - KVKK 1.2 hukuk onayı (`KVKK_NOTICE_APPROVED`).
+     - UAT: önce ⚠ senaryolar; C6 (sınav önizlemesi), D2 (materyal araması dahil) ve E4.2 (MFA kurmamış üyenin onay akışı).
+  - Dış denetimden bilinçli olarak yapılmayanlar (gerekçe `EXTERNAL_AUDIT_2026-11-14.md`): #1, #2, #4, #16 (operasyon/hukuk), #9, #15 (yanlış bulgu), #12 (D8 → D30 ile ele alındı), #17 (ertelendi).
 - **Not (e2e):** `npm run test:e2e -- <playwright argümanı>` argümanı Playwright'a değil `firebase emulators:exec`'e geçirir (hata: `unknown option`). Argüman gerekiyorsa: `npm --prefix functions run build && node scripts/firebase.mjs emulators:exec --only auth,firestore,storage,functions --project demo-pediatrist "npm run seed && npx playwright test <argümanlar>"`. Testler ortak hesapları paylaştığı için `--workers` artırılmaz.
 - **Ortamı çalıştırma:** `npm run emulators` → `npm run seed` → `npm run dev`; testler: `npm run test:rules | test:functions | test:e2e`.
 - **Engeller / notlar:** Zaman aşımıyla kesilen e2e `next-server`'ı açık bırakabilir → önce `pkill -f next-server`. Bildirim bölgesi (`ToastProvider`) her sayfada `role="status"`/`role="alert"` taşır: e2e'de `getByRole("status")` metinle süzülmeli. Yeni e2e spec'leri `./fixtures/test`'ten import etmeli (CSP bekçisi); ek tarayıcı bağlamları `guardedContext()` ile. Yönetim paneli e2e yardımcıları `e2e/fixtures/admin.ts`'te: `createPendingMember`, `runMemberAction(admin, email, işlem, onay, sonuç)`.

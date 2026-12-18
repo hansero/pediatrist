@@ -34,7 +34,8 @@ const { ClinicSessionProvider, useClinicSession } = await import("@/lib/auth/Cli
 
 function Probe() {
   const { phase, session } = useClinicSession();
-  return <p data-testid="phase">{`${phase}:${session?.fullName ?? "-"}`}</p>;
+  const favs = session?.favoriteCalculators.join(",") ?? "-";
+  return <p data-testid="phase">{`${phase}:${session?.fullName ?? "-"}:${favs}`}</p>;
 }
 
 function deferredToken() {
@@ -44,12 +45,12 @@ function deferredToken() {
   return { promise, resolve: () => resolve(token) };
 }
 
-const profile = (fullName: string) => ({
+const profile = (fullName: string, extra: Record<string, unknown> = {}) => ({
   exists: () => true,
-  data: () => ({ fullName, title: "Dr.", role: "user", status: "active", email: "a@b.test" }),
+  data: () => ({ fullName, title: "Dr.", role: "user", status: "active", email: "a@b.test", ...extra }),
 });
 
-describe("ClinicSessionContext (F13.4: async yarış)", () => {
+describe("ClinicSessionContext (F13.4: async yarış + F16.1: favoriler)", () => {
   it("token beklenirken oturum kapanırsa eski çağrı oturumu 'hazır' olarak geri getirmez", async () => {
     render(
       <ClinicSessionProvider>
@@ -63,10 +64,10 @@ describe("ClinicSessionContext (F13.4: async yarış)", () => {
       void fb.snapshotListener!(profile("Ayşe")); // async dinleyici: tamamlanmasını beklemeden sonraki olay
     });
     act(() => fb.authListener!(null)); // başka sekmede çıkış
-    expect(screen.getByTestId("phase").textContent).toBe("signedOut:-");
+    expect(screen.getByTestId("phase").textContent).toBe("signedOut:-:-");
 
     await act(async () => token.resolve());
-    expect(screen.getByTestId("phase").textContent).toBe("signedOut:-");
+    expect(screen.getByTestId("phase").textContent).toBe("signedOut:-:-");
   });
 
   it("sırasız tamamlanan iki profil görüntüsünden en yenisi kazanır", async () => {
@@ -87,8 +88,42 @@ describe("ClinicSessionContext (F13.4: async yarış)", () => {
     });
 
     await act(async () => tokens[1].resolve());
-    expect(screen.getByTestId("phase").textContent).toBe("ready:Yeni Ad");
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Yeni Ad:");
     await act(async () => tokens[0].resolve());
-    expect(screen.getByTestId("phase").textContent).toBe("ready:Yeni Ad");
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Yeni Ad:");
+  });
+
+  it("favori hesaplayıcılar yoksa [] döner; geçerli kimlikleri korur, tekrarları tekilleştirir ve geçersizleri süzer (F16.1)", async () => {
+    render(
+      <ClinicSessionProvider>
+        <Probe />
+      </ClinicSessionProvider>
+    );
+    const tokens = [deferredToken(), deferredToken()];
+    let call = 0;
+    const user = { uid: "u1", email: "a@b.test", emailVerified: true, getIdTokenResult: () => tokens[call++].promise };
+    act(() => fb.authListener!(user));
+
+    act(() => {
+      void fb.snapshotListener!(profile("Dr. Ayşe"));
+    });
+    await act(async () => tokens[0].resolve());
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:");
+
+    act(() => {
+      void fb.snapshotListener!(
+        profile("Dr. Ayşe", {
+          favoriteCalculators: [
+            "calc_holliday_segar",
+            "emekli_id",
+            42,
+            "calc_holliday_segar",
+            "calc_bsa_schwartz",
+          ],
+        })
+      );
+    });
+    await act(async () => tokens[1].resolve());
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:calc_holliday_segar,calc_bsa_schwartz");
   });
 });

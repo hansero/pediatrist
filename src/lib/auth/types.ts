@@ -1,4 +1,4 @@
-import type { MemberStatus, Role } from "@shared/constants";
+import type { CalculatorId, MemberStatus, Role } from "@shared/constants";
 
 /**
  * İstemcideki oturum görünümü (UI için). Rol ve durum `users/{uid}` dokümanından gelir (D3);
@@ -25,4 +25,6 @@ export interface ClinicMemberSession {
   emailVerificationRequired: boolean;
   /** Onayladığı KVKK aydınlatma metni sürümü; hiç onaylamadıysa `null` (F9.1: güncel değilse onay istenir). */
   consentVersion: string | null;
+  /** Kullanıcının sabitlediği favori hesaplayıcı kimlikleri (`users/{uid}`, F16.1, D30). */
+  favoriteCalculators: CalculatorId[];
 }

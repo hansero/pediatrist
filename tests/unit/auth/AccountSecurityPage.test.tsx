@@ -62,6 +62,7 @@ function session(overrides: Partial<ClinicMemberSession> = {}): ClinicMemberSess
     mfaRequired: true,
     emailVerificationRequired: false,
     consentVersion: KVKK_NOTICE_VERSION,
+    favoriteCalculators: [],
     ...overrides,
   };
 }
