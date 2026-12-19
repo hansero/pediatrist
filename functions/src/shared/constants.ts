@@ -177,6 +177,7 @@ export const CALCULATOR_IDS = [
   "corrected_age",
   "holliday_segar",
   "dehydration_fluid",
+  "fluid_check",
   "schwartz_egfr",
   "pediatric_gcs",
   "westley_croup",

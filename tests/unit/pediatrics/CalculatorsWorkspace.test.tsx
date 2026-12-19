@@ -144,4 +144,66 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     });
     expect(screen.getByText("Favorilere eklendi.")).toBeTruthy();
   });
+
+  it("Mayi Kontrolü (SIVI-03): sessiz eksik girdi, visibleWhen/defaultValue temizleme, canlı çıktı ve 4.000 mL engeli", () => {
+    renderWorkspace();
+    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
+    fireEvent.click(within(sidebar).getByRole("button", { name: /Mayi Kontrolü/ }));
+
+    // Yalnızca kilo girildiğinde kırmızı form hatası değil, Çıktı panelinde sessiz boş durum açıklaması görünür
+    fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "10" } });
+    const formStack = document.querySelector(".calc-form-stack") as HTMLElement;
+    expect(within(formStack).queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Mayi bileşenlerini girin.")).toBeTruthy();
+
+    // visibleWhen: yöntem değiştikçe ilgili alan görünür; "Girdileri temizle" varsayılanlara döner
+    expect(screen.queryByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "VYA tabanlı" })
+    );
+    const bsaField = screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ }) as HTMLInputElement;
+    expect(bsaField.value).toBe("1500");
+    fireEvent.change(bsaField, { target: { value: "1800" } });
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "Kilo tabanlı" })
+    );
+    expect(screen.queryByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toBeNull();
+    expect((screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(kilo\)/ }) as HTMLInputElement).value).toBe(
+      "100"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Girdileri temizle" }));
+    expect((screen.getByRole("textbox", { name: /Mayi infüzyon süresi/ }) as HTMLInputElement).value).toBe("24");
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "VYA tabanlı" })
+    );
+    expect((screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ }) as HTMLInputElement).value).toBe(
+      "1500"
+    );
+
+    // Temel olgu çıktısı
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "Holliday-Segar" })
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "10" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /%0,9 NaCl/ }), { target: { value: "480" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /%10 Dekstroz/ }), { target: { value: "500" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /KCl %7,5/ }), { target: { value: "20" } });
+
+    const metricsGrid = document.querySelector(".calc-metrics-grid") as HTMLElement;
+    expect(within(metricsGrid).getByText("41,7")).toBeTruthy();
+    expect(within(metricsGrid).getByText("73,9")).toBeTruthy();
+    expect(within(metricsGrid).getByText("20,0")).toBeTruthy();
+    expect(within(metricsGrid).getByText("%5,0")).toBeTruthy();
+    expect(screen.getByText("Damar yolu uyumu: Periferik")).toBeTruthy();
+    expect(screen.getByText(/Mayi Kontrolü \(10 kg, 1\.000 mL \/ 24 sa/)).toBeTruthy();
+
+    // 4.000 mL sert engel: kırmızı uyarı görünür ve önceki çıktı temizlenir
+    fireEvent.change(screen.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }), {
+      target: { value: "3100" },
+    });
+    expect(within(formStack).getByRole("alert").textContent).toContain("4.000 mL");
+    expect(screen.queryByText("41,7")).toBeNull();
+  });
 });

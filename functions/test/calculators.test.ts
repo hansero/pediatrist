@@ -127,4 +127,16 @@ describe("updateCalculatorFavorites (F16.1)", () => {
       (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: valid }, asMember("r1"))))).code
     ).toBe("permission-denied");
   });
+
+  it("fluid_check kimliği protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("fluid_check");
+    const saved = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "fluid_check", protocolNote: "Kurum mayi protokolü." }, asAdmin())
+    );
+    expect(saved).toEqual({ saved: true, cleared: false });
+    expect((await config("fluid_check"))?.protocolNote).toBe("Kurum mayi protokolü.");
+
+    const fav = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["fluid_check"] }, asMember("r1")));
+    expect(fav).toEqual({ favoriteIds: ["fluid_check"] });
+  });
 });

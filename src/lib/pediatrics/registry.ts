@@ -3,6 +3,7 @@ import { bsaCosteffTool } from "./tools/bsaCosteff";
 import { bsaMostellerTool } from "./tools/bsaMosteller";
 import { correctedAgeTool } from "./tools/correctedAge";
 import { dehydrationFluidTool } from "./tools/dehydrationFluid";
+import { fluidCheckTool } from "./tools/fluidCheck";
 import { hollidaySegarTool } from "./tools/hollidaySegar";
 import { pediatricGcsTool } from "./tools/pediatricGcs";
 import { schwartzEgfrTool } from "./tools/schwartzEgfr";
@@ -23,13 +24,14 @@ const TOOLS: Record<PediatricCalculatorId, CalculatorDefinition> = {
   corrected_age: correctedAgeTool,
   holliday_segar: hollidaySegarTool,
   dehydration_fluid: dehydrationFluidTool,
+  fluid_check: fluidCheckTool,
   schwartz_egfr: schwartzEgfrTool,
   pediatric_gcs: pediatricGcsTool,
   westley_croup: westleyCroupTool,
   apgar_score: apgarScoreTool,
 };
 
-/** Faz 1 pediatri hesaplayıcı kataloğu (`PEDIATRIC_CALCULATOR_IDS` sırasıyla). */
+/** Aktif pediatri hesaplayıcı kataloğu (`PEDIATRIC_CALCULATOR_IDS` sırasıyla). */
 export const PEDIATRIC_CALCULATORS: readonly CalculatorDefinition[] = PEDIATRIC_CALCULATOR_IDS.map((id) => TOOLS[id]);
 
 export const PEDIATRIC_CALCULATORS_BY_ID: ReadonlyMap<PediatricCalculatorId, CalculatorDefinition> = new Map(
@@ -71,7 +73,7 @@ export function createInitialRawInputs(tool: CalculatorDefinition, todayIso: str
   for (const field of tool.inputs) {
     if (field.kind === "number") {
       raw[field.id] = {
-        raw: "",
+        raw: field.defaultValue ?? "",
         ...(field.units && field.units.length > 0 ? { unitId: field.defaultUnitId ?? field.units[0].id } : {}),
       };
     } else if (field.kind === "select" || field.kind === "segmented") {

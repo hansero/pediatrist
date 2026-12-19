@@ -4,7 +4,7 @@ import { countAuditLogs } from "./fixtures/emulator";
 import { expect, expectNoHorizontalOverflow, guardedContext, test } from "./fixtures/test";
 
 /**
- * F16.3 (D30): 9 aktif atomik pediatri hesaplayıcısı, Master-Detail düzen, 3 ekran (Girdi/Çıktı/Referans),
+ * F16.3–F16.5 (D30): 10 aktif atomik pediatri hesaplayıcısı, Master-Detail düzen, 3 ekran (Girdi/Çıktı/Referans),
  * birim dönüşümü, guardrail temizliği, admin protokol notu (canlı + denetim kaydı) ve Firestore favorileri.
  */
 const NOTE_TOOL_TITLE = "Holliday-Segar İdame Sıvısı";
@@ -23,7 +23,7 @@ async function selectTool(page: Page, shortTitle: string) {
     .click();
 }
 
-test("9 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
+test("10 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
   browser,
 }, testInfo) => {
   const note = `Kurum sıvı protokolü (${testInfo.project.name} ${Date.now()}): izotonik mayi kullanın.`;
@@ -34,9 +34,9 @@ test("9 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protok
   await doctor.goto("/calculators");
   await expect(doctor.getByRole("heading", { level: 1 })).toHaveText("Pediatri hesaplayıcıları");
 
-  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 9 aktif araç katalogdadır.
+  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 10 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
-  await expect(doctor.locator(".calc-sidebar .calc-tool-btn")).toHaveCount(9);
+  await expect(doctor.locator(".calc-sidebar .calc-tool-btn")).toHaveCount(10);
   await expectNoHorizontalOverflow(doctor);
 
   // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
@@ -152,13 +152,13 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await searchBox.fill("olmayan_terim");
   await expect(sidebar.getByText("Eşleşen araç bulunamadı")).toBeVisible();
   await sidebar.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(9);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(10);
 
   await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
   await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(1);
   await expect(sidebar.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
   await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(9);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(10);
   await expectNoHorizontalOverflow(page);
 
   // 2) Dehidratasyon Sıvı: kritik hipernatremi uyarısı, StackedBar SVG ve [UYARI:] özeti
@@ -215,5 +215,34 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await selectTool(page, "Holliday-Segar İdame");
   await selectTool(page, "VYA — Costeff");
   await expect(page.getByRole("textbox", { name: /Vücut ağırlığı/ })).toHaveValue("");
+  await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
+
+  // 5) Mayi Kontrolü (SIVI-03): sessiz eksik girdi, visibleWhen, canlı çıktı ve 4.000 mL sert engel
+  await selectTool(page, "Mayi Kontrolü");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("10");
+  await expect(page.getByText("Mayi bileşenlerini girin.")).toBeVisible();
+  await expect(page.locator(".calc-form-stack").getByRole("alert")).toHaveCount(0);
+
+  await page
+    .getByRole("group", { name: /Hedef sıvı yöntemi/ })
+    .locator("label")
+    .filter({ hasText: "VYA tabanlı" })
+    .click();
+  await expect(page.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toHaveValue("1500");
+  await page
+    .getByRole("group", { name: /Hedef sıvı yöntemi/ })
+    .locator("label")
+    .filter({ hasText: "Holliday-Segar" })
+    .click();
+
+  await page.getByRole("textbox", { name: /%0,9 NaCl/ }).fill("480");
+  await page.getByRole("textbox", { name: /%10 Dekstroz/ }).fill("500");
+  await page.getByRole("textbox", { name: /KCl %7,5/ }).fill("20");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("41,7");
+  await expect(page.locator(".calc-summary-preview")).toContainText("Mayi Kontrolü (10 kg, 1.000 mL / 24 sa");
+  await expectNoHorizontalOverflow(page);
+
+  await page.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }).fill("3100");
+  await expect(page.locator(".calc-form-stack").getByRole("alert").filter({ hasText: "4.000 mL" })).toBeVisible();
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
 });

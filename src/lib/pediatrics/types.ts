@@ -1,7 +1,7 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Faz 1 pediatri hesaplama motorunun 9 atomik araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 10 aktif atomik araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;
@@ -31,6 +31,9 @@ export interface SelectOption {
   description?: string;
 }
 
+/** Koşullu alan görünürlüğü: `false` ise alan çizilmez ve doğrulanmaz (kanonik değeri `null`). */
+export type VisibleWhen = (raw: RawInputValues) => boolean;
+
 export type InputFieldDef =
   | {
       kind: "number";
@@ -42,10 +45,12 @@ export type InputFieldDef =
       canonicalUnit: string;
       units?: UnitOption[];
       defaultUnitId?: string;
+      defaultValue?: string;
       hardMin?: number;
       exclusiveMin?: boolean;
       hardMax?: number;
       integerOnly?: boolean;
+      visibleWhen?: VisibleWhen;
     }
   | {
       kind: "select" | "segmented";
@@ -57,6 +62,7 @@ export type InputFieldDef =
       options: SelectOption[];
       /** Bağımlı alanlara (örn. pGKS yaş grubuna) göre seçenek metinlerini uyarlar. */
       optionsFor?: (raw: RawInputValues) => SelectOption[];
+      visibleWhen?: VisibleWhen;
     }
   | {
       kind: "date";
@@ -65,6 +71,7 @@ export type InputFieldDef =
       required: boolean;
       hint?: string;
       defaultToday?: boolean;
+      visibleWhen?: VisibleWhen;
     };
 
 /** Kullanıcının formda tuttuğu ham (yalnızca RAM) alan değerleri. */
@@ -74,7 +81,14 @@ export type RawInputValues = Record<string, { raw: string; unitId?: string }>;
 export type CanonicalInputs = Record<string, number | string | null>;
 
 export type ValidationResult =
-  { ok: true; canonical: CanonicalInputs } | { ok: false; fieldErrors: Record<string, string>; formError?: string };
+  | { ok: true; canonical: CanonicalInputs }
+  | {
+      ok: false;
+      fieldErrors: Record<string, string>;
+      formError?: string;
+      /** Hata değil eksik girdi: formda kırmızı uyarı çizilmez, Çıktı boş durumunda gösterilir. */
+      incomplete?: string;
+    };
 
 export interface CalculationStep {
   label: string;

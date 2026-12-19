@@ -17,7 +17,7 @@
 | Sınav soruları | `questions_public` yayındayken hekime açık | İstemciye kapalı; sorular yalnızca girişimle (`startQuizAttempt`) ve cevap anahtarı olmadan gelir. |
 | Karne | Teslimde anında doğru cevap + açıklama | Sınav başına gösterim kuralı: varsayılan "sınav kapanınca", isteğe bağlı "teslimde hemen" (D7). |
 | Katılmayanlar | Yalnızca katılan ve mazeretli kayıtları | Ders kapanırken "katılmadı" kaydı yazılır; oran = katıldı / (katıldı + katılmadı) (D22). |
-| Hesaplayıcılar | Çalışan hesaplama araçları ve doz kilitleri | **Faz 1 aktif (F16, D30):** 9 atomik doğrulanmış araç saf istemci motoruyla çalışır (`Girdi → Çıktı` + `Referans`, saf SVG, HBYS kopyalama, Firestore favorileri, admin protokol notları). Hasta ölçümleri yalnızca tarayıcı belleğinde (RAM) kalır. PALS/AAP Bilirubin/WHO-Neyzi LMS Faz 2 kapsamındadır. |
+| Hesaplayıcılar | Çalışan hesaplama araçları ve doz kilitleri | **Aktif (F16, D30):** 10 atomik doğrulanmış araç saf istemci motoruyla çalışır (`fluid_check` / `SIVI-03` Mayi Kontrolü dahil; `Girdi → Çıktı` + `Referans`, HBYS kopyalama, Firestore favorileri, admin protokol notları). Hasta ölçümleri yalnızca tarayıcı belleğinde (RAM) kalır. **Faz 2 = `Persentiller` paneli**; `Yenidoğan Hesaplamaları` ve `Pediatrik İlaçlar` ayrı paneller olarak ileride organize edilecektir. |
 | Panel erişimi ve kenar çubuğu | Yalnızca sabit rol + ünvan kuralı | **Dinamik üye panel erişimi + toggle kenar çubuğu (F17, D31):** Uzman/öğretim üyesi varsayılan olarak Sınav/Yoklama görmez; Eğitim Sorumlusu Üye Yönetimi'nden üye bazında 4 paneli (`materials`, `calculators`, `attendance`, `quizzes`) açıp kapatabilir (`users/{uid}.panelAccess`, kurallar ve Cloud Functions zorunlu). Sol kontrol paneli masaüstünde gizlenip açılabilir. |
 | Materyal koruması | İndirme/yazdırma engeli | "Filigranlı görüntüleme" (caydırıcı; DRM değil). Sunumlar PDF olarak yüklenir; türler PDF, video, görsel (D11, D19). |
 | Hareketsizlik | 15 dk sonra kilit | 14. dakikada uyarı, 15. dakikada gerçek çıkış; sınav ve projektör ekranları muaf. |
@@ -164,11 +164,12 @@ Klinik pratikte ve eğitimde en sık kullanılan, hata payını sıfıra indirme
   3. **Pediatrik İlaç & Acil Resüsitasyon Dozları (PALS / NRP):** Kilo bazlı adrenalin, adenozin, amiodaron, antiepileptikler, antibiyotik dozları ve **Broselow** renk/kilo bandı (entübasyon tüp çapı, derinliği, defibrilasyon joule hesabı).
   4. **Yenidoğan (Neonatoloji) Hesaplayıcıları:** Saatlik postnatal yaşa ve gebelik haftasına göre **Fototerapi & Kan Değişimi (Bilirubin)** eşikleri, düzeltilmiş yaş hesabı, Apgar skoru.
   5. **Klinik Skorlamalar ve Böbrek Fonksiyonu:** Pediatrik Glasgow Koma Skalası (pGCS), **Bedside Schwartz** formülü ile eGFR, PEWS (Pediatrik Erken Uyarı Skoru), Westley Krup Skoru, PRAM Astım Skoru.
-> **Güncel (D30, F16):** Faz 1 kapsamında 9 atomik hesaplayıcı aktiftir: `bsa_costeff`, `bsa_mosteller`, `corrected_age`,
-> `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`
-> (`src/lib/pediatrics/`, [`docs/calculation_module_plan.md`](docs/calculation_module_plan.md)). Hasta verileri yalnızca tarayıcı
-> belleğinde (RAM) işlenir; araç değişiminde sıfırlanır ve hiçbir yere kaydedilmez. PALS resüsitasyon dozları, AAP 2022
-> bilirubin eşikleri ve WHO/Neyzi LMS persentilleri Faz 2 kapsamındadır (arayüzde yer tutucu olarak gösterilmez).
+> **Güncel (D30, F16.1–F16.5):** 10 atomik hesaplayıcı aktiftir: `bsa_costeff`, `bsa_mosteller`, `corrected_age`,
+> `holliday_segar`, `dehydration_fluid`, `fluid_check`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`, `apgar_score`
+> (`src/lib/pediatrics/`, [`docs/calculation_module_plan.md`](docs/calculation_module_plan.md)). `fluid_check` (`SIVI-03` — Mayi Kontrolü)
+> ilaç hesaplaması değil mayi bileşim kontrolüdür. Hasta verileri yalnızca tarayıcı belleğinde (RAM) işlenir; araç değişiminde
+> sıfırlanır ve hiçbir yere kaydedilmez. **Faz 2 = `Persentiller` paneli** (LMS bağımlı tüm bağıl fonksiyonlar); **`Yenidoğan Hesaplamaları`**
+> ve **`Pediatrik İlaçlar`** ayrı paneller olarak ileride organize edilecektir (arayüzde yer tutucu olarak gösterilmez).
 
 - **Hekim (`User`) Görünümü:**
   - Hızlı arama, yaş/kilo girildiğinde acil parametrelerin anlık hesaplanması ve "Aşırı Doz / Fizyolojik Sınır Dışı Değer" güvenlik uyarıları (Guardrails).
@@ -406,7 +407,7 @@ pediatrist/
 | Ders yoklaması (elle kod, projektör, raporlar) | Tamamlandı (F4, F11, F12) |
 | Sınavlar (stüdyo, sınav ekranı, karne, analitik) | Tamamlandı (F5) |
 | Materyaller (yükleme, görüntüleyici, okunma raporu) | Tamamlandı (F6) |
-| Yönetim paneli, ana sayfa, hesaplayıcılar | Tamamlandı (F7, F16 — D30). Faz 1'in 9 atomik pediatri aracı aktif; PALS/Bilirubin/LMS Faz 2 kapsamında. |
+| Yönetim paneli, ana sayfa, hesaplayıcılar | Tamamlandı (F7, F16 — D30). 10 atomik pediatri aracı aktif (`fluid_check` dahil); Faz 2 = `Persentiller` paneli. |
 | Erişilebilirlik, metin, performans | Tamamlandı (F8) |
 | KVKK, operasyon, dokümantasyon | Tamamlandı (F9). Aydınlatma metni **hukuk onayı bekliyor** (taslak işaretli). |
 | Teslim belgeleri: staging kontrol listesi, kabul testi senaryoları, izlenebilirlik | Tamamlandı (F10). **Staging kurulumunun ve kabul testinin kendisi yapılmadı**; kullanıcı tarafında. |
@@ -415,6 +416,5 @@ pediatrist/
 
 - Gerçek bir Firebase projesine dağıtım yapılmadı. Dağıtım, App Check, TOTP, e-posta gönderimi, Storage CORS, TTL,
   alarm ve yedekleme adımları yalnızca belgelendi (`DEPLOY.md`); staging'de denenmeli.
-- Hesaplayıcı Faz 2 araçları (PALS resüsitasyon dozları, AAP 2022 bilirubin eğrileri, WHO/Neyzi LMS persentilleri) ayrı bir
-  aşamada klinik çift-onay ve referans tablolarıyla eklenecektir; Faz 1'in 9 atomik aracı aktiftir (`D30`, F16).
+- Hesaplayıcı **Faz 2 = `Persentiller` paneli** (WHO/Neyzi ve LMS bağımlı bağıl fonksiyonlar) ile ayrı **`Yenidoğan Hesaplamaları`** ve **`Pediatrik İlaçlar`** panelleri ileride klinik çift-onay ve referans tablolarıyla eklenecektir; `/calculators` ekranında 10 atomik araç (`fluid_check` dahil) aktiftir (`D30`, F16).
 - Kullanıcı kabul testi (gerçek hekimler ve eğitim sorumlusuyla) yapılmadı.

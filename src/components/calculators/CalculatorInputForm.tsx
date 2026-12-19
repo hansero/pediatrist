@@ -50,6 +50,8 @@ export function CalculatorInputForm({
       <div className="calc-form-stack">
         {formError && <Alert tone="critical">{formError}</Alert>}
         {tool.inputs.map((field) => {
+          if (field.visibleWhen && !field.visibleWhen(rawValues)) return null;
+
           const entry = rawValues[field.id] ?? { raw: "" };
           const hasValue = entry.raw.trim() !== "";
           const error =

@@ -193,6 +193,7 @@ function ActiveToolWorkspace({
   const result = validation.ok ? tool.compute(validation.canonical) : null;
   const fieldErrors = validation.ok ? {} : validation.fieldErrors;
   const formError = validation.ok ? undefined : validation.formError;
+  const incompleteMessage = validation.ok ? undefined : validation.incomplete;
 
   function handleValueChange(fieldId: string, raw: string) {
     setRawValues((prev) => ({
@@ -282,7 +283,7 @@ function ActiveToolWorkspace({
                     onBlurField={handleBlur}
                     onReset={handleReset}
                   />
-                  <CalculatorOutputPanel result={result} />
+                  <CalculatorOutputPanel result={result} emptyDescription={incompleteMessage} />
                 </div>
               </div>
             ),

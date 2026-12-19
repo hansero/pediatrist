@@ -18,7 +18,7 @@ materyalleri ve üyelik yönetimi. Arayüz dili Türkçedir.
 | `/attendance` | Ders başlatma, projektör ekranı (30 sn'de değişen kod), canlı liste, mazeret, raporlar ve CSV | Projektördeki kodu elle girerek katılım (varsayılan: 1.–4. yıl asistanlar; Eğitim Sorumlusu üye bazında açıp kapatabilir); kişisel geçmiş |
 | `/quizzes` | CSV ile sınav hazırlama, önizleme, yayınlama/kapatma, görsel yükleme, sonuç analitiği, soru arşivi | Süreli sınav, karne, gelişim grafiği (varsayılan: 1.–4. yıl asistanlar açık, uzman/öğretim üyesi kapalı; dinamik yetkili) |
 | `/materials` | PDF / video / görsel yükleme, hedef kıdem, zorunlu okuma, okunma raporu | Filigranlı görüntüleme, ilerleme takibi, izin varsa indirme |
-| `/calculators` | 9 aktif doğrulanmış pediatri hesaplayıcısı (`Girdi → Çıktı` + `Referans`) ve klinik protokol notu | 9 aktif pediatri hesaplayıcısı (yalnızca RAM, HBYS kopyalama, favoriler) ve kurum protokol notları |
+| `/calculators` | 10 aktif doğrulanmış pediatri hesaplayıcısı (`Mayi Kontrolü` dahil; `Girdi → Çıktı` + `Referans`) ve klinik protokol notu | 10 aktif pediatri hesaplayıcısı (yalnızca RAM, HBYS kopyalama, favoriler) ve kurum protokol notları |
 | `/admin` | Üye onayı, rol/durum/kıdem, üye bazlı panel erişimi, iki aşamalı doğrulama sıfırlama, üye silme, veri dökümü, davetler, denetim kayıtları | — |
 | `/account/*` | İki aşamalı doğrulama, kişisel veri dökümü | Aynı |
 
@@ -129,7 +129,7 @@ Temel ilkeler (ayrıntısı [`CLAUDE.md`](CLAUDE.md) ve `REVISION_PLAN.md` §3 k
 
 ## Bilinen sınırlar
 
-- Hesaplayıcılar modülünde Faz 1'in 9 kapalı formüllü/skorlu aracı (`VYA Costeff/Mosteller`, `Düzeltilmiş Yaş`, `Holliday-Segar`, `Dehidratasyon Sıvı`, `Bedside Schwartz eGFR`, `pGKS`, `Westley Krup`, `Apgar`) aktiftir (`D30`, F16); PALS resüsitasyon dozları, AAP 2022 bilirubin eşikleri ve WHO/Neyzi LMS persentilleri Faz 2 kapsamındadır.
+- Hesaplayıcılar modülünde 10 kapalı formüllü/skorlu araç (`VYA Costeff/Mosteller`, `Düzeltilmiş Yaş`, `Holliday-Segar`, `Dehidratasyon Sıvı`, `Mayi Kontrolü`, `Bedside Schwartz eGFR`, `pGKS`, `Westley Krup`, `Apgar`) aktiftir (`D30`, F16). **Faz 2 = `Persentiller` paneli** (WHO/Neyzi ve tüm LMS/persentil bağımlı bağıl fonksiyonlar); **`Yenidoğan Hesaplamaları`** (mevcut 2 yenidoğan aracı buraya taşınacaktır) ve **`Pediatrik İlaçlar`** ayrı paneller olarak ileride organize edilecektir.
 - KVKK aydınlatma metni kurumun hukuk birimince onaylanana kadar "taslak" olarak işaretlidir.
 - Dağıtım, alarm, yedekleme ve otomatik silme (TTL) adımları gerçek bir projede henüz denenmemiştir.
 - Sunucu tarafı sayfa koruması (oturum çerezi) yoktur; veriler kurallar ve Cloud Functions ile korunur.

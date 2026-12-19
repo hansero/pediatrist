@@ -19,7 +19,7 @@ function expectInvalid(tool: CalculatorDefinition, raw: RawInputValues, fieldId:
   }
 }
 
-describe("9 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
+describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
   it("her aracın adım, formül özeti, geçerlilik kısıtı ve referans dizisi doludur", () => {
     for (const tool of PEDIATRIC_CALCULATORS) {
       expect(tool.formulaSummary.length).toBeGreaterThanOrEqual(1);
@@ -332,5 +332,168 @@ describe("9 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail tes
     expect(low.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
     expect(formatClinicalCopySummary(low)).toContain("Apgar (1. dk): 3/10");
     expect(formatClinicalCopySummary(low)).toContain("[UYARI: Düşük Apgar skoru (0–3)");
+  });
+
+  it("fluid_check: §5A.11 altın vektörleri, sessiz eksik girdi, visibleWhen, limitler ve GIR yasağı", () => {
+    const tool = getCalculatorById("fluid_check")!;
+    const baseRaw: RawInputValues = {
+      weight: { raw: "10", unitId: "kg" },
+      fluidMethod: { raw: "holliday_segar" },
+      fluidPerM2: { raw: "1500" },
+      fluidPerKg: { raw: "100" },
+      infusionHours: { raw: "24" },
+      na09: { raw: "480" },
+      dex10: { raw: "500" },
+      kVolume: { raw: "20" },
+    };
+
+    // 1) Temel olgu (24 sa) ve tam HBYS özeti
+    const base = runTool("fluid_check", baseRaw);
+    expect(base.visuals).toBeUndefined();
+    expect(base.metrics[0].valueText).toBe("41,7");
+    expect(base.metrics[1].valueText).toBe("73,9");
+    expect(base.metrics[1].sublabel).toBe("1/2 SF (−3,1 mEq/L)");
+    expect(base.metrics[2].valueText).toBe("20,0");
+    expect(base.metrics[3].valueText).toBe("%5,0");
+    expect(base.metrics[3].sublabel).toBe("GİH 3,5 mg/kg/dk · ~440 mOsm/L");
+    expect(base.warnings).toHaveLength(0);
+    expect(base.tables?.map((t) => t.caption)).toEqual([
+      "Toplam günlük sıvı sınırı",
+      "Sodyum özeti (yalnız mayi içi)",
+      "Potasyum referans limitleri",
+      "Damar yolu uyumu",
+    ]);
+    expect(base.summaryLine).toBe(
+      [
+        "Mayi Kontrolü (10 kg, 1.000 mL / 24 sa, 41,7 mL/sa, GİH 3,5 mg/kg/dk, %5,0 Dekstroz, ~440 mOsm/L) içeren mayi şu bileşenlerle hazırlanmıştır:",
+        "Na: %0,9 NaCl 480 mL (73,9 mEq/L)",
+        "K: KCl %7,5 (1 mEq/mL) 20 mL (20,0 mEq/L)",
+        "Glukoz: %10 Dekstroz 500 mL (50 g)",
+      ].join("\n")
+    );
+
+    // 2) K hız limiti (8 sa infüzyon) + kısa infüzyon GİH başlığı
+    const short8h = runTool("fluid_check", { ...baseRaw, infusionHours: { raw: "8" } });
+    expect(short8h.warnings.some((w) => w.id === "k_weight_rate_exceeded" && w.severity === "critical")).toBe(true);
+    expect(short8h.metrics[3].sublabel).toContain("GİH 10,4 mg/kg/dk (24 sa ort. 3,5)");
+    expect(short8h.summaryLine).toContain("GİH 10,4 mg/kg/dk (24 sa ort. 3,5)");
+    expect(formatClinicalCopySummary(short8h)).toContain("[UYARI: Kilo bazlı potasyum hız limiti aşıldı");
+
+    // 3) Sessiz eksik girdi (yalnızca weight girilmiş, tüm solüsyonlar boş)
+    const incomplete = tool.validate({
+      weight: { raw: "10", unitId: "kg" },
+      fluidMethod: { raw: "holliday_segar" },
+      infusionHours: { raw: "24" },
+    });
+    expect(incomplete).toEqual({
+      ok: false,
+      fieldErrors: {},
+      incomplete: "Mayi bileşenlerini girin.",
+    });
+
+    // 4) K günlük doz & konsantrasyon (Santral için ayrı sarı uyarı kutusu yok)
+    const highK = runTool("fluid_check", { ...baseRaw, dex10: { raw: "470" }, kVolume: { raw: "50" } });
+    expect(highK.warnings.some((w) => w.id === "k_daily_limit_exceeded")).toBe(true);
+    expect(highK.warnings.some((w) => w.id === "k_weight_rate_exceeded")).toBe(true);
+    expect(highK.warnings.some((w) => w.id === "k_abs_rate_exceeded")).toBe(false);
+    expect(highK.warnings.some((w) => w.severity === "warning")).toBe(false);
+    expect(highK.interpretation?.title).toBe("Damar yolu uyumu: Santral");
+
+    // 5) Uyumsuz dekstroz (%50 Dekstroz 500 mL → %25,0, ~1.449 mOsm/L, GİH 17,4)
+    const dex50 = runTool("fluid_check", { ...baseRaw, dex10: { raw: "" }, dex50: { raw: "500" } });
+    expect(dex50.metrics[3].valueText).toBe("%25,0");
+    expect(dex50.metrics[3].sublabel).toBe("GİH 17,4 mg/kg/dk · ~1.449 mOsm/L");
+    expect(dex50.warnings.some((w) => w.id === "vascular_incompatible_dextrose" && w.includeInCopy)).toBe(true);
+    expect(dex50.warnings.some((w) => w.severity === "warning")).toBe(false);
+
+    // 6) 4.000 mL sert engel
+    const overCap = tool.validate({ ...baseRaw, dex10: { raw: "3500" }, otherFluids: { raw: "100" } });
+    expect(overCap.ok).toBe(false);
+    if (!overCap.ok) {
+      expect(overCap.formError).toContain("4.000 mL");
+    }
+
+    // 7) Esnek hacim farkı (−100 mL uyarısı, sonuç gösterilmeye devam eder)
+    const mismatch = runTool("fluid_check", { ...baseRaw, dex10: { raw: "400" } });
+    expect(mismatch.warnings.some((w) => w.id === "volume_mismatch" && w.title.includes("−100 mL"))).toBe(true);
+
+    // 8) VYA 2 m² tavanı (100 kg, bsa, 1500 → hedef 3.000 mL)
+    const bsaCap = runTool("fluid_check", {
+      ...baseRaw,
+      weight: { raw: "100", unitId: "kg" },
+      fluidMethod: { raw: "bsa" },
+      fluidPerM2: { raw: "1500" },
+    });
+    expect(bsaCap.metrics[0].sublabel).toContain("Hedef 3.000 mL");
+    expect(bsaCap.interpretation?.text).toContain("2 m² olarak sınırlandırıldı");
+
+    // 9) Ayrı sıvı K tutarlılık hataları ve K yokken Potasyum tablosunun gizlenmesi
+    const mismatchK = tool.validate({
+      ...baseRaw,
+      otherFluids: { raw: "200" },
+      otherKDaily: { raw: "0" },
+      otherKRate: { raw: "1" },
+    });
+    expect(mismatchK.ok).toBe(false);
+    if (!mismatchK.ok) {
+      expect(mismatchK.fieldErrors.otherKDaily).toBeTruthy();
+      expect(mismatchK.fieldErrors.otherKRate).toBeTruthy();
+    }
+
+    const physicalK = tool.validate({
+      ...baseRaw,
+      otherFluids: { raw: "200" },
+      otherKDaily: { raw: "30" },
+      otherKRate: { raw: "1" },
+    });
+    expect(physicalK.ok).toBe(false);
+    if (!physicalK.ok) {
+      expect(physicalK.fieldErrors.otherKDaily).toContain("24");
+    }
+
+    const noK = runTool("fluid_check", { ...baseRaw, kVolume: { raw: "" } });
+    expect(noK.tables?.some((t) => t.caption === "Potasyum referans limitleri")).toBe(false);
+
+    // 10) visibleWhen: gizli alanlardaki geçersiz değerler doğrulamayı engellemez
+    const hiddenInvalid = tool.validate({
+      ...baseRaw,
+      fluidMethod: { raw: "holliday_segar" },
+      fluidPerM2: { raw: "-5" },
+      fluidPerKg: { raw: "abc" },
+      otherFluids: { raw: "" },
+      otherKDaily: { raw: "-1" },
+      otherKRate: { raw: "abc" },
+    });
+    expect(hiddenInvalid.ok).toBe(true);
+
+    // 11) NaHCO₃ ayrı satırı + ayrı sıvı notu
+    const withBicarb = runTool("fluid_check", {
+      ...baseRaw,
+      na09: { raw: "470" },
+      bicarb84: { raw: "10" },
+      otherFluids: { raw: "150" },
+    });
+    expect(withBicarb.summaryLine).toContain("NaHCO₃: %8,4 NaHCO₃ 10 mL (10 mEq)");
+    expect(withBicarb.summaryLine).toContain("Ayrı sıvı: 150 mL/24 sa");
+    expect(withBicarb.interpretation?.text).toContain("kimyasal geçimsizlik");
+    expect(withBicarb.warnings.some((w) => w.id === "other_k_missing")).toBe(true);
+
+    // 12) Arayüz/çıktı metinlerinde İngilizce GIR kısaltması yer almaz (yalnızca gizli keywords'te olabilir)
+    const displayTexts = [
+      tool.title,
+      tool.shortTitle,
+      tool.summary,
+      ...tool.formulaSummary,
+      ...tool.validityAndLimits,
+      ...tool.inputs.flatMap((f) => [f.label, f.hint ?? ""]),
+      ...short8h.metrics.flatMap((m) => [m.label, m.sublabel ?? "", m.copyText]),
+      ...(short8h.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...short8h.warnings.flatMap((w) => [w.title, w.message]),
+      short8h.interpretation?.title ?? "",
+      short8h.interpretation?.text ?? "",
+      ...short8h.steps.flatMap((s) => [s.label, s.expression, s.resultText]),
+      short8h.summaryLine,
+    ].join("\n");
+    expect(/\bgir\b/i.test(displayTexts)).toBe(false);
   });
 });

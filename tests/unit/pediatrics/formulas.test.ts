@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { costeffBsa, mostellerBsa } from "@/lib/pediatrics/formulas/bsa";
 import { dehydrationDeficit, hollidaySegarMaintenance, plan24hHydration } from "@/lib/pediatrics/formulas/fluids";
+import { evaluateFluidCheck } from "@/lib/pediatrics/formulas/fluidCheck";
 import { calculateApgarTotal, calculateCorrectedAge } from "@/lib/pediatrics/formulas/neonatal";
 import { bedsideSchwartzEgfr, classifyKdigoGfr } from "@/lib/pediatrics/formulas/renal";
 import { calculatePediatricGcs, calculateWestleyCroup } from "@/lib/pediatrics/formulas/scores";
@@ -174,5 +175,126 @@ describe("Neonatal ve acil skor formülleri (neonatal.ts & scores.ts)", () => {
       total: 0,
       category: "low",
     });
+  });
+});
+
+describe("Mayi kontrolü formülleri (fluidCheck.ts)", () => {
+  const baseFluid = {
+    weightKg: 10,
+    method: "holliday_segar" as const,
+    fluidPerM2: null,
+    fluidPerKg: null,
+    otherFluidsMl: 0,
+    infusionHours: 24,
+    na09Ml: 480,
+    na3Ml: 0,
+    bicarb42Ml: 0,
+    bicarb84Ml: 0,
+    kVolumeMl: 20,
+    dex5Ml: 0,
+    dex10Ml: 500,
+    dex20Ml: 0,
+    dex30Ml: 0,
+    dex50Ml: 0,
+    otherKDailyMeq: null,
+    otherKRateMeqH: null,
+  };
+
+  it("temel 10 kg olgusu altın standart vektörleri", () => {
+    const res = evaluateFluidCheck(baseFluid);
+    expect(res.targetMl).toBe(1000);
+    expect(res.bagVolumeMl).toBe(1000);
+    expect(res.infusionRateMlH).toBeCloseTo(41.667, 2);
+    expect(res.naConcMeqL).toBeCloseTo(73.92, 2);
+    expect(res.nearestNaRef).toMatchObject({ label: "1/2 SF", concentrationMeqL: 77 });
+    expect(res.nearestNaRef?.diffMeqL).toBeCloseTo(-3.08, 2);
+    expect(res.kConcMeqL).toBeCloseTo(20, 4);
+    expect(res.bagKRatePerKgMeqKgH).toBeCloseTo(0.0833, 3);
+    expect(res.bagKDailyPerKgMeqKgDay).toBeCloseTo(2, 4);
+    expect(res.kLimits.daily.status).toBe("within");
+    expect(res.kLimits.weightRate.status).toBe("within");
+    expect(res.kLimits.absRate.status).toBe("within");
+    expect(res.dextrosePct).toBeCloseTo(5, 4);
+    expect(res.infusionGihMgKgMin).toBeCloseTo(3.472, 2);
+    expect(res.avg24hGihMgKgMin).toBeCloseTo(3.472, 2);
+    expect(res.osmolarityMosmL).toBeCloseTo(440.149, 2);
+    expect(res.vascularAccess.overall).toBe("peripheral");
+  });
+
+  it("8 saatlik infüzyonda K hız limiti aşımı ve farklı infüzyon/24 sa ortalama GİH", () => {
+    const res = evaluateFluidCheck({ ...baseFluid, infusionHours: 8 });
+    expect(res.bagKRatePerKgMeqKgH).toBeCloseTo(0.25, 4);
+    expect(res.kLimits.weightRate.status).toBe("exceeded");
+    expect(res.kLimits.daily.status).toBe("within");
+    expect(res.kLimits.absRate.status).toBe("within");
+    expect(res.infusionGihMgKgMin).toBeCloseTo(10.417, 2);
+    expect(res.avg24hGihMgKgMin).toBeCloseTo(3.472, 2);
+  });
+
+  it("K günlük doz/hız/konsantrasyon ve uyumsuz dekstroz + ozmolarite", () => {
+    const highK = evaluateFluidCheck({ ...baseFluid, dex10Ml: 470, kVolumeMl: 50 });
+    expect(highK.kLimits.daily.status).toBe("exceeded");
+    expect(highK.kLimits.weightRate.status).toBe("exceeded");
+    expect(highK.kLimits.absRate.status).toBe("within");
+    expect(highK.kConcMeqL).toBeCloseTo(50, 4);
+    expect(highK.vascularAccess.potassium).toBe("central");
+    expect(highK.vascularAccess.overall).toBe("central");
+
+    const dex50 = evaluateFluidCheck({ ...baseFluid, dex10Ml: 0, dex50Ml: 500 });
+    expect(dex50.dextrosePct).toBeCloseTo(25, 4);
+    expect(dex50.vascularAccess.dextrose).toBe("incompatible");
+    expect(dex50.vascularAccess.overall).toBe("incompatible");
+    expect(dex50.osmolarityMosmL).toBeCloseTo(1449.383, 1);
+    expect(dex50.infusionGihMgKgMin).toBeCloseTo(17.361, 2);
+  });
+
+  it("VYA 2 m² tavanı, hedef 4.000 mL tavanı, Na=0 ve ayrı sıvı K durumları", () => {
+    const bsaCap = evaluateFluidCheck({
+      ...baseFluid,
+      weightKg: 100,
+      method: "bsa",
+      fluidPerM2: 1500,
+    });
+    expect(bsaCap.rawBsaM2).toBeCloseTo(2.142, 2);
+    expect(bsaCap.effectiveBsaM2).toBe(2);
+    expect(bsaCap.bsaCapped).toBe(true);
+    expect(bsaCap.targetMl).toBe(3000);
+
+    const targetCap = evaluateFluidCheck({
+      ...baseFluid,
+      weightKg: 60,
+      method: "kg",
+      fluidPerKg: 100,
+    });
+    expect(targetCap.rawTargetMl).toBe(6000);
+    expect(targetCap.targetMl).toBe(4000);
+    expect(targetCap.targetCapped).toBe(true);
+
+    const noNa = evaluateFluidCheck({ ...baseFluid, na09Ml: 0, kVolumeMl: 0, dex10Ml: 1000 });
+    expect(noNa.nearestNaRef).toBeNull();
+    expect(noNa.hasAnyK).toBe(false);
+
+    // Ayrı sıvı varken K verisi eksikse: mayi içi limit içinde olanlar "missing", tek başına aşanlar "exceeded" kalır.
+    const missingOtherK = evaluateFluidCheck({
+      ...baseFluid,
+      otherFluidsMl: 200,
+      dex10Ml: 470,
+      kVolumeMl: 50,
+    });
+    expect(missingOtherK.hasMissingOtherK).toBe(true);
+    expect(missingOtherK.kLimits.daily.status).toBe("exceeded");
+    expect(missingOtherK.kLimits.weightRate.status).toBe("exceeded");
+    expect(missingOtherK.kLimits.absRate.status).toBe("missing");
+
+    // Birleşik K değerlendirmesi: ayrı sıvı K eklendiğinde toplam aşar.
+    const combinedExceeded = evaluateFluidCheck({
+      ...baseFluid,
+      otherFluidsMl: 200,
+      otherKDailyMeq: 25,
+      otherKRateMeqH: 1.5,
+    });
+    expect(combinedExceeded.kLimits.daily.status).toBe("exceeded");
+    expect(combinedExceeded.kLimits.weightRate.status).toBe("exceeded");
+    expect(combinedExceeded.kLimits.absRate.status).toBe("within");
   });
 });

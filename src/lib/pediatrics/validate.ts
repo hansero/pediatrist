@@ -6,7 +6,7 @@ const BOUND_EPSILON = 1e-9;
 export type ExtraValidator = (
   canonical: CanonicalInputs,
   raw: RawInputValues
-) => { fieldErrors?: Record<string, string>; formError?: string } | null;
+) => { fieldErrors?: Record<string, string>; formError?: string; incomplete?: string } | null;
 
 /**
  * `InputFieldDef` bildirimsel tanımlarından tek genel doğrulayıcı üretir (`O-09`).
@@ -17,6 +17,11 @@ export function validateInputs(fields: InputFieldDef[], raw: RawInputValues, ext
   const fieldErrors: Record<string, string> = {};
 
   for (const field of fields) {
+    if (field.visibleWhen && !field.visibleWhen(raw)) {
+      canonical[field.id] = null;
+      continue;
+    }
+
     const entry = raw[field.id];
     const valueRaw = entry?.raw?.trim() ?? "";
 
@@ -121,12 +126,15 @@ export function validateInputs(fields: InputFieldDef[], raw: RawInputValues, ext
     const extraResult = extra(canonical, raw);
     if (
       extraResult &&
-      (extraResult.formError || (extraResult.fieldErrors && Object.keys(extraResult.fieldErrors).length > 0))
+      (extraResult.formError ||
+        extraResult.incomplete ||
+        (extraResult.fieldErrors && Object.keys(extraResult.fieldErrors).length > 0))
     ) {
       return {
         ok: false,
         fieldErrors: extraResult.fieldErrors ?? {},
-        formError: extraResult.formError,
+        ...(extraResult.formError ? { formError: extraResult.formError } : {}),
+        ...(extraResult.incomplete ? { incomplete: extraResult.incomplete } : {}),
       };
     }
   }

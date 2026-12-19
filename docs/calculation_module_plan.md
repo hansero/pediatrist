@@ -2,6 +2,8 @@
 
 > **Durum:** Onaylandı (2026-12-18; D30, F16.1–F16.4; uzman konsensusu [`suggestion_calculation_module_plan.md`](./suggestion_calculation_module_plan.md) kritik kararları `K-A1`, `K-E1`–`K-E4`, `K-F1`–`K-F3` işlenmiştir)
 > **Kapsam:** `/calculators` modülünün "Yakında" yer tutucu yapısından, doğrulanmış saf fonksiyon motorlu ve şeffaf 3 ekranlı (`Girdi → Çıktı` + `Referans`) çalışan klinik hesaplayıcı mimarisine geçişi.
+> **Kapsam Optimizasyonu (2026-12-19):** Yenidoğan hesaplamaları (**`Yenidoğan Hesaplamaları`** paneli), tüm persentiller ve LMS bağımlı bağıl fonksiyonlar (**`Persentiller`** paneli — yeni Faz 2) ile tüm ilaç hesaplamaları (**`Pediatrik İlaçlar`** paneli) ayrı panellere ayrılmıştır. Mevcut `/calculators` ekranında ilaç, yenidoğan ve persentil/LMS hesaplamaları yer almaz; Faz 2 (`Persentiller`) ve diğer ayrı paneller şu an kodlanmayacaktır.
+> **Ek araç (2026-12-19, F16.5):** `fluid_check` (`SIVI-03` — Mayi Kontrolü) spesifikasyonu §5A uyarınca kodlanmıştır ve aktif katalogda 10 araç bulunmaktadır.
 > **Revizyon kaydı:** [`docs/revision/REVISION_PLAN.md`](./revision/REVISION_PLAN.md) §3 **D8 → D30** olarak güncellenmiş ve §1 İlerleme Tablosu'na **F16.1–F16.4** işlenmiştir.
 
 ---
@@ -19,8 +21,20 @@ Yeni versiyonda her pediatrik hesaplama aracı:
    - **Çıktı Ekranı (`Output`):** Arkadaki fonksiyonun ürettiği sayısal, metinsel, tablo ve saf SVG görsel çıktıları; tek tıkla tekil değer veya HBYS/epikrize uygun klinik özet kopyalama; klinik güvenlik uyarıları (`Alert`).
    - **Referans Ekranı (`References`):** Hesaplama mantığının tam şeffaflığı — matematiksel formül, girilen değerlerle canlı adım adım çözüm, geçerlilik aralığı/kısıtlar, bilimsel yayınlar (DOI/PMID) ve kurumun klinik protokol notu.
 
-### 1.3 Kapsam İlkesi ("Dürüst Arayüz")
-Katalogda **yalnızca gerçekten çalışan, doğrulanmış aktif araçlar** yer alır. Büyük veri tabloları ve ekstra klinik doğrulama yükü taşıyan Faz 2 araçları (PALS Resüsitasyon, AAP 2022 Bilirubin eğrileri, WHO/Neyzi LMS Persentilleri) arayüzde "Yakında" yer tutucusu olarak listelenmez; hazır olduklarında doğrudan aktif araç olarak eklenir.
+### 1.3 Kapsam İlkesi ("Dürüst Arayüz") ve Panel Ayrımı
+Katalogda **yalnızca gerçekten çalışan, doğrulanmış aktif araçlar** yer alır. Henüz kodlanmamış ayrı paneller veya araçlar arayüzde "Yakında" yer tutucusu olarak listelenmez; hazır olduklarında doğrudan aktif olarak eklenir.
+
+**Panel Ayrımı ve Kapsam Sınırları:**
+| Panel | Kapsam | Durum |
+|---|---|---|
+| **Mevcut Hesaplayıcılar (`/calculators`)** | Genel pediatri hesaplamaları: Antropometri (VYA), Sıvı ve Elektrolit, Nefroloji, Acil ve Skorlar. **İlaç hesaplamaları, yenidoğan hesaplamaları ve persentil / LMS bağımlı bağıl fonksiyonlar bu ekranda yer almaz.** | Aktif (Faz 1) |
+| **`Yenidoğan Hesaplamaları` Paneli** | Tüm yenidoğan hesaplamaları (`corrected_age` ve `apgar_score` dahil, AAP 2022 Bilirubin fototerapi/kan değişimi eşikleri vb.). | İleride organize edilecek (şu an kodlanmayacak) |
+| **`Persentiller` Paneli (Faz 2)** | Tüm persentiller ve LMS bağımlı her bağıl fonksiyon (WHO 0–5 / 5–19 yaş, Neyzi Türk çocukları boy/kilo/baş çevresi/VKİ, yaş/cinsiyet/boy bağımlı diğer bağıl persentil araçları). | Faz 2 olarak güncellendi (şu an kodlanmayacak) |
+| **`Pediatrik İlaçlar` Paneli** | Tüm ilaç hesaplamaları (PALS resüsitasyon dozları dahil tüm pediatrik ilaç dozlamaları). Mevcut `/calculators` ekranında ilaç hesaplaması bulunmayacağı açıkça kayıt altındadır. | İleride organize edilecek (şu an kodlanmayacak) |
+
+> **Geçiş notu:** Faz 1 kapsamında koda alınmış olan 2 yenidoğan aracı (`corrected_age`, `apgar_score`) şimdilik kod tabanında korunmaktadır; `Yenidoğan Hesaplamaları` paneli organize edildiğinde bu panele taşınarak `/calculators` ekranından çıkarılacaktır.
+
+> **İstisna — Mayi bileşim kontrolü:** IV mayiye eklenen elektrolit ve dekstroz katkıları (NaCl, NaHCO₃, KCl, dekstroz) ilaç hesaplaması sayılmaz. `fluid_check` (`SIVI-03`) bir mayi bileşim kontrolüdür ve `/calculators` ekranında kalır; doz önerisi veya reçete üretmez (bkz. §5A).
 
 ---
 
@@ -37,9 +51,9 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 | **5** | **Hasta Verisi İzolasyonu ve KVKK** | **Tam sıfırlama ve yalnızca RAM.** Her araç boş girdilerle başlar; araçlar arası otomatik kilo/boy/yaş taşınmaz. Hiçbir hasta ölçümü Firestore'a, `localStorage`/`sessionStorage`'a, URL'ye veya denetim loglarına yazılmaz. | Yanlış hastaya ait eski kilo/yaşla hesaplama yapma (hasta güvenliği) riskini sıfırlar ve KVKK uyumluluğunu korur. |
 | **6** | **Çıktı Yapı Taşları ve Kopyalama** | 4 standart çıktı bloğu: (1) Sayısal kartlar (`JetBrains Mono`, `tabular-nums`), (2) Klinik yorum/metin, (3) Döküm tablosu, (4) Saf erişilebilir SVG görsel. **2 düzeyli kopyalama:** tekil değer kopyalama + HBYS/epikrize hazır **"Klinik özeti kopyala"** (kritik uyarılar özete otomatik eklenir). | Tıbbi notlara tek tıkla hatasız aktarım; kritik uyarıların kopyalanan özette de korunması. |
 | **7** | **Referans Ekranı ve Protokol Notları** | 5 standart bölüm: (1) Formül & algoritma, (2) Girilen değerlerle canlı adım adım çözüm, (3) Geçerlilik aralığı & klinik kısıtlar, (4) Bilimsel yayınlar (DOI/PMID), (5) Kurumun Klinik Protokol Notu (`calculators_config/{id}`). Araçta protokol notu varsa `Hesapla` sekmesinde de kısa şerit görünür. | "Kara kutu" algısını ortadan kaldırır; eğitim hastanesinde asistan eğitimi ve kurum protokolüne uyumu destekler. |
-| **8** | **Klinik Güvenlik Sınırları (Guardrails)** | **İki katmanlı koruma:** (1) *Sert sınırlar* (imkansız değerler → hesaplama engellenir, alan altı hata gösterilir, eski çıktı temizlenir); (2) *Yumuşak/kritik uyarılar* (geçerlilik aralığı dışı veya klinik tehlike eşiği → sarı/kırmızı `Alert` + kopyalanan özete uyarı eklenir) + sabit kısa sorumluluk notu. | Fizyolojik dışı yazım hatalarını (örn. kilo `0` veya `1500 kg`) durdururken acil/uç hastalarda hekimi gereksiz onay kilidiyle yavaşlatmaz. |
+| **8** | **Klinik Güvenlik Sınırları (Guardrails)** | **İki katmanlı koruma:** (1) *Sert sınırlar* (imkansız değerler → hesaplama engellenir, alan altı hata gösterilir, eski çıktı temizlenir); (2) *Yumuşak/kritik uyarılar* (geçerlilik aralığı dışı veya klinik tehlike eşiği → sarı/kırmızı `Alert` + kopyalanan özete uyarı eklenir) + sabit kısa sorumluluk notu. *Bilinçli istisna: `fluid_check` (`SIVI-03`) toplam günlük sıvı > 4.000 mL olduğunda hesaplamayı engeller (kaynak araçla birebir uyum kararı; bkz. §5A).* | Fizyolojik dışı yazım hatalarını (örn. kilo `0` veya `1500 kg`) durdururken acil/uç hastalarda hekimi gereksiz onay kilidiyle yavaşlatmaz. |
 | **9** | **Türkçe Klinik Ergonomi ve Favoriler** | Ondalık ayırıcıda hem `,` hem `.` kabulü; Türkçe çıktı biçimi (`0,54 m²`); alan içi birim anahtarı (`kg / g`, `mg/dL / µmol/L`, `yıl / ay / gün`); ve Firestore `users/{uid}.favoriteCalculators` üzerinden cihazlar arası senkronlu **Favoriler**. | Türkçe klavye/numpad farklarını ortadan kaldırır; telefon ve poliklinik PC'sinde aynı sabitlenmiş araç listesini sunar. |
-| **10** | **Aşamalı Yol Haritası** | **Faz 1:** Çekirdek motor + 9 yüksek güvenli kapalı formüllü/skor aracı. **Faz 2:** Büyük veri tablolular ve yüksek riskli araçlar (PALS resüsitasyon, AAP 2022 Bilirubin eğrileri, WHO/Neyzi LMS Persentilleri). | İlk sürümde klinik hata riski düşük, birim testleriyle %100 doğrulanmış araçlarla güvenle canlıya çıkış sağlar. |
+| **10** | **Aşamalı Yol Haritası** | **Faz 1 (Tamamlandı):** Çekirdek motor + kapalı formüllü/skorlu atomik araçlar (mevcut kodda geçici olarak bulunan 2 yenidoğan aracı ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır; `/calculators` hedef kapsamında yenidoğan, persentil/LMS ve ilaç hesaplamaları yer almaz). **Faz 2 — `"Persentiller"` Paneli (Şu an kodlanmayacak):** Tüm persentiller ve LMS bağımlı bağıl fonksiyonlar (WHO/Neyzi LMS tabloları + 2B SVG eğrileri). **Diğer Ayrı Paneller (İleride organize edilecek, şu an kodlanmayacak):** `"Yenidoğan Hesaplamaları"` ve `"Pediatrik İlaçlar"` panelleri. | İlk sürümde klinik hata riski düşük, birim testleriyle %100 doğrulanmış araçlarla güvenle canlıya çıkış sağlar. |
 
 ---
 
@@ -80,7 +94,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 
 ### 3.2 Sol Panel — Arama, Kategoriler ve Favoriler
 - **Türkçe-duyarsız arama:** `toLocaleLowerCase("tr-TR")` + aksan/şapka normalizasyonu ile araç adı, formül adı, kategori ve gizli anahtar kelimelerde (örn. `"vya"`, `"bsa"`, `"egfr"`, `"kreatinin"`, `"krup"`, `"preterm"`, `"gks"`) anlık süzme.
-- **Kategori çipleri:** `Tümü`, `Antropometri`, `Sıvı ve Elektrolit`, `Nefroloji`, `Neonatoloji`, `Acil ve Skorlar`.
+- **Kategori çipleri:** `Tümü`, `Antropometri`, `Sıvı ve Elektrolit`, `Nefroloji`, `Neonatoloji` *(geçici — ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır)*, `Acil ve Skorlar`. *(Hedef `/calculators` kategorileri yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.)*
 - **Sabitlenen Favoriler grubu:** Kullanıcının yıldızladığı araçlar listenin en üstünde ayrı bir `Favoriler` bölümünde görünür (yine de kategorideki yerinde kalır; arama aktifse yalnızca eşleşen favoriler görünür).
 
 ### 3.3 Sağ Panel — Çalışma Alanı Davranışı
@@ -123,7 +137,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 ```
 functions/src/
 ├── shared/
-│   ├── constants.ts            # CALCULATOR_IDS (9 atomik ID — F16.3'te geçilir), CALCULATOR_CATEGORIES, LIMITS.maxFavoriteCalculators
+│   ├── constants.ts            # CALCULATOR_IDS (10 atomik ID — fluid_check dahil), LIMITS.maxFavoriteCalculators
 │   ├── types.ts                # MemberDoc.favoriteCalculators?: CalculatorId[], CalculatorConfigDoc (korunur)
 │   └── schemas.ts              # UpdateCalculatorFavoritesRequest/Response, ExportMemberDataResponse.profile.favoriteCalculators, CALLABLES
 ├── calculatorsService.ts       # updateCalculatorConfig (admin, mevcut) + updateCalculatorFavorites (member, yeni)
@@ -144,6 +158,7 @@ src/
 │       ├── formulas/           # Yeniden kullanılabilir saf klinik fonksiyonlar (alt katman)
 │       │   ├── bsa.ts          # costeffBsa, mostellerBsa
 │       │   ├── fluids.ts       # hollidaySegarMaintenance, dehydrationDeficit, plan24hHydration
+│       │   ├── fluidCheck.ts   # evaluateFluidCheck (SIVI-03 Mayi Kontrolü)
 │       │   ├── renal.ts        # bedsideSchwartzEgfr, classifyKdigoGfr
 │       │   ├── neonatal.ts     # calculateCorrectedAge, calculateApgarTotal
 │       │   └── scores.ts       # calculatePediatricGcs, calculateWestleyCroup
@@ -153,6 +168,7 @@ src/
 │       │   ├── correctedAge.ts
 │       │   ├── hollidaySegar.ts
 │       │   ├── dehydrationFluid.ts
+│       │   ├── fluidCheck.ts
 │       │   ├── schwartzEgfr.ts
 │       │   ├── pediatricGcs.ts
 │       │   ├── westleyCroup.ts
@@ -164,7 +180,7 @@ src/
 │   ├── CalculatorSidebar.tsx          # Arama, kategori çipleri, Favoriler grubu, araç listesi
 │   ├── CalculatorInputForm.tsx        # Bildirimsel InputFieldDef form üreteci + birim anahtarı + temizle
 │   ├── CalculatorOutputPanel.tsx      # Uyarılar, metrik kartları, tablo, SVG, 2 düzeyli kopyalama, sorumluluk notu
-│   ├── CalculatorVisuals.tsx          # Saf SVG RangeGaugeVisual ve StackedBarVisual (Faz 2 Chart2D hazırlığı)
+│   ├── CalculatorVisuals.tsx          # Saf SVG RangeGaugeVisual ve StackedBarVisual (chart2d, Persentiller paneliyle eklenecek)
 │   ├── CalculatorReferencePanel.tsx   # 5 standart referans bölümü + canlı adım çözüm + admin NoteDialog
 │   └── Calculators.tsx                # Geriye dönük temiz sarmalayıcı veya kaldırılıp page.tsx'ten CalculatorsWorkspace kullanımı
 └── styles/
@@ -172,6 +188,8 @@ src/
 ```
 
 ### 4.2 Çekirdek TypeScript Arayüz Tasarımı (`src/lib/pediatrics/types.ts`)
+
+> **Güncelleme (2026-12-19):** Aşağıdaki tanım mevcut kodla tam hizalandı (`optionsFor`, `defaultValue`, `visibleWhen` ve `incomplete` eklendi; `chart2d` `O-10` gereği Faz 1 tiplerinden çıkarıldı ve `Persentiller` paneliyle birlikte tanımlanacak).
 
 ```ts
 import type { CalculatorId } from "@shared/constants";
@@ -193,6 +211,15 @@ export interface UnitOption {
   fromCanonical?: (canonicalValue: number) => number;
 }
 
+export interface SelectOption {
+  value: string;
+  label: string;
+  description?: string;
+}
+
+/** Koşullu alan görünürlüğü: `false` ise alan çizilmez ve doğrulanmaz (kanonik değeri `null`). */
+export type VisibleWhen = (raw: RawInputValues) => boolean;
+
 export type InputFieldDef =
   | {
       kind: "number";
@@ -204,10 +231,12 @@ export type InputFieldDef =
       canonicalUnit: string;
       units?: UnitOption[];       // yoksa tek sabit birim gösterilir
       defaultUnitId?: string;
+      defaultValue?: string;      // başlangıç ve "Girdileri temizle" değeri
       hardMin?: number;           // kanonik birimde dahil (veya exclusiveMin ile hariç)
       exclusiveMin?: boolean;
       hardMax?: number;
       integerOnly?: boolean;
+      visibleWhen?: VisibleWhen;
     }
   | {
       kind: "select" | "segmented";
@@ -216,7 +245,10 @@ export type InputFieldDef =
       required: boolean;
       hint?: string;
       defaultValue?: string;
-      options: Array<{ value: string; label: string; description?: string }>;
+      options: SelectOption[];
+      /** Bağımlı alanlara (örn. pGKS yaş grubuna) göre seçenek metinlerini uyarlar. */
+      optionsFor?: (raw: RawInputValues) => SelectOption[];
+      visibleWhen?: VisibleWhen;
     }
   | {
       kind: "date";
@@ -225,6 +257,7 @@ export type InputFieldDef =
       required: boolean;
       hint?: string;
       defaultToday?: boolean;
+      visibleWhen?: VisibleWhen;
     };
 
 /** Kullanıcının formda tuttuğu ham (yalnızca RAM) alan değerleri. */
@@ -232,6 +265,16 @@ export type RawInputValues = Record<string, { raw: string; unitId?: string }>;
 
 /** Ayrıştırılmış ve kanonik birime çevrilmiş değerler (örn. kg, cm, mg/dL, gün). */
 export type CanonicalInputs = Record<string, number | string | null>;
+
+export type ValidationResult =
+  | { ok: true; canonical: CanonicalInputs }
+  | {
+      ok: false;
+      fieldErrors: Record<string, string>;
+      formError?: string;
+      /** Hata değil "eksik girdi"; formda uyarı çizilmez, Çıktı boş durumunda bu açıklama gösterilir. */
+      incomplete?: string;
+    };
 
 export interface CalculationStep {
   label: string;        // ör. "Adım 1 — Pay (4 × W + 7)"
@@ -286,15 +329,8 @@ export type OutputVisual =
         totalLabel: string;
         segments: Array<{ label: string; value: number; tone: "info" | "warning" | "success" }>;
       }>;
-    }
-  | {
-      kind: "chart2d"; // Faz 2 için genişleme noktası (Bilirubin / Persentil eğrileri)
-      title: string;
-      xAxisLabel: string;
-      yAxisLabel: string;
-      series: Array<{ id: string; label: string; points: Array<[number, number]> }>;
-      patientPoint: { x: number; y: number; label: string };
     };
+// Not: `chart2d` (2B eğri) tipi `O-10` gereği burada tanımlanmaz; `Persentiller` / `Yenidoğan Hesaplamaları` panelleriyle birlikte eklenecektir.
 
 export interface CalculatorResult {
   metrics: OutputMetric[];
@@ -331,10 +367,8 @@ export interface CalculatorDefinition {
   validityAndLimits: string[];
   /** Bilimsel kaynaklar (Referans Ekranı §4). */
   references: ScientificReference[];
-  /** Ham girdileri doğrular; alan bazlı sert hata mesajları veya kanonik girdiler döner. */
-  validate: (raw: RawInputValues) =>
-    | { ok: true; canonical: CanonicalInputs }
-    | { ok: false; fieldErrors: Record<string, string>; formError?: string };
+  /** Ham girdileri doğrular; alan bazlı sert hata mesajları, eksik girdi durumu veya kanonik girdiler döner. */
+  validate: (raw: RawInputValues) => ValidationResult;
   /** Saf deterministik hesaplama fonksiyonu (veya sabit fonksiyon zinciri). */
   compute: (canonical: CanonicalInputs) => CalculatorResult;
 }
@@ -345,17 +379,18 @@ export interface CalculatorDefinition {
 1. **`functions/src/shared/constants.ts`:**
    - Eski 5 bileşik kimlik (`calc_holliday_segar`, `calc_bsa_schwartz`, `calc_pals_emergency`, `calc_neonatal_bilirubin`, `calc_growth_clinical_scores`) yerine Faz 1'in 9 atomik kimliği tanımlanır (**not:** ara adımlarda `typecheck`/`build`/`e2e` kırılmaması için bu değişim `§8` **F16.3** atomik geçiş adımında katalog, arayüz ve testlerle birlikte uygulanır):
      ```ts
-     export const CALCULATOR_IDS = [
-       "bsa_costeff",
-       "bsa_mosteller",
-       "corrected_age",
-       "holliday_segar",
-       "dehydration_fluid",
-       "schwartz_egfr",
-       "pediatric_gcs",
-       "westley_croup",
-       "apgar_score",
-     ] as const;
+      export const CALCULATOR_IDS = [
+        "bsa_costeff",
+        "bsa_mosteller",
+        "corrected_age",
+        "holliday_segar",
+        "dehydration_fluid",
+        "fluid_check",
+        "schwartz_egfr",
+        "pediatric_gcs",
+        "westley_croup",
+        "apgar_score",
+      ] as const;
      ```
    - `LIMITS.maxFavoriteCalculators = 20` eklenir (Faz 2 büyümesine yer bırakır).
 
@@ -395,6 +430,8 @@ export interface CalculatorDefinition {
 ## 5. Faz 1 Çekirdek Kataloğu — 9 Atomik Araç Spesifikasyonu
 
 > **Türkçe sayı biçimlendirme kuralı:** Tüm sayısal girdilerde hem `,` hem `.` ondalık ayırıcı olarak kabul edilir; çıktı ve kopyalama metinlerinde `Intl.NumberFormat("tr-TR")` ile virgüllü biçim (`0,54`) üretilir.
+
+> **Panel kapsamı notu (2026-12-19):** Aşağıdaki 9 araçtan 7'si (`bsa_costeff`, `bsa_mosteller`, `holliday_segar`, `dehydration_fluid`, `schwartz_egfr`, `pediatric_gcs`, `westley_croup`) `/calculators` ekranında kalacaktır. 2 yenidoğan aracı (`corrected_age`, `apgar_score`) ileride organize edilecek **`Yenidoğan Hesaplamaları`** paneline taşınacaktır (bu aşamada koddan çıkarılmamıştır). `/calculators` ekranında ilaç veya persentil/LMS hesaplaması yer almaz.
 
 ---
 
@@ -448,6 +485,7 @@ export interface CalculatorDefinition {
 
 ### Araç 3: `corrected_age` — Prematüre Düzeltilmiş Yaş
 - **Kategori:** Neonatoloji (`YD-01`)
+- **Panel Taşıma Notu:** İleride organize edilecek **Yenidoğan Hesaplamaları** paneline taşınacak ve mevcut `/calculators` ekranından çıkarılacaktır (şu an koda dokunulmamıştır).
 - **Arama etiketleri:** `prematüre`, `preterm`, `düzeltilmiş yaş`, `gebelik haftası`, `postmenstrüel`, `pmy`, `kronolojik`
 - **Girdiler:**
   - `gestationalWeeks` (zorunlu): Doğum gebelik haftası (tam sayı) — Sert sınırlar: `20 – 43 hafta`.
@@ -657,6 +695,7 @@ export interface CalculatorDefinition {
 
 ### Araç 9: `apgar_score` — Apgar Skoru
 - **Kategori:** Neonatoloji (`YD-02`)
+- **Panel Taşıma Notu:** İleride organize edilecek **Yenidoğan Hesaplamaları** paneline taşınacak ve mevcut `/calculators` ekranından çıkarılacaktır (şu an koda dokunulmamıştır).
 - **Arama etiketleri:** `apgar`, `yenidoğan`, `doğum`, `resüsitasyon`, `nabız`, `tonus`, `solunum`
 - **Girdiler:**
   - `minute` (isteğe bağlı, varsayılan `"5"`): Değerlendirme dakikası (`1`, `5`, `10`, `15`, `20. dk`).
@@ -684,27 +723,167 @@ export interface CalculatorDefinition {
 
 ---
 
-## 6. Faz 2 Yol Haritası (Sonraki Aşama)
+## 5A. Ek Araç — `fluid_check` (SIVI-03) Mayi Kontrolü (Uygulandı, 2026-12-19)
 
-Faz 1 mimarisi oturduktan ve klinik ekip tarafından doğrulandıktan sonra, özel veri tabloları ve ekstra yüksek risk denetimleri gerektiren aşağıdaki araçlar Faz 2 olarak eklenecektir:
+> **Durum (2026-12-19):** Tasarım `/grill-me` görüşmesiyle kesinleştirilmiş ve **F16.5 kapsamında kodlanıp doğrulanmıştır**. Kaynak işlev örneği: kullanıcının paylaştığı `Mix_IV_Fluid_Check.html` aracı (formül sabitleri bu araçla birebir doğrulanmıştır).
+> **Kapsam:** Hazırlanan IV mayinin bileşimini (Na, HCO₃, K, dekstroz %, Glukoz İnfüzyon Hızı, tahmini ozmolarite) ve referans güvenlik limitlerini denetler. Reçete üreteci, doz önerisi veya klinik onay aracı değildir. §1.3 "Mayi bileşim kontrolü" istisnası gereği `/calculators` ekranında yer alır.
 
-1. **Pediatrik Acil / PALS Resüsitasyon Dozları, ETT ve Defibrilasyon:**
-   - Adrenalin, amiodaron, adenozin, atropin, dekstroz, bikarbonat ve ETT çap/derinlik, defibrilasyon enerjileri.
-   - Ek gereksinim: Her ilaç için **tek doz erişkin tavan kilidi**, stok konsantrasyondan `mL` hacim dönüşümü ve AHA PALS 2020/2025 referans doğrulaması.
-2. **Yenidoğan Fototerapi ve Kan Değişimi Eşikleri (AAP 2022):**
-   - Gebelik haftası (≥ 35 hafta), postnatal saat ve nörotoksisite risk faktörlerine göre saatlik eşik veri tabloları.
-   - Çıktıda 2B SVG grafik (`OutputVisual` `kind: "chart2d"`) üzerinde fototerapi/kan değişimi eğrileri ve hastanın bilirubin noktası.
-3. **Büyüme Persentilleri ve Z-Skorları (WHO & Neyzi):**
-   - WHO (0–5 ve 5–19 yaş) ve Neyzi Türk çocukları (boy, kilo, baş çevresi, VKİ) LMS veri tabloları + 2B SVG persentil eğrisi.
-4. **Ek Atomik Araçlar (İhtiyaca Göre):**
-   - VYA — Haycock (`W^0.5378 × Boy^0.3964 × 0.024265`)
-   - CKiD U25 eGFR (yaşa ve cinsiyete bağlı katsayılı güncel denklem)
-   - PEWS (Pediatrik Erken Uyarı Skoru)
-   - Hiponatremi / Hipernatremi Serbest Su Açığı ve Sodyum Düzeltme Hızı
+### 5A.1 Kimlik ve Katalog
+- **Kod / ID / Başlık:** `SIVI-03` · `fluid_check` · `Mayi Kontrolü` (kısa başlık: `Mayi Kontrolü`)
+- **Kategori:** `fluids` (`Sıvı ve Elektrolit`)
+- **Arama etiketleri:** `mayi`, `sıvı`, `kontrol`, `elektrolit`, `sodyum`, `potasyum`, `kcl`, `dekstroz`, `glukoz`, `gih`, `gir` *(yalnızca gizli arama anahtarı; arayüzde gösterilmez)*, `ozmolarite`, `bikarbonat`, `sf`, `izotonik`
+- **Terminoloji:** İngilizce `GIR` kısaltması arayüzde, tablolarda, özette ve Referans sekmesinde kullanılmaz; her yerde **"Glukoz İnfüzyon Hızı (GİH)"** yazılır (`İnfüzyon GİH`, `24 sa ortalama GİH`).
 
-**Faz 2 Veri ve Klinik Doğrulama Koşulları:**
-- LMS ve saatlik bilirubin eşik tablolarının lisans/kaynak doğrulaması, SHA-256 veya birim testli altın vektör bütünlük kontrolleri.
-- Her PALS ilacı ve eşik tablosu için en az 2 uzman hekim tarafından bağımsız çift-onay (*clinical sign-off*).
+### 5A.2 Çekirdek Motor Uzantıları (Geriye Uyumlu, Minimum)
+Mevcut düz dikey form ve butonsuz anlık hesaplama korunur. Yalnızca üç isteğe bağlı genel uzantı eklenmiştir (mevcut 9 araç etkilenmez; tip tanımları §4.2'dedir):
+1. `InputFieldDef` (`kind: "number"`) → **`defaultValue?: string`**: `createInitialRawInputs` başlangıç ve "Girdileri temizle" değeri olarak kullanır (`fluidPerM2 = "1500"`, `fluidPerKg = "100"`, `infusionHours = "24"`).
+2. Tüm `InputFieldDef` türleri → **`visibleWhen?: (raw: RawInputValues) => boolean`**: Görünmeyen alan `CalculatorInputForm` tarafından çizilmez ve `validateInputs` tarafından doğrulanmaz (kanonik değeri `null`).
+3. **Sessiz "eksik girdi" durumu (`incomplete`):** `validateExtra` sonucu `{ incomplete: "<açıklama>" }` döndürebilir. `validateInputs` bunu `{ ok: false, fieldErrors: {}, incomplete }` olarak iletir; `CalculatorInputForm` kırmızı `formError` uyarısı çizmez, `CalculatorOutputPanel` boş durum (`EmptyState`) açıklamasında bu metni gösterir. **Gerekçe:** Süre ve yöntem varsayılanla dolu geldiğinden, hekim yalnızca kiloyu yazdığı anda "mayi hacmi 0" kırmızı form hatası görünmesi (mevcut `formError` her zaman gösterilir) yanıltıcı ve gereksiz alarm üretir. Bilinçli engeller (4.000 mL) `formError` olarak kalmaya devam eder.
+
+### 5A.3 Girdiler
+| Grup | Alan (`id`) | Tip / Birim | Varsayılan | Görünürlük ve Sert Sınır |
+|---|---|---|---|---|
+| Hasta ve hedef | `weight` — Vücut ağırlığı | `number` (`kg` / `g`) | — | Zorunlu; `> 0` ve `≤ 250 kg` |
+| | `fluidMethod` — Hedef sıvı yöntemi | `segmented` | `holliday_segar` | `Holliday-Segar` · `VYA tabanlı` · `Kilo tabanlı` |
+| | `fluidPerM2` — Günlük sıvı (`mL/m²/gün`) | `number` | `1500` | `fluidMethod = VYA tabanlı`; `> 0` |
+| | `fluidPerKg` — Günlük sıvı (`mL/kg/gün`) | `number` | `100` | `fluidMethod = Kilo tabanlı`; `> 0` |
+| | `otherFluids` — Ayrı verilen diğer sıvılar (`mL/24 sa`) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` |
+| | `infusionHours` — Mayi infüzyon süresi (`sa`) | `number` | `24` | Zorunlu; `> 0` ve `≤ 24 sa` |
+| Mayi bileşimi (`mL`) | `na09` — %0,9 NaCl (154 mEq/L) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` |
+| | `na3` — %3 NaCl (513 mEq/L) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` |
+| | `bicarb42` — %4,2 NaHCO₃ (0,5 mEq/mL) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` |
+| | `bicarb84` — %8,4 NaHCO₃ (1 mEq/mL) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` |
+| | `kVolume` — KCl %7,5 (1 mEq/mL) | `number` | boş (`0`) | İsteğe bağlı; `≥ 0` (gerçek ampul gücü doğrulanmalıdır ipucuyla) |
+| | `dex5`, `dex10`, `dex20`, `dex30`, `dex50` — %5 / %10 / %20 / %30 / %50 Dekstroz | `number` | boş (`0`) | İsteğe bağlı; her biri `≥ 0` |
+| Ayrı sıvı K | `otherKDaily` — Ayrı sıvılardan günlük K (`mEq/24 sa`) | `number` | boş (bilinmiyor) | `otherFluids > 0`; `≥ 0` (`0` = kesin yok) |
+| | `otherKRate` — Ayrı IV K en yüksek ek hız (`mEq/sa`) | `number` | boş (bilinmiyor) | `otherFluids > 0`; `≥ 0` (`0` = kesin yok) |
+
+**Çapraz doğrulama (`validateExtra`):**
+- **Eksik girdi (sessiz, hata değil):** Gerçek mayi hacmi (`bag` = 10 solüsyonun toplamı) `≤ 0 mL` ise `{ incomplete: "Mayi bileşenlerini girin." }` döner; formda kırmızı uyarı çizilmez, Çıktı panelinde boş durum açıklaması olarak gösterilir (§5A.2 madde 3).
+- **Toplam günlük sıvı (`bag + otherFluids`) `> 4.000 mL` ise hesaplama engellenir** (§2 #8 bilinçli istisnası; kaynak araçla birebir).
+- `otherFluids > 0` iken `otherKDaily` ve `otherKRate` ikisi de girildiyse: biri `0` diğeri `> 0` ise tutarsızlık hatası; `otherKDaily > otherKRate × 24` ise fiziksel tutarsızlık hatası.
+
+### 5A.4 Arka Plan Formülleri (`formulas/fluidCheck.ts`)
+Mevcut `costeffBsa` ve `hollidaySegarMaintenance` yeniden kullanılır.
+- **Hedef sıvı:** `bsa = min(costeffBsa(W), 2 m²)`; `rawTarget` = Holliday-Segar (`100-50-20`) · VYA tabanlı `round(bsa × fluidPerM2)` · Kilo tabanlı `W × fluidPerKg`; `target = min(rawTarget, 4.000 mL)`.
+- **Hacim dengesi (esnek):** `delta = (bag + otherFluids) − target`. `|delta| > 0,1 mL` (veya `otherFluids ≥ target`) hesaplamayı **engellemez**, yalnızca uyarı üretir.
+- **Sodyum ve bikarbonat (yalnız mayi içi):** `Na = na09 × 0,154 + na3 × 0,513 + bicarb42 × 0,5 + bicarb84 × 1` (mEq); `HCO₃ = bicarb42 × 0,5 + bicarb84 × 1` (mEq); `Na konsantrasyonu = Na × 1000 / bag` (mEq/L).
+  - En yakın referans solüsyon: `SF 154`, `1/2 SF 77`, `1/3 SF 51,2`, `1/4 SF 38,5`, `1/5 SF 30,8`, `%3 NaCl 513` mEq/L (mutlak farkı en küçük olan). `Na = 0` ise "Sodyum içermez" yazılır.
+- **Potasyum:** `K = kVolume × 1` (mEq); `K konsantrasyonu = K × 1000 / bag` (mEq/L); `K hızı = K / infusionHours` (mEq/sa); `K kilo hızı = K hızı / W` (mEq/kg/sa); `K günlük doz = K / W` (mEq/kg/gün). Ayrı sıvı K değerleri girildiyse birleşik IV toplamları da hesaplanır.
+- **Glukoz ve ozmolarite (yalnız mayi içi):** `Glukoz (g) = dex5 × 0,05 + dex10 × 0,10 + dex20 × 0,20 + dex30 × 0,30 + dex50 × 0,50`; `Dekstroz % = Glukoz × 100 / bag`; `İnfüzyon GİH = Glukoz × 1000 / (W × infusionHours × 60)` (mg/kg/dk); `24 sa ortalama GİH = Glukoz × 1000 / (W × 1440)` (mg/kg/dk); `Tahmini ozmolarite = [2 × (Na + K) + Glukoz × 1000 / 198,17] × 1000 / bag` (mOsm/L; dekstroz monohidrat MA `198,17 g/mol`; NaCl, KCl ve NaHCO₃ tam ayrışmış kabul edilir).
+
+### 5A.5 Sabit Potasyum Referans Limitleri
+Formda **değiştirilemez**; kurum farklılıkları `Referans › Kurum Protokol Notu` (`calculators_config/fluid_check`) üzerinden yazılır:
+- En yüksek günlük K dozu: **`4 mEq/kg/gün`**
+- En yüksek kilo bazlı K hızı: **`0,2 mEq/kg/sa`**
+- En yüksek mutlak K hızı: **`10 mEq/sa`**
+
+Her limit için üç durumlu denetim: **Sınır içinde** / **Aşıyor** / **Eksik** (`otherFluids > 0` iken ilgili ayrı K alanı boş bırakıldıysa birleşik değerlendirme eksiktir).
+
+### 5A.6 Damar Yolu Uyum Sınıflaması
+Üç ölçütten **en kötü** sınıf sonuç olarak gösterilir:
+| Ölçüt | Periferik | Santral | Uyumsuz |
+|---|---|---|---|
+| Dekstroz % | `≤ %12,5` | `%12,5 – %22,5` | `> %22,5` |
+| Tahmini ozmolarite | `≤ 900 mOsm/L` | `> 900 mOsm/L` | — |
+| K konsantrasyonu | `≤ 40 mEq/L` | `> 40 mEq/L` | — |
+
+> Sınıflama klasik eşiklere dayanan bir karar destek göstergesidir; tek başına damar yolu önerisi değildir. Tüm katkıların özellikleri, damar yolu durumu ve kurum protokolü ayrıca değerlendirilmelidir.
+
+### 5A.7 Çıktı Ekranı (SVG Görsel Yok)
+**4 ana metrik kartı:**
+1. **Mayi İnfüzyon Hızı** (`mL/sa`; alt etiket: `Mayi X mL / Hedef Y mL, Z sa`)
+2. **Son Sodyum (Na)** (`mEq/L`; alt etiket: en yakın referans solüsyon)
+3. **Son Potasyum (K)** (`mEq/L`; alt etiket: `X mEq/kg/sa · Y mEq/kg/gün`)
+4. **Dekstroz % ve Ozmolarite** (`%X`; alt etiket: `GİH Y mg/kg/dk · ~Z mOsm/L`; `infusionHours < 24` ise `GİH Y mg/kg/dk (24 sa ort. W) · ~Z mOsm/L`)
+
+**4 döküm tablosu (`DataTable`, yalnızca klinik olarak en gerekli satırlar):**
+| Tablo | Satırlar | Görünürlük |
+|---|---|---|
+| **Toplam sınırı** | Hedef günlük sıvı · Mayi · Ayrı sıvı · Toplam / 4.000 mL (kalan pay) · Hedefle fark | Her zaman |
+| **Sodyum** | Toplam Na (mEq) · Na konsantrasyonu (mEq/L) · En yakın referans solüsyon ve fark (örn. `1/2 SF 77 mEq/L`, `−3,1`) | Her zaman |
+| **Potasyum** | Yalnızca 3 sabit referans limitin hesaplanan değeri ve durumu (**Sınır içinde / Aşıyor / Eksik**) | Yalnızca K girildiyse (`kVolume > 0` veya ayrı K değeri `> 0`) |
+| **Damar yolu uyumu** | Dekstroz % → sınıf · Ozmolarite → sınıf · K konsantrasyonu → sınıf · **Sonuç** (Periferik / Santral / Uyumsuz) | Her zaman |
+
+### 5A.8 Klinik Güvenlik Uyarıları (Uyarı Yorgunluğu Azaltılmış)
+- **Kritik (`critical`, kopyalamaya dahil):** 3 sabit K limitinden herhangi birinin aşılması; damar yolu sonucunun **Uyumsuz** olması (dekstroz `> %22,5`).
+- **Uyarı (`warning`):** Hedefle hacim farkı `> 0,1 mL` (veya `otherFluids ≥ target`); K girilmişken ayrı sıvı K verisinin eksik olması.
+- **Ayrı uyarı kutusu üretmeyen durumlar:** Dekstroz `%12,5–22,5`, ozmolarite `> 900 mOsm/L` ve K konsantrasyonu `> 40 mEq/L` yalnızca Damar yolu uyumu tablosunda **Santral** olarak gösterilir.
+- **Yorum metnine taşınan sabit hatırlatmalar (`interpretation`):** NaHCO₃ girildiyse kimyasal geçimsizlik/pH/çökelme değerlendirilmemiştir; ayrı sıvıların Na, glukoz ve ozmolaritesi hesaba dahil değildir; VYA `2 m²` ve hedef `4.000 mL` tavanı uygulandıysa bilgisi; *"28 gün altı yenidoğanlarda yenidoğan sıvı protokolü esas alınmalıdır. Bu araç yalnızca bileşim ve referans limit kontrolüdür; serum elektrolitleri, böbrek fonksiyonu, idrar çıkışı ve geçimlilik ayrıca doğrulanmalıdır."*
+
+### 5A.9 HBYS / Epikriz Özeti
+Başlık satırı + yalnızca girilen (`> 0 mL`) bileşenlerin segment bazlı şeffaf dökümü:
+```
+Mayi Kontrolü (10 kg, 1.000 mL / 24 sa, 41,7 mL/sa, GİH 3,5 mg/kg/dk, %5,0 Dekstroz, ~440 mOsm/L) içeren mayi şu bileşenlerle hazırlanmıştır:
+Na: %0,9 NaCl 480 mL (73,9 mEq/L)
+K: KCl %7,5 (1 mEq/mL) 20 mL (20,0 mEq/L)
+Glukoz: %10 Dekstroz 500 mL (50 g)
+```
+- **GİH kuralı:** Başlıkta her zaman **infüzyon GİH'i** (`Glukoz × 1000 / (W × infusionHours × 60)`) yazılır. `infusionHours < 24` ise yanına 24 saat ortalaması eklenir; örn. 8 saatlik infüzyonda: `Mayi Kontrolü (10 kg, 1.000 mL / 8 sa, 125,0 mL/sa, GİH 10,4 mg/kg/dk (24 sa ort. 3,5), %5,0 Dekstroz, ~440 mOsm/L) ...`. `infusionHours = 24` iken iki değer eşit olduğundan yalnız tek değer yazılır.
+- Birden fazla solüsyon aynı segmentte `+` ile birleştirilir (örn. `Na: %0,9 NaCl 400 mL + %3 NaCl 20 mL (...)`).
+- Na satırındaki konsantrasyon NaHCO₃ kaynaklı Na dahil **toplam Na**'dır; NaHCO₃ girildiyse ayrı satır eklenir: `NaHCO₃: %8,4 NaHCO₃ 10 mL (10 mEq)`.
+- `otherFluids > 0` ise ayrıca: `Ayrı sıvı: X mL/24 sa (Na, glukoz ve ozmolarite hesaba dahil değildir)`.
+- Tetiklenen kritik uyarılar sonuna `[UYARI: ...]` satırı olarak eklenir. Tüm sayılar Türkçe ondalık virgülle yazılır.
+
+### 5A.10 Referans Sekmesi
+Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, kurum protokol notu ve kaynaklar:
+- RCH Clinical Practice Guidelines: *Hypokalaemia* — IV günlük K referansı.
+- RCH Paediatric Injectable Guidelines: *Potassium Chloride* — seyreltilmiş IV K infüzyon hızı referansı.
+- DailyMed: *Sodium Bicarbonate Injection* ve *Dextrose Monohydrate Injection* — Na içeriği ve dekstroz monohidrat molekül ağırlığı.
+- Holliday MA, Segar WE. Pediatrics. 1957;19(5):823–832 · Costeff H. Arch Dis Child. 1966;41(220):681–683.
+
+### 5A.11 Doğrulama Test Vektörleri (Altın Standart)
+- **Temel olgu:** `10 kg`, Holliday-Segar (hedef `1.000 mL`), `24 sa`, `%0,9 NaCl 480 + %10 Dekstroz 500 + KCl 20 mL` → Hız **`41,7 mL/sa`**; Na **`73,9 mEq/L`** (en yakın `1/2 SF`, fark `−3,1`); K **`20,0 mEq/L`** (`0,08 mEq/kg/sa`, `2,0 mEq/kg/gün`, 3 limit Sınır içinde); Dekstroz **`%5,0`**; GİH **`3,5 mg/kg/dk`**; ozmolarite **`~440 mOsm/L`**; damar yolu **Periferik**.
+- **K hız limiti:** Temel olgu, `infusionHours = 8` → K kilo hızı `0,25 mEq/kg/sa` → **Aşıyor** + kritik uyarı; İnfüzyon GİH `10,4`, 24 sa ortalama GİH `3,5 mg/kg/dk`; HBYS başlığında `GİH 10,4 mg/kg/dk (24 sa ort. 3,5)` yazılır.
+- **Eksik girdi (sessiz):** Yalnızca `weight` girilmiş, 10 solüsyonun tümü boş → `ok: false`, `fieldErrors = {}`, `formError` yok, `incomplete = "Mayi bileşenlerini girin."`; formda kırmızı uyarı yok, Çıktı boş durumu bu açıklamayı gösterir.
+- **K günlük doz ve konsantrasyon:** `10 kg`, `%0,9 NaCl 480 + %10 Dekstroz 470 + KCl 50 mL` → `5,0 mEq/kg/gün` ve `0,21 mEq/kg/sa` **Aşıyor** (kritik), mutlak hız `2,1 mEq/sa` Sınır içinde; K `50 mEq/L` → damar yolu **Santral**.
+- **Uyumsuz dekstroz:** `10 kg`, `%0,9 NaCl 480 + %50 Dekstroz 500 + KCl 20 mL` → Dekstroz `%25,0` → **Uyumsuz** (kritik); ozmolarite `~1.449 mOsm/L`; GİH `17,4 mg/kg/dk`.
+- **4.000 mL engeli:** `bag + otherFluids = 4.100 mL` → hesaplama engellenir.
+- **Esnek hacim farkı:** `10 kg`, hedef `1.000 mL`, `bag = 900 mL` → `−100 mL` uyarısı; sonuçlar gösterilmeye devam eder.
+- **VYA tavanı:** `100 kg`, VYA tabanlı → Costeff `2,14 m²` → `2 m²`; hedef `3.000 mL` + yorum notu.
+- **Ayrı sıvı K tutarlılığı:** `otherKDaily = 0`, `otherKRate = 1` → tutarsızlık hatası; `otherKDaily = 30`, `otherKRate = 1` → `30 > 24` fiziksel tutarsızlık hatası.
+- **`visibleWhen` / `defaultValue`:** Yöntem değişiminde ilgili alanın görünmesi/gizlenmesi; "Girdileri temizle" sonrası `1500` / `100` / `24` varsayılanlarına dönüş.
+
+### 5A.12 Uygulamada Etkilenen Dosyalar (F16.5 — Tamamlandı)
+- **Sözleşme:** `functions/src/shared/constants.ts` (`CALCULATOR_IDS` içine `"fluid_check"`)
+- **Motor ve araç:** `src/lib/pediatrics/{types,validate,registry}.ts`, `src/components/calculators/{CalculatorInputForm,CalculatorOutputPanel,CalculatorsWorkspace}.tsx` (`visibleWhen`, `incomplete` boş durum açıklaması), `src/lib/pediatrics/formulas/fluidCheck.ts` ve `src/lib/pediatrics/tools/fluidCheck.ts`
+- **Araç sayısı ve belge tutarlılığı:** `e2e/calculators.spec.ts` (`toHaveCount(10)`), `tests/unit/pediatrics/tools.test.ts` başlığı, `src/app/(protected)/calculators/page.tsx` yorumu, `docs/revision/{REVISION_PLAN,TRACEABILITY,UAT_SCENARIOS}.md`, `Plan.MD` ve `README.md` (`10` aktif araç + §1.3 panel ayrımı)
+- **Testler:** `tests/unit/pediatrics/{formulas,tools,registry,CalculatorsWorkspace}.test.{ts,tsx}` (§5A.11 vektörleri), `functions/test/calculators.test.ts` ve `e2e/calculators.spec.ts`
+
+---
+
+## 6. Faz 2 — "Persentiller" Paneli ve Ayrı Panel Yol Haritası (Şu An Kodlanmayacak)
+
+> **Durum:** Bu bölümdeki paneller şu aşamada **kodlanmayacaktır**; kapsam sınırları ve mimari ayrım kayıt altına alınmıştır. Mevcut `/calculators` ekranı yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.
+
+### 6.1 Faz 2: "Persentiller" Paneli (Şu An Kodlanmayacak)
+Mevcut Faz 2 kapsamı **`Persentiller`** paneli olarak yeniden tanımlanmıştır. Tüm persentiller ve **LMS (Lambda-Mu-Sigma) bağımlı her bağıl fonksiyon** bu ayrı panelde toplanır:
+- **Büyüme Persentilleri ve Z-Skorları (WHO & Neyzi):** WHO (0–5 ve 5–19 yaş) ve Neyzi Türk çocukları (boy, kilo, baş çevresi, VKİ) LMS veri tabloları ve persentil/Z-skoru hesaplamaları.
+- **Diğer LMS / Persentil Bağımlı Bağıl Fonksiyonlar:** Yaş, cinsiyet veya boya bağımlı tüm diğer bağıl persentil araçları (ör. pediatrik kan basıncı persentilleri).
+- **Görsel Çıktı:** 2B SVG grafik (`OutputVisual` `kind: "chart2d"`) üzerinde persentil eğrileri ve hasta noktası.
+
+**Veri ve Klinik Doğrulama Koşulları:**
+- LMS veri tablolarının lisans/kaynak doğrulaması, SHA-256 veya birim testli altın vektör bütünlük kontrolleri.
+- Her LMS/eşik tablosu için en az 2 uzman hekim tarafından bağımsız çift-onay (*clinical sign-off*).
+
+### 6.2 İleride Organize Edilecek Diğer Ayrı Paneller (Şu An Kodlanmayacak)
+1. **`Yenidoğan Hesaplamaları` Paneli:**
+   - Tüm yenidoğan hesaplamalarını kapsar.
+   - Mevcut Faz 1 kodunda geçici olarak yer alan `corrected_age` (Prematüre Düzeltilmiş Yaş) ve `apgar_score` (Apgar Skoru) araçları bu panel organize edildiğinde buraya taşınır ve `/calculators` ekranından çıkarılır.
+   - **Yenidoğan Fototerapi ve Kan Değişimi Eşikleri (AAP 2022):** Gebelik haftası (≥ 35 hafta), postnatal saat ve nörotoksisite risk faktörlerine göre saatlik eşik veri tabloları ve 2B SVG eğrisi (`OutputVisual` `kind: "chart2d"`).
+2. **`Pediatrik İlaçlar` Paneli:**
+   - Tüm ilaç hesaplamalarını barındırır: PALS resüsitasyon dozları (adrenalin, amiodaron, adenozin, atropin, dekstroz, bikarbonat) ve diğer kilo/VYA bazlı pediatrik ilaç dozlamaları.
+   - Ek gereksinimler: Her ilaç için **tek doz erişkin tavan kilidi**, stok konsantrasyondan `mL` hacim dönüşümü ve AHA PALS 2020/2025 referans doğrulaması + en az 2 uzman hekim tarafından bağımsız çift-onay (*clinical sign-off*).
+   - **Önemli Sınır:** Mevcut `/calculators` hesaplayıcı ekranında hiçbir ilaç hesaplaması yer almaz.
+
+### 6.3 Mevcut `/calculators` Ekranı İçin İhtiyaca Göre Genel Atomik Adaylar
+Yenidoğan, persentil/LMS ve ilaç kapsamı dışındaki genel pediatrik araçlar:
+- VYA — Haycock (`W^0.5378 × Boy^0.3964 × 0.024265`)
+- CKiD U25 eGFR (yaşa ve cinsiyete bağlı katsayılı güncel denklem)
+- PEWS (Pediatrik Erken Uyarı Skoru)
+- Hiponatremi / Hipernatremi Serbest Su Açığı ve Sodyum Düzeltme Hızı
+
+> **Not:** PALS kapsamındaki ilaç dışı ekipman/enerji araçlarının (ETT çap/derinlik, defibrilasyon enerjileri) hangi panelde yer alacağı `Pediatrik İlaçlar` paneli organize edilirken netleştirilecektir.
 
 ---
 

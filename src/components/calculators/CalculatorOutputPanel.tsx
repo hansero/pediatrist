@@ -16,13 +16,14 @@ const DISCLAIMER =
 
 export interface CalculatorOutputPanelProps {
   result: CalculatorResult | null;
+  emptyDescription?: string;
 }
 
 /**
  * Çıktı Ekranı (F16.3): klinik güvenlik uyarıları, sayısal metrik kartları (`tabular-nums`),
  * döküm tabloları, saf SVG görseller ve 2 düzeyli HBYS kopyalama alanı.
  */
-export function CalculatorOutputPanel({ result }: CalculatorOutputPanelProps) {
+export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOutputPanelProps) {
   const toast = useToast();
   const baseId = useId();
 
@@ -39,7 +40,10 @@ export function CalculatorOutputPanel({ result }: CalculatorOutputPanelProps) {
     return (
       <Card title="Hesaplama çıktısı" headingLevel={3}>
         <div className="calc-output-stack">
-          <EmptyState title="Hesaplama bekleniyor" description="Sonuçları görmek için gerekli parametreleri girin." />
+          <EmptyState
+            title="Hesaplama bekleniyor"
+            description={emptyDescription ?? "Sonuçları görmek için gerekli parametreleri girin."}
+          />
           <p className="calc-disclaimer">{DISCLAIMER}</p>
         </div>
       </Card>

@@ -402,10 +402,11 @@ Sonuç: ☐ G ☐ K ☐ A — Not:
 1. Hekim hesabıyla Hesaplayıcılar sayfasını açın; arama kutusuna `"vya"` ve kategori çiplerinden `"Nefroloji"`yi deneyin.
 2. `Bedside Schwartz eGFR` aracında birimi `µmol/L` yapıp virgüllü değer (`53,04`) girin; ardından `0` yazın.
 3. `Dehidratasyon Sıvı` (Na `156`) ve `Westley Krup Skoru` (`Siyanoz: 4`, diğerleri `0`) ile kritik uyarıları, SVG görselleri ve **"Klinik özeti kopyala"** çıktısını inceleyin; başka araca geçip geri dönün.
-4. `Referans` sekmesinde canlı adım adım çözümü ve bilimsel kaynakları inceleyin; bir aracı favoriye ekleyip sayfayı yenileyin.
-5. Eğitim sorumlusu `Holliday-Segar İdame Sıvısı` › `Referans` sekmesinden protokol notu eklesin; hekim açık ekranda `Hesapla` şeridini ve `Notu gör` bağlantısını izlesin.
+4. `Mayi Kontrolü` aracında önce yalnızca kilo (`10`) girip sessiz boş durumu (`Mayi bileşenlerini girin.`) doğrulayın; yöntem geçişini (`VYA tabanlı` ↔ `Holliday-Segar`), temel olguyu (`%0,9 NaCl 480`, `%10 Dekstroz 500`, `KCl %7,5 20`) ve `4.000 mL` üstü sert engeli kontrol edin.
+5. `Referans` sekmesinde canlı adım adım çözümü ve bilimsel kaynakları inceleyin; bir aracı favoriye ekleyip sayfayı yenileyin.
+6. Eğitim sorumlusu `Holliday-Segar İdame Sıvısı` › `Referans` sekmesinden protokol notu eklesin; hekim açık ekranda `Hesapla` şeridini ve `Notu gör` bağlantısını izlesin.
 
-**Beklenen:** Katalogda 9 çalışan araç var ("Yakında" yer tutucusu yok); mobilde önce liste açılıyor ve yana kayma yok. `0` girilince eski sonuç anında siliniyor ve Türkçe hata çıkıyor. Kritik uyarılarda kırmızı şerit ve kopyalanan özette `[UYARI: ...]` satırı yer alıyor. Başka araca geçip dönünce girdiler sıfırlanıyor. Favori yıldızı yenilemeden sonra korunuyor; protokol notu hekimin ekranında yenilemeden beliriyor.
+**Beklenen:** Katalogda 10 çalışan araç var ("Yakında" yer tutucusu yok); mobilde önce liste açılıyor ve yana kayma yok. `0` girilince eski sonuç anında siliniyor ve Türkçe hata çıkıyor. Kritik uyarılarda kırmızı şerit ve kopyalanan özette `[UYARI: ...]` satırı yer alıyor. `Mayi Kontrolü` eksik girdide kırmızı hata vermiyor, 4.000 mL üzerinde engelliyor ve arayüzde `GİH` kullanıyor. Başka araca geçip dönünce girdiler sıfırlanıyor. Favori yıldızı yenilemeden sonra korunuyor; protokol notu hekimin ekranında yenilemeden beliriyor.
 
 Sonuç: ☐ G ☐ K ☐ A — Not:
 
