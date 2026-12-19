@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { costeffBsa, mostellerBsa } from "@/lib/pediatrics/formulas/bsa";
-import { dehydrationDeficit, hollidaySegarMaintenance, plan24hHydration } from "@/lib/pediatrics/formulas/fluids";
+import { costeffBsa, haycockBsa, mostellerBsa } from "@/lib/pediatrics/formulas/bsa";
+import {
+  dehydrationDeficit,
+  evaluateMaintenanceFluid,
+  hollidaySegarMaintenance,
+  plan24hHydration,
+} from "@/lib/pediatrics/formulas/fluids";
 import { evaluateFluidCheck } from "@/lib/pediatrics/formulas/fluidCheck";
 import { calculateApgarTotal, calculateCorrectedAge } from "@/lib/pediatrics/formulas/neonatal";
-import { bedsideSchwartzEgfr, classifyKdigoGfr } from "@/lib/pediatrics/formulas/renal";
+import { bedsideSchwartzEgfr, ckidU25Egfr, classifyKdigoGfr } from "@/lib/pediatrics/formulas/renal";
 import { calculatePediatricGcs, calculateWestleyCroup } from "@/lib/pediatrics/formulas/scores";
 
 describe("VYA formülleri (bsa.ts)", () => {
@@ -21,6 +26,16 @@ describe("VYA formülleri (bsa.ts)", () => {
 
     expect(mostellerBsa(150, 40).bsaM2).toBeCloseTo(1.291, 4);
     expect(mostellerBsa(50, 3.5).bsaM2).toBeCloseTo(0.2205, 4);
+  });
+
+  it("Haycock altın standart vektörleri ve VKİ", () => {
+    const v1 = haycockBsa(100, 16);
+    expect(v1.bsaM2).toBeCloseTo(0.6689, 4);
+    expect(v1.bmiKgM2).toBeCloseTo(16, 4);
+
+    expect(haycockBsa(150, 40).bsaM2).toBeCloseTo(1.2858, 4);
+    expect(haycockBsa(50, 3.5).bsaM2).toBeCloseTo(0.2244, 4);
+    expect(haycockBsa(170, 70).bsaM2).toBeCloseTo(1.8257, 4);
   });
 });
 
@@ -69,6 +84,84 @@ describe("Sıvı ve dehidratasyon formülleri (fluids.ts)", () => {
     expect(overBolus.netDeficitMl).toBe(0);
     expect(overBolus.bolusExceededDeficit).toBe(true);
   });
+
+  it("evaluateMaintenanceFluid altın standart vektörleri ve potasyum güvenlik sınırları", () => {
+    // 1) 15 kg Holliday-Segar, %5D + %0,9 NaCl, K yok
+    const hsNoK = evaluateMaintenanceFluid({
+      weightKg: 15,
+      volumeMethod: "holliday_segar",
+      solutionId: "d5_ns",
+      kMode: "none",
+    });
+    expect(hsNoK.dailyMl).toBe(1250);
+    expect(hsNoK.hourlyMl).toBeCloseTo(52.083, 2);
+    expect(hsNoK.naMeqDaily).toBeCloseTo(192.5, 2);
+    expect(hsNoK.gihMgKgMin).toBeCloseTo(2.894, 2);
+    expect(hsNoK.hasAnyK).toBe(false);
+    expect(hsNoK.hasDoubleK).toBe(false);
+
+    // 2) 15 kg Holliday-Segar + 20 mEq/L KCl
+    const hsKMeq = evaluateMaintenanceFluid({
+      weightKg: 15,
+      volumeMethod: "holliday_segar",
+      solutionId: "d5_ns",
+      kMode: "meq_l",
+      kMeqPerL: 20,
+    });
+    expect(hsKMeq.addedKVolumeMl).toBeCloseTo(25, 4);
+    expect(hsKMeq.addedKPer500Ml).toBeCloseTo(10, 4);
+    expect(hsKMeq.kDailyPerKg).toBeCloseTo(1.667, 3);
+    expect(hsKMeq.kRatePerKgMeqKgH).toBeCloseTo(0.0694, 4);
+    expect(hsKMeq.kRateAbsMeqH).toBeCloseTo(1.042, 3);
+    expect(hsKMeq.exceedsDailyLimit).toBe(false);
+    expect(hsKMeq.exceedsWeightRateLimit).toBe(false);
+    expect(hsKMeq.requiresCentralLine).toBe(false);
+
+    // 3) 15 kg Holliday-Segar + 2 cc/kg/gün KCl
+    const hsKCc = evaluateMaintenanceFluid({
+      weightKg: 15,
+      volumeMethod: "holliday_segar",
+      solutionId: "d5_ns",
+      kMode: "cc_kg",
+      kCcPerKg: 2,
+    });
+    expect(hsKCc.addedKVolumeMl).toBeCloseTo(30, 4);
+    expect(hsKCc.addedKPer500Ml).toBeCloseTo(12, 4);
+    expect(hsKCc.totalKConcMeqL).toBeCloseTo(24, 2);
+
+    // 4) 10 kg VYA tabanlı (1500 mL/m²) + İzolyte P (hazır 20 mEq/L K) + 20 mEq/L ek KCl (çift K uyarısı)
+    const doubleK = evaluateMaintenanceFluid({
+      weightKg: 10,
+      volumeMethod: "bsa",
+      fluidPerM2: 1500,
+      solutionId: "izolyte_p",
+      kMode: "meq_l",
+      kMeqPerL: 20,
+    });
+    expect(doubleK.dailyMl).toBe(705);
+    expect(doubleK.baseKMeq).toBeCloseTo(14.1, 2);
+    expect(doubleK.addedKMeq).toBeCloseTo(14.1, 2);
+    expect(doubleK.totalKConcMeqL).toBeCloseTo(40, 1);
+    expect(doubleK.hasDoubleK).toBe(true);
+    expect(doubleK.requiresCentralLine).toBe(false);
+
+    // 5) 10 kg kilo tabanlı (100 mL/kg) + 5 cc/kg/gün KCl → günlük, hız ve santral limit aşımı
+    const highK = evaluateMaintenanceFluid({
+      weightKg: 10,
+      volumeMethod: "kg",
+      fluidPerKg: 100,
+      solutionId: "d5_ns",
+      kMode: "cc_kg",
+      kCcPerKg: 5,
+    });
+    expect(highK.dailyMl).toBe(1000);
+    expect(highK.kDailyPerKg).toBe(5);
+    expect(highK.kRatePerKgMeqKgH).toBeCloseTo(0.2083, 4);
+    expect(highK.totalKConcMeqL).toBe(50);
+    expect(highK.exceedsDailyLimit).toBe(true);
+    expect(highK.exceedsWeightRateLimit).toBe(true);
+    expect(highK.requiresCentralLine).toBe(true);
+  });
 });
 
 describe("Renal formüller (renal.ts)", () => {
@@ -83,6 +176,47 @@ describe("Renal formüller (renal.ts)", () => {
     expect(classifyKdigoGfr(30).stage).toBe("G3b");
     expect(classifyKdigoGfr(15).stage).toBe("G4");
     expect(classifyKdigoGfr(14.9).stage).toBe("G5");
+  });
+
+  it("CKiD U25 (Pierce 2021) yaş/cinsiyet katsayıları ve kreatinin/sistatin C eGFR", () => {
+    const m8 = ckidU25Egfr({ sex: "male", ageYears: 8, heightCm: 120, creatinineMgDl: 0.6 });
+    expect(m8.kCreatinine).toBeCloseTo(37.7766, 4);
+    expect(m8.egfrCreatinine).toBeCloseTo(75.5531, 4);
+    expect(m8.primaryEgfr).toBeCloseTo(75.5531, 4);
+    expect(m8.egfrCystatin).toBeNull();
+    expect(m8.egfrCombined).toBeNull();
+
+    const f8 = ckidU25Egfr({ sex: "female", ageYears: 8, heightCm: 120, creatinineMgDl: 0.6 });
+    expect(f8.kCreatinine).toBeCloseTo(34.9675, 4);
+    expect(f8.egfrCreatinine).toBeCloseTo(69.9351, 4);
+
+    const m15 = ckidU25Egfr({ sex: "male", ageYears: 15, heightCm: 170, creatinineMgDl: 0.9, cystatinCMgL: 1.0 });
+    expect(m15.kCreatinine).toBeCloseTo(44.5055, 4);
+    expect(m15.egfrCreatinine).toBeCloseTo(84.0659, 4);
+    expect(m15.kCystatin).toBeCloseTo(87.2, 4);
+    expect(m15.egfrCystatin).toBeCloseTo(87.2, 4);
+    expect(m15.egfrCombined).toBeCloseTo(85.633, 3);
+    expect(m15.primaryEgfr).toBeCloseTo(85.633, 3);
+
+    const f15 = ckidU25Egfr({ sex: "female", ageYears: 15, heightCm: 162, creatinineMgDl: 0.8, cystatinCMgL: 1.0 });
+    expect(f15.kCreatinine).toBeCloseTo(38.6486, 4);
+    expect(f15.egfrCreatinine).toBeCloseTo(78.2635, 4);
+    expect(f15.kCystatin).toBeCloseTo(73.8284, 4);
+    expect(f15.egfrCombined).toBeCloseTo(76.046, 3);
+
+    const m20 = ckidU25Egfr({ sex: "male", ageYears: 20, heightCm: 178, creatinineMgDl: 1.0, cystatinCMgL: 0.9 });
+    expect(m20.kCreatinine).toBe(50.8);
+    expect(m20.egfrCreatinine).toBeCloseTo(90.424, 3);
+    expect(m20.kCystatin).toBe(77.1);
+    expect(m20.egfrCystatin).toBeCloseTo(85.6667, 4);
+    expect(m20.egfrCombined).toBeCloseTo(88.0453, 4);
+
+    const f20 = ckidU25Egfr({ sex: "female", ageYears: 20, heightCm: 165, creatinineMgDl: 0.8, cystatinCMgL: 0.9 });
+    expect(f20.kCreatinine).toBe(41.4);
+    expect(f20.egfrCreatinine).toBeCloseTo(85.3875, 4);
+    expect(f20.kCystatin).toBe(68.3);
+    expect(f20.egfrCystatin).toBeCloseTo(75.8889, 4);
+    expect(f20.egfrCombined).toBeCloseTo(80.6382, 4);
   });
 });
 

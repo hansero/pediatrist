@@ -1,16 +1,12 @@
 import { costeffBsa } from "./bsa";
-import { hollidaySegarMaintenance } from "./fluids";
+import { POTASSIUM_LIMITS, hollidaySegarMaintenance } from "./fluids";
+
+export { POTASSIUM_LIMITS };
 
 export const FLUID_CHECK_MAX_DAILY_ML = 4000;
 export const FLUID_CHECK_MAX_BSA_M2 = 2;
 export const FLUID_CHECK_VOLUME_EPSILON_ML = 0.1;
 export const DEXTROSE_MONOHYDRATE_MW = 198.17;
-
-export const POTASSIUM_LIMITS = {
-  maxDailyMeqPerKg: 4,
-  maxWeightRateMeqPerKgH: 0.2,
-  maxAbsRateMeqPerH: 10,
-} as const;
 
 export const NA_REFERENCE_SOLUTIONS: ReadonlyArray<{ label: string; concentrationMeqL: number }> = [
   { label: "SF", concentrationMeqL: 154 },
@@ -131,7 +127,7 @@ function checkPotassiumLimit(bagValue: number, combinedValue: number | null, lim
 }
 
 /**
- * Mayi bileşim kontrolü (SIVI-03): hedef sıvı, sodyum/bikarbonat, potasyum referans limitleri,
+ * Mayi bileşim kontrolü (SIVI-02): hedef sıvı, sodyum/bikarbonat, potasyum referans limitleri,
  * dekstroz yüzdesi, Glukoz İnfüzyon Hızı (GİH), tahmini ozmolarite ve damar yolu uyum sınıfı.
  * Mevcut `costeffBsa` ve `hollidaySegarMaintenance` fonksiyonlarını yeniden kullanır.
  */

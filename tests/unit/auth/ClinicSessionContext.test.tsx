@@ -121,12 +121,12 @@ describe("ClinicSessionContext (F13.4: async yarış + F16.1: favoriler)", () =>
     act(() => {
       void fb.snapshotListener!(
         profile("Dr. Ayşe", {
-          favoriteCalculators: ["holliday_segar", "emekli_id", 42, "holliday_segar", "bsa_costeff"],
+          favoriteCalculators: ["iv_maintenance_fluid", "emekli_id", 42, "iv_maintenance_fluid", "bsa_costeff"],
         })
       );
     });
     await act(async () => tokens[1].resolve());
-    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:holliday_segar,bsa_costeff");
+    expect(screen.getByTestId("phase").textContent).toBe("ready:Dr. Ayşe:iv_maintenance_fluid,bsa_costeff");
   });
 
   it("panelAccess uzman varsayılanını ve yönetici geçersiz kılmasını canlı çözer (D31)", async () => {

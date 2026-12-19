@@ -1,7 +1,7 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Pediatri hesaplama motorunun 10 aktif atomik araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 11 aktif atomik araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;

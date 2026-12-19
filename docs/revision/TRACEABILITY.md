@@ -185,7 +185,7 @@ bilgi); düzeltme yapılmadı.
 | 1, 2, 4, 16 | Tuz, TOTP, IAM/ilk admin, KVKK onayı | — | — | `DEPLOY.md` §1–2; devir notu | Operasyon/hukuk adımı. 2'deki `requireMfa:false` önerisi D20'ye aykırı; 4'teki `bootstrapFirstAdmin` yok. |
 | 9 | IP başına kayıt sınırı | ✘ | — | `functions/src/rateLimit.ts` | Böyle bir sabit yok; sınır üye başına. |
 | 15 | 500 yazım sınırı | ✘ | — | Firestore sürüm notları (24 Mart 2023) | Sınır kaldırıldı; parçalama D22 atomikliğini bozar. |
-| 12 | Hesaplayıcı motoru | ✅ (Faz 1 + SIVI-03) | D8 → D30 (F16) | §13 kanıtları (`tests/unit/pediatrics/*`, `e2e/calculators.spec.ts`) | 10 atomik araç aktif (`fluid_check` dahil); Faz 2 = `Persentiller` paneli (`Yenidoğan Hesaplamaları` ve `Pediatrik İlaçlar` ayrı panellerde). |
+| 12 | Hesaplayıcı motoru | ✅ (Faz 1 + SIVI-02/03, ANT-03, NEF-02) | D8 → D30 (F16) | §13 kanıtları (`tests/unit/pediatrics/*`, `e2e/calculators.spec.ts`) | 11 atomik araç aktif (`fluid_check`, `bsa_haycock`, `ckid_u25_egfr` dahil; `dehydration_fluid` arşivde); Faz 2 = `Persentiller` paneli (`Yenidoğan Hesaplamaları` ve `Pediatrik İlaçlar` ayrı panellerde). |
 | 17 | Kart başına dinleyici | ⬜ | — | — | Klinik ölçeğinde ertelendi. |
 
 ---
@@ -209,7 +209,7 @@ Kullanıcı talebi ve uzman konsensusu: [`docs/calculation_module_plan.md`](../c
 | Gereksinim / Konsensus | Durum | Adım | Kanıt | Not |
 | --- | --- | --- | --- | --- |
 | Favori backend'i, KVKK dökümü ve oturum senkronu (`K-F1`–`K-F3`) | ✅ | F16.1 | `functions/test/calculators.test.ts › "updateCalculatorFavorites (F16.1)"`; `functions/test/privacy.test.ts › "exportMemberData (F9.1 + F16.1)"`; `tests/unit/schemas.test.ts`; `tests/unit/auth/ClinicSessionContext.test.tsx`; `tests/rules/firestore.test.ts` | Ek Firestore okuması ve hız sınırı yok; kurallar değişmedi. |
-| Saf hesaplama motoru, 10 atomik araç (`fluid_check` dahil), Türkçe ayrıştırma ve altın vektörler | ✅ | F16.2, F16.5 | `tests/unit/pediatrics/units.test.ts` (6); `formulas.test.ts` (13); `tools.test.ts` (11); `registry.test.ts` (4) | Tüm girdiler yalnızca RAM'de; `check:no-mock` temiz; `defaultValue`, `visibleWhen`, `incomplete` desteklenir. |
+| Saf hesaplama motoru, 11 atomik araç (`fluid_check`, `bsa_haycock`, `ckid_u25_egfr` dahil; `dehydration_fluid` arşivde), Türkçe ayrıştırma ve altın vektörler | ✅ | F16.2, F16.5 | `tests/unit/pediatrics/units.test.ts` (6); `formulas.test.ts` (16); `tools.test.ts` (12); `registry.test.ts` (4) | Tüm girdiler yalnızca RAM'de; `check:no-mock` temiz; `defaultValue`, `visibleWhen`, `incomplete` desteklenir. |
 | `K-E1` (37+0 term eksik 0 gün), `K-E2` (pGKS `< 2 yaş` sözel 5/4), `K-E3` (Westley siyanoz/bilinç kırmızı bayrak), `K-E4` (sıvı yenidoğan alt notu) | ✅ | F16.2–F16.4 | `tests/unit/pediatrics/formulas.test.ts`; `tools.test.ts`; `CalculatorsWorkspace.test.tsx`; `e2e/calculators.spec.ts` | `K-E3` `[UYARI:` satırını klinik özete otomatik ekler. |
 | Master-Detail arayüz, `K-A1` kırılma (`960px`/`1200px`), 3 ekran, saf SVG, protokol notu ve erişilebilirlik | ✅ | F16.3, F16.4 | `tests/unit/pediatrics/CalculatorsWorkspace.test.tsx` (3); `tests/unit/ui/contrast.test.ts` (26); `e2e/calculators.spec.ts` (2×2); `e2e/a11y.spec.ts` (aktif `Hesapla` + `Referans`) | Masaüstü (`1280px`) ve telefon (`390px`) yatay taşmasız ve axe ciddi/kritik ihlalsiz. |
 
@@ -240,7 +240,7 @@ engel değil; canlıya çıkmadan önce her biri için karar verilmelidir.
 
 | Konu | Bulgu | Neden yapılmadı | Risk |
 | --- | --- | --- | --- |
-| Hesaplayıcı Faz 2 (`Persentiller` paneli) ve ayrı paneller (`Yenidoğan Hesaplamaları`, `Pediatrik İlaçlar`) | D30 (§1.3, §6) | Büyük veri tabloları/LMS ve çift uzman klinik onayı gerektirir (10 atomik araç — `fluid_check` dahil — aktiftir) | Ayrı paneller hazır olana kadar arayüzde yer tutucu gösterilmez. |
+| Hesaplayıcı Faz 2 (`Persentiller` paneli) ve ayrı paneller (`Yenidoğan Hesaplamaları`, `Pediatrik İlaçlar`) | D30 (§1.3, §6) | Büyük veri tabloları/LMS ve çift uzman klinik onayı gerektirir (11 atomik araç — `fluid_check`, `bsa_haycock`, `ckid_u25_egfr` dahil — aktiftir) | Ayrı paneller hazır olana kadar arayüzde yer tutucu gösterilmez. |
 | Yoklamada konum ya da salon içi ikinci etken | S2 | Konum izni ve bina içi doğruluk sorunlu; önce işaretleme denenmeli | Kod ~60 sn içinde (30 sn + bir önceki pencere) iletilirse salonda olmayan hekim kendi hesabıyla katılabilir; kayıt "farklı ağ" olarak işaretlenir. |
 | Sunucuda sayfa görüntüsü üretme, imzalı kısa ömürlü adres | S13 | Kapsam ve maliyet; etiket düzeltildi | Erişimi olan üye özgün dosyayı tarayıcı araçlarıyla indirebilir; filigran yalnızca ekran görüntüsünü caydırır. |
 | App Check tek kullanımlık belirteçleri | S10 | Emülatörde sınanamaz, her çağrıya gecikme ekler; hız sınırı var | Ele geçirilen bir App Check belirteci süresi dolana kadar yeniden kullanılabilir (oturum belirteci yine gerekir). |

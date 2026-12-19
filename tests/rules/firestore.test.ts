@@ -128,7 +128,7 @@ describe("kimlik ve üyelik durumu (doküman yetkinin kaynağıdır)", () => {
       as(resident)
         .collection("users")
         .doc(resident.uid)
-        .update({ favoriteCalculators: ["holliday_segar"] })
+        .update({ favoriteCalculators: ["iv_maintenance_fluid"] })
     );
     await assertFails(as(pending).collection("users").doc(pending.uid).update({ status: "active" }));
     await assertFails(as(admin).collection("users").doc(other.uid).update({ status: "suspended" }));
@@ -433,14 +433,14 @@ describe("dinamik üye panel erişimleri (D31, F17)", () => {
     await seedMembers(env, [expert], { title: "Uzm. Dr.", residencyYear: null });
     await env.withSecurityRulesDisabled(async (c) => {
       const db = c.firestore();
-      await db.collection("calculators_config").doc("holliday_segar").set({ protocolNote: "not" });
+      await db.collection("calculators_config").doc("iv_maintenance_fluid").set({ protocolNote: "not" });
       await db.collection("attendance_logs").doc(`s1_${expert.uid}`).set({ uid: expert.uid, sessionId: "s1" });
       await db.collection("quiz_attempts").doc(`q1_${expert.uid}`).set({ uid: expert.uid, quizId: "q1", score: 90 });
     });
 
     // Varsayılan uzman: materials ve calculators açık, attendance ve quizzes kapalı.
     await assertSucceeds(as(expert).collection("materials").doc("m1").get());
-    await assertSucceeds(as(expert).collection("calculators_config").doc("holliday_segar").get());
+    await assertSucceeds(as(expert).collection("calculators_config").doc("iv_maintenance_fluid").get());
     await assertFails(as(expert).collection("attendance_sessions").doc("live1").get());
     await assertFails(as(expert).collection("attendance_logs").doc(`s1_${expert.uid}`).get());
     await assertFails(as(expert).collection("quizzes").doc("q1").get());
@@ -460,7 +460,7 @@ describe("dinamik üye panel erişimleri (D31, F17)", () => {
     // Asistan kısıtlanırsa materyal/hesaplayıcı kapanır; admin her zaman okur.
     await seedMembers(env, [resident], { panelAccess: { materials: false, calculators: false } });
     await assertFails(as(resident).collection("materials").doc("m1").get());
-    await assertFails(as(resident).collection("calculators_config").doc("holliday_segar").get());
+    await assertFails(as(resident).collection("calculators_config").doc("iv_maintenance_fluid").get());
     await assertSucceeds(as(admin).collection("materials").doc("m1").get());
   });
 });

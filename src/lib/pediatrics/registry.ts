@@ -1,10 +1,11 @@
 import { apgarScoreTool } from "./tools/apgarScore";
 import { bsaCosteffTool } from "./tools/bsaCosteff";
+import { bsaHaycockTool } from "./tools/bsaHaycock";
 import { bsaMostellerTool } from "./tools/bsaMosteller";
+import { ckidU25EgfrTool } from "./tools/ckidU25Egfr";
 import { correctedAgeTool } from "./tools/correctedAge";
-import { dehydrationFluidTool } from "./tools/dehydrationFluid";
 import { fluidCheckTool } from "./tools/fluidCheck";
-import { hollidaySegarTool } from "./tools/hollidaySegar";
+import { ivMaintenanceFluidTool } from "./tools/ivMaintenanceFluid";
 import { pediatricGcsTool } from "./tools/pediatricGcs";
 import { schwartzEgfrTool } from "./tools/schwartzEgfr";
 import { westleyCroupTool } from "./tools/westleyCroup";
@@ -21,11 +22,12 @@ import { localTodayIso, normalizeTrSearch } from "./units";
 const TOOLS: Record<PediatricCalculatorId, CalculatorDefinition> = {
   bsa_costeff: bsaCosteffTool,
   bsa_mosteller: bsaMostellerTool,
+  bsa_haycock: bsaHaycockTool,
   corrected_age: correctedAgeTool,
-  holliday_segar: hollidaySegarTool,
-  dehydration_fluid: dehydrationFluidTool,
+  iv_maintenance_fluid: ivMaintenanceFluidTool,
   fluid_check: fluidCheckTool,
   schwartz_egfr: schwartzEgfrTool,
+  ckid_u25_egfr: ckidU25EgfrTool,
   pediatric_gcs: pediatricGcsTool,
   westley_croup: westleyCroupTool,
   apgar_score: apgarScoreTool,

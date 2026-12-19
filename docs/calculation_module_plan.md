@@ -3,7 +3,8 @@
 > **Durum:** Onaylandı (2026-12-18; D30, F16.1–F16.4; uzman konsensusu [`suggestion_calculation_module_plan.md`](./suggestion_calculation_module_plan.md) kritik kararları `K-A1`, `K-E1`–`K-E4`, `K-F1`–`K-F3` işlenmiştir)
 > **Kapsam:** `/calculators` modülünün "Yakında" yer tutucu yapısından, doğrulanmış saf fonksiyon motorlu ve şeffaf 3 ekranlı (`Girdi → Çıktı` + `Referans`) çalışan klinik hesaplayıcı mimarisine geçişi.
 > **Kapsam Optimizasyonu (2026-12-19):** Yenidoğan hesaplamaları (**`Yenidoğan Hesaplamaları`** paneli), tüm persentiller ve LMS bağımlı bağıl fonksiyonlar (**`Persentiller`** paneli — yeni Faz 2) ile tüm ilaç hesaplamaları (**`Pediatrik İlaçlar`** paneli) ayrı panellere ayrılmıştır. Mevcut `/calculators` ekranında ilaç, yenidoğan ve persentil/LMS hesaplamaları yer almaz; Faz 2 (`Persentiller`) ve diğer ayrı paneller şu an kodlanmayacaktır.
-> **Ek araç (2026-12-19, F16.5):** `fluid_check` (`SIVI-03` — Mayi Kontrolü) spesifikasyonu §5A uyarınca kodlanmıştır ve aktif katalogda 10 araç bulunmaktadır.
+> **Ek araç (2026-12-19, F16.5):** `fluid_check` (Mayi Kontrolü; `SIVI-03` → `SIVI-02` olarak yeniden numaralandı) spesifikasyonu §5A uyarınca kodlanmıştır.
+> **Güncelleme (2026-12-19 — SIVI-01 majör revizyonu & SIVI-02 arşivleme):** `holliday_segar` aracı **`iv_maintenance_fluid` (`İdame Mayi Planlayıcı`)** olarak yeniden tasarlandı. `dehydration_fluid` (`SIVI-02` — Dehidratasyon Defisit ve İdame Sıvı Planı) üzerinde yeniden çalışılmak üzere `archive/pediatrics/dehydrationFluid.ts` konumuna arşivlendi ve `fluid_check` yeni **`SIVI-02`** kodunu aldı. Aktif katalogda **11 araç** bulunmaktadır.
 > **Revizyon kaydı:** [`docs/revision/REVISION_PLAN.md`](./revision/REVISION_PLAN.md) §3 **D8 → D30** olarak güncellenmiş ve §1 İlerleme Tablosu'na **F16.1–F16.4** işlenmiştir.
 
 ---
@@ -34,7 +35,7 @@ Katalogda **yalnızca gerçekten çalışan, doğrulanmış aktif araçlar** yer
 
 > **Geçiş notu:** Faz 1 kapsamında koda alınmış olan 2 yenidoğan aracı (`corrected_age`, `apgar_score`) şimdilik kod tabanında korunmaktadır; `Yenidoğan Hesaplamaları` paneli organize edildiğinde bu panele taşınarak `/calculators` ekranından çıkarılacaktır.
 
-> **İstisna — Mayi bileşim kontrolü:** IV mayiye eklenen elektrolit ve dekstroz katkıları (NaCl, NaHCO₃, KCl, dekstroz) ilaç hesaplaması sayılmaz. `fluid_check` (`SIVI-03`) bir mayi bileşim kontrolüdür ve `/calculators` ekranında kalır; doz önerisi veya reçete üretmez (bkz. §5A).
+> **İstisna — Mayi bileşim kontrolü:** IV mayiye eklenen elektrolit ve dekstroz katkıları (NaCl, NaHCO₃, KCl, dekstroz) ilaç hesaplaması sayılmaz. `fluid_check` (`SIVI-02`) bir mayi bileşim kontrolüdür ve `/calculators` ekranında kalır; doz önerisi veya reçete üretmez (bkz. §5A).
 
 ---
 
@@ -137,7 +138,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 ```
 functions/src/
 ├── shared/
-│   ├── constants.ts            # CALCULATOR_IDS (10 atomik ID — fluid_check dahil), LIMITS.maxFavoriteCalculators
+│   ├── constants.ts            # CALCULATOR_IDS (12 atomik ID — fluid_check, bsa_haycock, ckid_u25_egfr dahil), LIMITS.maxFavoriteCalculators
 │   ├── types.ts                # MemberDoc.favoriteCalculators?: CalculatorId[], CalculatorConfigDoc (korunur)
 │   └── schemas.ts              # UpdateCalculatorFavoritesRequest/Response, ExportMemberDataResponse.profile.favoriteCalculators, CALLABLES
 ├── calculatorsService.ts       # updateCalculatorConfig (admin, mevcut) + updateCalculatorFavorites (member, yeni)
@@ -156,20 +157,22 @@ src/
 │       ├── units.ts            # Türkçe ondalık ayrıştırıcı (parseDecimalInput), birim dönüşümleri, sayı biçimleme
 │       ├── config.ts           # Mevcut useCalculatorNotes() (calculators_config dinleyicisi)
 │       ├── formulas/           # Yeniden kullanılabilir saf klinik fonksiyonlar (alt katman)
-│       │   ├── bsa.ts          # costeffBsa, mostellerBsa
+│       │   ├── bsa.ts          # costeffBsa, mostellerBsa, haycockBsa
 │       │   ├── fluids.ts       # hollidaySegarMaintenance, dehydrationDeficit, plan24hHydration
-│       │   ├── fluidCheck.ts   # evaluateFluidCheck (SIVI-03 Mayi Kontrolü)
-│       │   ├── renal.ts        # bedsideSchwartzEgfr, classifyKdigoGfr
+│       │   ├── fluidCheck.ts   # evaluateFluidCheck (SIVI-02 Mayi Kontrolü)
+│       │   ├── renal.ts        # bedsideSchwartzEgfr, ckidU25CreatinineK, ckidU25CystatinK, ckidU25Egfr, classifyKdigoGfr
 │       │   ├── neonatal.ts     # calculateCorrectedAge, calculateApgarTotal
 │       │   └── scores.ts       # calculatePediatricGcs, calculateWestleyCroup
 │       ├── tools/              # Her atomik araç için tek bildirim modülü (Girdi + Zincir + Çıktı + Referans)
 │       │   ├── bsaCosteff.ts
 │       │   ├── bsaMosteller.ts
+│       │   ├── bsaHaycock.ts
 │       │   ├── correctedAge.ts
-│       │   ├── hollidaySegar.ts
+│       │   ├── ivMaintenanceFluid.ts
 │       │   ├── dehydrationFluid.ts
 │       │   ├── fluidCheck.ts
 │       │   ├── schwartzEgfr.ts
+│       │   ├── ckidU25Egfr.ts
 │       │   ├── pediatricGcs.ts
 │       │   ├── westleyCroup.ts
 │       │   └── apgarScore.ts
@@ -384,11 +387,12 @@ export interface CalculatorDefinition {
       export const CALCULATOR_IDS = [
         "bsa_costeff",
         "bsa_mosteller",
+        "bsa_haycock",
         "corrected_age",
-        "holliday_segar",
-        "dehydration_fluid",
+        "iv_maintenance_fluid",
         "fluid_check",
         "schwartz_egfr",
+        "ckid_u25_egfr",
         "pediatric_gcs",
         "westley_croup",
         "apgar_score",
@@ -522,7 +526,14 @@ export interface CalculatorDefinition {
 
 ---
 
-### Araç 4: `holliday_segar` — Holliday-Segar İdame Sıvısı
+### Araç 4 (Revize): `iv_maintenance_fluid` — İdame Mayi Planlayıcı (`SIVI-01`)
+- **Önceki kimlik/ad:** `holliday_segar` (`Holliday-Segar İdame Sıvısı`) → 2026-12-19 majör revizyonuyla yerini aldı.
+- **Total hacim yöntemleri:** `Holliday-Segar` (100-50-20) · `VYA tabanlı` (Costeff, 2 m² tavanı, varsayılan `1500 mL/m²/gün`) · `Kilo tabanlı` (varsayılan `100 mL/kg/gün`). `> 2.400 mL/24 sa` için sarı erişkin tavanı uyarısı (engel yok).
+- **Mayi içeriği (10 hazır jenerik/dengeli ürün, Türkiye KÜB):** `%5D+%0,9 NaCl` (varsayılan, AAP 2018), `%5D+%0,45 NaCl`, `%3,33D+%0,3 NaCl (1/3)`, `%5D+%0,2 NaCl`, `%0,9 NaCl`, `%5 Dekstroz`, `Ringer Laktat` (4 mEq/L K), `İzolyte P` (20 mEq/L K), `İzolyte M` (35 mEq/L K), `İzolyte S` (5 mEq/L K). Hazır K⁺ toplam hesaba otomatik dahil edilir; üstüne KCl eklenirse çift potasyum uyarısı verilir.
+- **İsteğe bağlı KCl (`%7,5 KCl = 1 mEq/mL`):** `Yok (ekleme)` | `mEq/L` | `cc/kg/gün`; `fluid_check` ile ortak `POTASSIUM_LIMITS` (`≤ 4 mEq/kg/gün`, `≤ 0,2 mEq/kg/sa`, `≤ 10 mEq/sa`) ve periferik `≤ 40 mEq/L` denetimi uygulanır.
+- **Çıktı (`layout: "summary_first"`):** Uyarılar (**zorunlu idrar çıkışı uyarısı** her zaman görünür; K⁺ > 0 iken `warning` + `includeInCopy: true`, K⁺ = 0 iken `info`) → **HBYS / Epikriz özeti** (24 sa toplam, saatlik hız ve KCl varsa 500 mL şişe hazırlama notu) → 2 ana kart (`24 Saatlik Mayi Hacmi`, `Saatlik İnfüzyon Hızı`) → kompakt döküm tabloları → `28 gün altı yenidoğan` kısıt notu.
+
+*(Önceki Holliday-Segar 100-50-20 alt dökümü ve referansları korunmuştur:)*
 - **Kategori:** Sıvı ve Elektrolit (`SIVI-01`)
 - **Arama etiketleri:** `holliday`, `segar`, `idame`, `sıvı`, `4-2-1`, `100-50-20`, `mayi`, `infüzyon`
 - **Girdiler:**
@@ -553,7 +564,8 @@ export interface CalculatorDefinition {
 
 ---
 
-### Araç 5: `dehydration_fluid` — Dehidratasyon Defisit ve İdame Sıvı Planı
+### Araç 5 (Arşivlendi, 2026-12-19): `dehydration_fluid` — Dehidratasyon Defisit ve İdame Sıvı Planı
+> **Arşiv notu:** Üzerinde yeniden çalışılmak üzere aktif katalogdan çıkarılarak `archive/pediatrics/dehydrationFluid.ts` konumuna taşındı. `dehydrationDeficit` ve `plan24hHydration` formülleri `src/lib/pediatrics/formulas/fluids.ts` içinde korunmaktadır.
 - **Kategori:** Sıvı ve Elektrolit (`SIVI-02`)
 - **Arama etiketleri:** `dehidratasyon`, `defisit`, `rehidratasyon`, `idame`, `8 saat`, `16 saat`, `sodyum`, `hipernatremi`, `bolus`
 - **Girdiler:**
@@ -725,13 +737,13 @@ export interface CalculatorDefinition {
 
 ---
 
-## 5A. Ek Araç — `fluid_check` (SIVI-03) Mayi Kontrolü (Uygulandı, 2026-12-19)
+## 5A. Ek Araç — `fluid_check` (SIVI-02; eski SIVI-03) Mayi Kontrolü (Uygulandı, 2026-12-19)
 
 > **Durum (2026-12-19):** Tasarım `/grill-me` görüşmesiyle kesinleştirilmiş ve **F16.5 kapsamında kodlanıp doğrulanmıştır**. Kaynak işlev örneği: kullanıcının paylaştığı `Mix_IV_Fluid_Check.html` aracı (formül sabitleri bu araçla birebir doğrulanmıştır).
 > **Kapsam:** Hazırlanan IV mayinin bileşimini (Na, HCO₃, K, dekstroz %, Glukoz İnfüzyon Hızı, tahmini ozmolarite) ve referans güvenlik limitlerini denetler. Reçete üreteci, doz önerisi veya klinik onay aracı değildir. §1.3 "Mayi bileşim kontrolü" istisnası gereği `/calculators` ekranında yer alır.
 
 ### 5A.1 Kimlik ve Katalog
-- **Kod / ID / Başlık:** `SIVI-03` · `fluid_check` · `Mayi Kontrolü` (kısa başlık: `Mayi Kontrolü`)
+- **Kod / ID / Başlık:** `SIVI-02` *(eski: `SIVI-03`)* · `fluid_check` · `Mayi Kontrolü` (kısa başlık: `Mayi Kontrolü`)
 - **Kategori:** `fluids` (`Sıvı ve Elektrolit`)
 - **Arama etiketleri:** `mayi`, `sıvı`, `kontrol`, `elektrolit`, `sodyum`, `potasyum`, `kcl`, `dekstroz`, `glukoz`, `gih`, `gir` *(yalnızca gizli arama anahtarı; arayüzde gösterilmez)*, `ozmolarite`, `bikarbonat`, `sf`, `izotonik`
 - **Terminoloji:** İngilizce `GIR` kısaltması arayüzde, tablolarda, özette ve Referans sekmesinde kullanılmaz; her yerde **"Glukoz İnfüzyon Hızı (GİH)"** yazılır (`İnfüzyon GİH`, `24 sa ortalama GİH`).
@@ -851,6 +863,32 @@ Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, ku
 
 ---
 
+## 5B. Ek Araçlar — `bsa_haycock` (ANT-03) ve `ckid_u25_egfr` (NEF-02) (Uygulandı, 2026-12-19)
+
+### 5B.1 `bsa_haycock` — Vücut Yüzey Alanı (VYA) — Haycock (`ANT-03`)
+- **Kategori:** Antropometri (`ANT-03`)
+- **Girdiler:** `heightCm` (`20–230 cm`), `weight` (`kg` / `g`, `> 0` ve `≤ 250 kg`).
+- **Formül (`formulas/bsa.ts › haycockBsa`):** $\text{VYA (m}^2\text{)} = 0,024265 \times W_{\text{kg}}^{0,5378} \times \text{Boy}_{\text{cm}}^{0,3964}$ ve referans VKİ ($\text{kg/m}^2$).
+- **Guardrails:** `W < 2 kg` veya `Boy < 40 cm` → sarı uyarı (`haycock_preterm`); `W > 120 kg` veya `Boy > 200 cm` → bilgi uyarısı (`haycock_adult_range`).
+- **Bilimsel Referans:** Haycock GB, Schwartz GJ, Wisotsky DH. *J Pediatr.* 1978;93(1):62–66. `doi:10.1016/S0022-3476(78)80601-5` · `PMID:650346`.
+- **Doğrulama Vektörleri:** `100 cm, 16 kg` → **`0,67 m²`** (`0,6689`); `150 cm, 40 kg` → **`1,29 m²`** (`1,2858`); `50 cm, 3,5 kg` → **`0,22 m²`** (`0,2244`); `170 cm, 70 kg` → **`1,83 m²`** (`1,8257`).
+
+### 5B.2 `ckid_u25_egfr` — CKiD U25 eGFR (Yaş ve Cinsiyete Bağlı) (`NEF-02`)
+- **Kategori:** Nefroloji (`NEF-02`)
+- **Girdiler:** `sex` (`Erkek` / `Kız`, zorunlu, varsayılansız), `age` (`yıl` / `ay`, `1–25 yıl`), `heightCm` (`20–230 cm`), `creatinine` (`mg/dL` / `µmol/L`, `> 0` ve `≤ 30 mg/dL`), `cystatinC` (isteğe bağlı, `> 0` ve `≤ 15 mg/L`).
+- **Formül (`formulas/renal.ts › ckidU25Egfr`):**
+  - `eGFR_kr = K_kr(yaş, cinsiyet) × (Boy_m / Kreatinin_mg/dL)`
+    - Erkek: `< 12 yaş` `39,0 × 1,008^(yaş−12)`, `12–<18 yaş` `39,0 × 1,045^(yaş−12)`, `18–25 yaş` `50,8`.
+    - Kız: `< 12 yaş` `36,1 × 1,008^(yaş−12)`, `12–<18 yaş` `36,1 × 1,023^(yaş−12)`, `18–25 yaş` `41,4`.
+  - İsteğe bağlı `eGFR_sis = K_sis(yaş, cinsiyet) / Sistatin C_mg/L`
+    - Erkek: `< 15 yaş` `87,2 × 1,011^(yaş−15)`, `15–<18 yaş` `87,2 × 0,960^(yaş−15)`, `18–25 yaş` `77,1`.
+    - Kız: `< 12 yaş` `79,9 × 1,004^(yaş−12)`, `12–<18 yaş` `79,9 × 0,974^(yaş−12)`, `18–25 yaş` `68,3`.
+  - İkisi mevcutsa birleşik ortalama: `(eGFR_kr + eGFR_sis) / 2`.
+- **Guardrails:** `eGFR < 15` → kırmızı kritik (`ckid_u25_g5`, `includeInCopy: true`); `15 ≤ eGFR < 60` → sarı uyarı (`ckid_u25_reduced_gfr`, `includeInCopy: true`); `age < 2 yıl` → sarı uyarı (`ckid_u25_age_under_2`).
+- **Bilimsel Referanslar:** Pierce CB, Muñoz A, Ng DK, Warady BA, Furth SL, Schwartz GJ. *Kidney Int.* 2021;99(4):948–956. `doi:10.1016/j.kint.2020.10.047` · `PMID:33301749`; KDIGO 2024 CKD Guideline (`doi:10.1016/j.kint.2023.10.018`).
+
+---
+
 ## 6. Faz 2 — "Persentiller" Paneli ve Ayrı Panel Yol Haritası (Şu An Kodlanmayacak)
 
 > **Durum:** Bu bölümdeki paneller şu aşamada **kodlanmayacaktır**; kapsam sınırları ve mimari ayrım kayıt altına alınmıştır. Mevcut `/calculators` ekranı yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.
@@ -877,8 +915,6 @@ Mevcut Faz 2 kapsamı **`Persentiller`** paneli olarak yeniden tanımlanmıştı
 
 ### 6.3 Mevcut `/calculators` Ekranı İçin İhtiyaca Göre Genel Atomik Adaylar
 Yenidoğan, persentil/LMS ve ilaç kapsamı dışındaki genel pediatrik araçlar:
-- VYA — Haycock (`W^0.5378 × Boy^0.3964 × 0.024265`)
-- CKiD U25 eGFR (yaşa ve cinsiyete bağlı katsayılı güncel denklem)
 - PEWS (Pediatrik Erken Uyarı Skoru)
 - Hiponatremi / Hipernatremi Serbest Su Açığı ve Sodyum Düzeltme Hızı
 

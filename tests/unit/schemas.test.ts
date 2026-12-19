@@ -180,7 +180,7 @@ describe("UpdateCalculatorFavoritesRequest (F16.1)", () => {
     expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: ["calc_yok"] }))).toContain(
       "Geçersiz hesaplayıcı kimliği."
     );
-    expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: "holliday_segar" }))).toContain(
+    expect(messages(UpdateCalculatorFavoritesRequest.safeParse({ favoriteIds: "iv_maintenance_fluid" }))).toContain(
       "Favori listesi dizi olmalıdır."
     );
     const over = Array.from({ length: LIMITS.maxFavoriteCalculators + 1 }, () => CALCULATOR_IDS[0]);

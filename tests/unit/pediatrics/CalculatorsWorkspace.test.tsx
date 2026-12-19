@@ -22,7 +22,9 @@ vi.mock("@/lib/firebase/callables", () => ({
 
 const { CalculatorsWorkspace } = await import("@/components/calculators/CalculatorsWorkspace");
 
-function renderWorkspace(props: { isAdmin?: boolean; favoriteIds?: Array<"bsa_costeff" | "holliday_segar"> } = {}) {
+function renderWorkspace(
+  props: { isAdmin?: boolean; favoriteIds?: Array<"bsa_costeff" | "iv_maintenance_fluid"> } = {}
+) {
   return render(
     <ToastProvider>
       <CalculatorsWorkspace isAdmin={props.isAdmin ?? false} favoriteIds={props.favoriteIds ?? []} />
@@ -79,7 +81,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
     // Başka araca geçip geri dönünce önceki girdi tamamen sıfırlanır (RAM izolasyonu)
     const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: /Holliday-Segar İdame/ }));
+    fireEvent.click(within(sidebar).getByRole("button", { name: /İdame Mayi/ }));
     fireEvent.click(within(sidebar).getByRole("button", { name: /VYA — Costeff/ }));
     expect((screen.getByRole("textbox", { name: /Vücut ağırlığı/ }) as HTMLInputElement).value).toBe("");
     expect(screen.queryByText("0,54")).toBeNull();
@@ -145,7 +147,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(screen.getByText("Favorilere eklendi.")).toBeTruthy();
   });
 
-  it("Mayi Kontrolü (SIVI-03): sessiz eksik girdi, visibleWhen/defaultValue temizleme, canlı çıktı ve 4.000 mL engeli", () => {
+  it("Mayi Kontrolü (SIVI-02): sessiz eksik girdi, visibleWhen/defaultValue temizleme, canlı çıktı ve 4.000 mL engeli", () => {
     renderWorkspace();
     const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
     fireEvent.click(within(sidebar).getByRole("button", { name: /Mayi Kontrolü/ }));
@@ -213,5 +215,56 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(within(formStack).getByRole("alert").textContent).toContain("4.000 mL");
     expect(screen.queryByText("Mayi infüzyon hızı")).toBeNull();
     expect(document.querySelector(".calc-copy-box")).toBeNull();
+  });
+
+  it("VYA — Haycock (ANT-03) ve CKiD U25 eGFR (NEF-02): canlı hesaplama ve sistatin C birleşik güncelleme", () => {
+    renderWorkspace();
+    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
+
+    fireEvent.click(within(sidebar).getByRole("button", { name: /VYA — Haycock/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "100" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "16" } });
+    expect(screen.getByText("0,67")).toBeTruthy();
+
+    fireEvent.click(within(sidebar).getByRole("button", { name: /CKiD U25 eGFR/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "15" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "170" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Serum kreatinin/ }), { target: { value: "0,9" } });
+    expect(screen.getByText("84,1")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Serum sistatin C/ }), { target: { value: "1,0" } });
+    expect(screen.getByText("85,6")).toBeTruthy();
+    expect(screen.getByText("CKiD U25 Birleşik eGFR (Kr + SisC)")).toBeTruthy();
+  });
+
+  it("İdame Mayi (SIVI-01): HBYS-first düzeni, KCl mod geçişi (mEq/L ↔ cc/kg/gün) ve zorunlu idrar uyarısı", () => {
+    renderWorkspace();
+    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
+    fireEvent.click(within(sidebar).getByRole("button", { name: /İdame Mayi/ }));
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "15" } });
+    const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    const metricsGrid = document.querySelector(".calc-metrics-grid") as HTMLElement;
+    expect(copyBox.compareDocumentPosition(metricsGrid) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(copyBox).getByText(/1\.250 mL\/24 sa \(52,1 mL\/sa\)/)).toBeTruthy();
+    expect(screen.getByText("İdrar çıkışı ve potasyum kontrolü")).toBeTruthy();
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Eklenen potasyum/ })).getByRole("radio", { name: "mEq/L" })
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Eklenen KCl konsantrasyonu/ }), { target: { value: "20" } });
+    expect(screen.getByText("İdrar çıkışı doğrulaması zorunludur (potasyumlu mayi)")).toBeTruthy();
+    expect(
+      within(document.querySelector(".calc-copy-box") as HTMLElement).getByText(/\+ %7,5 KCl 25,0 mL/)
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Eklenen potasyum/ })).getByRole("radio", { name: "cc/kg/gün" })
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Eklenen KCl dozu/ }), { target: { value: "2" } });
+    expect(
+      within(document.querySelector(".calc-copy-box") as HTMLElement).getByText(/\+ %7,5 KCl 30,0 mL/)
+    ).toBeTruthy();
   });
 });

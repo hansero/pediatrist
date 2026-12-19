@@ -4,12 +4,12 @@ import { countAuditLogs } from "./fixtures/emulator";
 import { expect, expectNoHorizontalOverflow, guardedContext, test } from "./fixtures/test";
 
 /**
- * F16.3–F16.5 (D30): 10 aktif atomik pediatri hesaplayıcısı, Master-Detail düzen, 3 ekran (Girdi/Çıktı/Referans),
+ * F16.3–F16.5 (D30): 11 aktif atomik pediatri hesaplayıcısı, Master-Detail düzen, 3 ekran (Girdi/Çıktı/Referans),
  * birim dönüşümü, guardrail temizliği, admin protokol notu (canlı + denetim kaydı) ve Firestore favorileri.
  */
-const NOTE_TOOL_TITLE = "Holliday-Segar İdame Sıvısı";
-const NOTE_TOOL_SHORT = "Holliday-Segar İdame";
-const NOTE_TOOL_ID = "holliday_segar";
+const NOTE_TOOL_TITLE = "İdame Mayi Planlayıcı";
+const NOTE_TOOL_SHORT = "İdame Mayi";
+const NOTE_TOOL_ID = "iv_maintenance_fluid";
 
 async function selectTool(page: Page, shortTitle: string) {
   const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
@@ -23,7 +23,7 @@ async function selectTool(page: Page, shortTitle: string) {
     .click();
 }
 
-test("10 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
+test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
   browser,
 }, testInfo) => {
   const note = `Kurum sıvı protokolü (${testInfo.project.name} ${Date.now()}): izotonik mayi kullanın.`;
@@ -34,9 +34,9 @@ test("10 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   await doctor.goto("/calculators");
   await expect(doctor.getByRole("heading", { level: 1 })).toHaveText("Pediatri hesaplayıcıları");
 
-  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 10 aktif araç katalogdadır.
+  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 11 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
-  await expect(doctor.locator(".calc-sidebar .calc-tool-btn")).toHaveCount(10);
+  await expect(doctor.locator(".calc-sidebar .calc-tool-btn")).toHaveCount(11);
   await expectNoHorizontalOverflow(doctor);
 
   // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
@@ -147,31 +147,22 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   const sidebar = page.locator(".calc-sidebar");
   const searchBox = sidebar.getByRole("searchbox", { name: "Ara" });
   await searchBox.fill("vya");
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(2);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(3);
 
   await searchBox.fill("olmayan_terim");
   await expect(sidebar.getByText("Eşleşen araç bulunamadı")).toBeVisible();
   await sidebar.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(10);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(11);
 
   await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(1);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(2);
   await expect(sidebar.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
   await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(10);
+  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(11);
   await expectNoHorizontalOverflow(page);
 
-  // 2) Dehidratasyon Sıvı: kritik hipernatremi uyarısı, StackedBar SVG ve [UYARI:] özeti
-  await selectTool(page, "Dehidratasyon Sıvı");
-  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("12");
-  await page.getByRole("textbox", { name: /Tahmini dehidratasyon yüzdesi/ }).fill("10");
-  await page.getByRole("textbox", { name: /Serum sodyum/ }).fill("156");
-  await expect(page.getByRole("alert").filter({ hasText: "Hipernatremik dehidratasyon" })).toBeVisible();
-  await expect(page.locator("svg[role='img']").first()).toBeVisible();
-  await expect(page.locator(".calc-summary-preview")).toContainText("[UYARI:");
-  await expectNoHorizontalOverflow(page);
-
-  // 3) Westley Krup Skoru: düşük toplam skorda siyanoz bağımsız kırmızı bayrağı (K-E3) ve RangeGauge SVG
+  // 2) Westley Krup Skoru: düşük toplam skorda siyanoz bağımsız kırmızı bayrağı (K-E3) ve RangeGauge SVG
   await selectTool(page, "Westley Krup Skoru");
   await page
     .getByRole("group", { name: /İnspiratuvar stridor/ })
@@ -212,12 +203,12 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   expect(page.url()).not.toContain("12,5");
   expect(page.url()).not.toContain("weight");
 
-  await selectTool(page, "Holliday-Segar İdame");
+  await selectTool(page, "İdame Mayi");
   await selectTool(page, "VYA — Costeff");
   await expect(page.getByRole("textbox", { name: /Vücut ağırlığı/ })).toHaveValue("");
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
 
-  // 5) Mayi Kontrolü (SIVI-03): sessiz eksik girdi, visibleWhen, canlı çıktı ve 4.000 mL sert engel
+  // 5) Mayi Kontrolü (SIVI-02): sessiz eksik girdi, visibleWhen, canlı çıktı ve 4.000 mL sert engel
   await selectTool(page, "Mayi Kontrolü");
   await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("10");
   await expect(page.getByText("Mayi bileşenlerini girin.")).toBeVisible();
@@ -246,4 +237,40 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await page.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }).fill("3100");
   await expect(page.locator(".calc-form-stack").getByRole("alert").filter({ hasText: "4.000 mL" })).toBeVisible();
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
+
+  // 6) VYA — Haycock (ANT-03) ve CKiD U25 eGFR (NEF-02)
+  await selectTool(page, "VYA — Haycock");
+  await page.getByRole("textbox", { name: /Boy/ }).fill("100");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("16");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("0,67");
+  await expectNoHorizontalOverflow(page);
+
+  await selectTool(page, "CKiD U25 eGFR");
+  await page
+    .getByRole("group", { name: /Cinsiyet/ })
+    .locator("label")
+    .filter({ hasText: "Erkek" })
+    .click();
+  await page.getByRole("textbox", { name: /Yaş/ }).fill("15");
+  await page.getByRole("textbox", { name: /Boy/ }).fill("170");
+  await page.getByRole("textbox", { name: /Serum kreatinin/ }).fill("0,9");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("84,1");
+  await page.getByRole("textbox", { name: /Serum sistatin C/ }).fill("1,0");
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("85,6");
+  await expectNoHorizontalOverflow(page);
+
+  // 7) İdame Mayi (SIVI-01): HBYS-first, KCl mEq/L, 500 mL şişe hazırlama ve zorunlu idrar çıkışı uyarısı
+  await selectTool(page, "İdame Mayi");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("15");
+  await expect(page.locator(".calc-summary-preview")).toContainText("1.250 mL/24 sa (52,1 mL/sa)");
+  await page
+    .getByRole("group", { name: /Eklenen potasyum/ })
+    .locator("label")
+    .filter({ hasText: "mEq/L" })
+    .click();
+  await page.getByRole("textbox", { name: /Eklenen KCl konsantrasyonu/ }).fill("20");
+  await expect(page.locator(".calc-summary-preview")).toContainText("+ %7,5 KCl 25,0 mL");
+  await expect(page.locator(".calc-summary-preview")).toContainText("Hazırlama (500 mL şişe):");
+  await expect(page.getByRole("status").filter({ hasText: "İdrar çıkışı doğrulaması zorunludur" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
 });

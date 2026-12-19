@@ -255,7 +255,7 @@ function vascularAccessTone(access: VascularAccessClass): "success" | "warning" 
 
 export const fluidCheckTool: CalculatorDefinition = {
   id: "fluid_check",
-  code: "SIVI-03",
+  code: "SIVI-02",
   title: "Mayi Kontrolü",
   shortTitle: "Mayi Kontrolü",
   category: "fluids",

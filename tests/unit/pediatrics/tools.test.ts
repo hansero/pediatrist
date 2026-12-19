@@ -19,7 +19,7 @@ function expectInvalid(tool: CalculatorDefinition, raw: RawInputValues, fieldId:
   }
 }
 
-describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
+describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
   it("her aracın adım, formül özeti, geçerlilik kısıtı ve referans dizisi doludur", () => {
     for (const tool of PEDIATRIC_CALCULATORS) {
       expect(tool.formulaSummary.length).toBeGreaterThanOrEqual(1);
@@ -74,6 +74,39 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     const tool = getCalculatorById("bsa_mosteller")!;
     expectInvalid(tool, { heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
     expectInvalid(tool, { heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+  });
+
+  it("bsa_haycock: boy+ağırlık, gram birimi, VKİ, yenidoğan/erişkin uyarıları ve sert sınırlar", () => {
+    const res = runTool("bsa_haycock", {
+      heightCm: { raw: "100" },
+      weight: { raw: "16", unitId: "kg" },
+    });
+    expect(res.metrics[0].valueText).toBe("0,67");
+    expect(res.metrics[1].valueText).toBe("16,0");
+    expect(res.steps).toHaveLength(3);
+    expect(res.summaryLine).toBe("VYA (Haycock, 100 cm / 16 kg): 0,67 m²");
+
+    const grams = runTool("bsa_haycock", {
+      heightCm: { raw: "50" },
+      weight: { raw: "3500", unitId: "g" },
+    });
+    expect(grams.metrics[0].valueText).toBe("0,22");
+
+    const tiny = runTool("bsa_haycock", {
+      heightCm: { raw: "38" },
+      weight: { raw: "1500", unitId: "g" },
+    });
+    expect(tiny.warnings.some((w) => w.id === "haycock_preterm" && w.severity === "warning")).toBe(true);
+
+    const large = runTool("bsa_haycock", {
+      heightCm: { raw: "205" },
+      weight: { raw: "125", unitId: "kg" },
+    });
+    expect(large.warnings.some((w) => w.id === "haycock_adult_range" && w.severity === "info")).toBe(true);
+
+    const tool = getCalculatorById("bsa_haycock")!;
+    expectInvalid(tool, { heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+    expectInvalid(tool, { heightCm: { raw: "100" }, weight: { raw: "0", unitId: "kg" } }, "weight");
   });
 
   it("corrected_age: K-E1 term kuralı, negatif düzeltilmiş yaş (PMY), >24 ay ve O-02/O-05a", () => {
@@ -146,61 +179,133 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     );
   });
 
-  it("holliday_segar: K-E4 yenidoğan alt notu, < 3 kg ve > 2400 mL uyarıları", () => {
-    const res15 = runTool("holliday_segar", { weight: { raw: "15", unitId: "kg" } });
-    expect(res15.metrics[0].valueText).toBe("1.250");
-    expect(res15.metrics[1].valueText).toBe("52,1");
-    expect(res15.interpretation?.text).toContain("28 gün altı yenidoğanlarda");
-    expect(res15.summaryLine).toBe("Holliday-Segar İdame (15 kg): 1.250 mL/24 sa (52,1 mL/sa)");
+  it("iv_maintenance_fluid: HBYS-first, 3 hacim yöntemi, jenerik ürünler, KCl limitleri, çift K ve zorunlu idrar uyarısı", () => {
+    const tool = getCalculatorById("iv_maintenance_fluid")!;
 
-    const low = runTool("holliday_segar", { weight: { raw: "2,5", unitId: "kg" } });
-    expect(low.warnings.some((w) => w.id === "holliday_under_3kg")).toBe(true);
-
-    const high = runTool("holliday_segar", { weight: { raw: "80", unitId: "kg" } });
-    expect(high.metrics[0].valueText).toBe("2.700");
-    expect(high.warnings.some((w) => w.id === "holliday_adult_cap")).toBe(true);
-  });
-
-  it("dehydration_fluid: zincir, stackedBar, Na kritik/uyarı kopyalama, O-02 bolus ve K-E4", () => {
-    const base = runTool("dehydration_fluid", {
-      weight: { raw: "10", unitId: "kg" },
-      dehydrationPct: { raw: "5" },
-    });
-    expect(base.metrics[0].valueText).toBe("72,9");
-    expect(base.metrics[1].valueText).toBe("57,3");
-    expect(base.interpretation?.text).toContain("28 gün altı yenidoğanlarda");
-    expect(base.visuals?.[0]?.kind).toBe("stackedBar");
-    expect(base.summaryLine).toBe(
-      "Dehidratasyon Sıvı Planı (10 kg, %5 defisit): İlk 8 sa 72,9 mL/sa (583 mL), Sonraki 16 sa 57,3 mL/sa (917 mL)"
-    );
-
-    const withBolus = runTool("dehydration_fluid", {
+    // 1) 15 kg Holliday-Segar, %5D + %0,9 NaCl, potasyumsuz
+    const noK = runTool("iv_maintenance_fluid", {
       weight: { raw: "15", unitId: "kg" },
-      dehydrationPct: { raw: "8" },
-      bolusMl: { raw: "300" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "d5_ns" },
+      kMode: { raw: "none" },
     });
-    expect(withBolus.metrics[0].valueText).toBe("108,3");
-    expect(withBolus.metrics[1].valueText).toBe("80,2");
-    expect(withBolus.summaryLine).toContain("Bolus: 300 mL düşüldü");
+    expect(noK.layout).toBe("summary_first");
+    expect(noK.metrics).toHaveLength(2);
+    expect(noK.metrics[0].valueText).toBe("1.250");
+    expect(noK.metrics[1].valueText).toBe("52,1");
+    expect(noK.interpretation?.text).toContain("28 gün altı yenidoğanlarda");
+    expect(noK.summaryLine).toContain(
+      "İdame Mayi (15 kg, Holliday-Segar): %5 Dekstroz + %0,9 NaCl — 1.250 mL/24 sa (52,1 mL/sa) IV infüzyon."
+    );
+    expect(noK.warnings.some((w) => w.id === "urine_output_check" && w.severity === "info")).toBe(true);
+    expect(noK.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(false);
 
-    const hyperNa = runTool("dehydration_fluid", {
-      weight: { raw: "12", unitId: "kg" },
-      dehydrationPct: { raw: "10" },
-      serumNa: { raw: "156" },
+    // 2) mEq/L ile KCl ekleme: HBYS'de 500 mL şişe hazırlama + zorunlu idrar uyarısı (warning, kopyalamaya dahil)
+    const withKMeq = runTool("iv_maintenance_fluid", {
+      weight: { raw: "15", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "d5_ns" },
+      kMode: { raw: "meq_l" },
+      kMeqPerL: { raw: "20" },
     });
-    expect(hyperNa.warnings.some((w) => w.severity === "critical" && w.includeInCopy)).toBe(true);
-    expect(hyperNa.warnings.some((w) => w.id === "severe_dehydration")).toBe(true);
-    expect(formatClinicalCopySummary(hyperNa)).toContain("[UYARI:");
+    expect(withKMeq.summaryLine).toContain("+ %7,5 KCl 25,0 mL");
+    expect(withKMeq.summaryLine).toContain("Hazırlama (500 mL şişe): 500 mL %5 Dekstroz + %0,9 NaCl içine 10,0 mL");
+    expect(
+      withKMeq.warnings.some((w) => w.id === "urine_output_required" && w.severity === "warning" && w.includeInCopy)
+    ).toBe(true);
+    expect(formatClinicalCopySummary(withKMeq)).toContain("[UYARI: İdrar çıkışı doğrulaması zorunludur");
 
-    const hypoNa = runTool("dehydration_fluid", {
-      weight: { raw: "2,4", unitId: "kg" },
-      dehydrationPct: { raw: "5" },
-      bolusMl: { raw: "200" },
-      serumNa: { raw: "126" },
+    // 3) cc/kg/gün ile KCl ekleme
+    const withKCc = runTool("iv_maintenance_fluid", {
+      weight: { raw: "15", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "d5_ns" },
+      kMode: { raw: "cc_kg" },
+      kCcPerKg: { raw: "2" },
     });
-    expect(hypoNa.warnings.some((w) => w.id === "hyponatremia" && w.includeInCopy)).toBe(true);
-    expect(hypoNa.warnings.some((w) => w.id === "bolus_covers_deficit")).toBe(true);
-    expect(hypoNa.warnings.some((w) => w.id === "holliday_under_3kg")).toBe(true);
+    expect(withKCc.summaryLine).toContain("+ %7,5 KCl 30,0 mL");
+    expect(withKCc.summaryLine).toContain("12,0 mL %7,5 KCl");
+
+    // 4) Hazır K+ içeren solüsyon (Ringer Laktat) KCl eklenmeden de idrar uyarısını warning yapar
+    const rl = runTool("iv_maintenance_fluid", {
+      weight: { raw: "10", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "ringer_lactate" },
+      kMode: { raw: "none" },
+    });
+    expect(rl.summaryLine).toContain("Hazır K: 4 mEq/L");
+    expect(rl.warnings.some((w) => w.id === "urine_output_required" && w.severity === "warning")).toBe(true);
+    expect(rl.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(false);
+
+    // 5) VYA tabanlı + İzolyte P + ek KCl → çift K uyarısı + hipotonik uyarısı
+    const doubleK = runTool("iv_maintenance_fluid", {
+      weight: { raw: "10", unitId: "kg" },
+      volumeMethod: { raw: "bsa" },
+      fluidPerM2: { raw: "1500" },
+      solutionId: { raw: "izolyte_p" },
+      kMode: { raw: "meq_l" },
+      kMeqPerL: { raw: "20" },
+    });
+    expect(doubleK.metrics[0].valueText).toBe("705");
+    expect(doubleK.warnings.some((w) => w.id === "double_potassium" && w.includeInCopy)).toBe(true);
+    expect(doubleK.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(true);
+
+    // 6) Kilo tabanlı + 5 cc/kg/gün KCl → günlük, hız ve santral limit uyarıları
+    const highK = runTool("iv_maintenance_fluid", {
+      weight: { raw: "10", unitId: "kg" },
+      volumeMethod: { raw: "kg" },
+      fluidPerKg: { raw: "100" },
+      solutionId: { raw: "d5_ns" },
+      kMode: { raw: "cc_kg" },
+      kCcPerKg: { raw: "5" },
+    });
+    expect(highK.warnings.some((w) => w.id === "k_daily_limit_exceeded" && w.severity === "critical")).toBe(true);
+    expect(highK.warnings.some((w) => w.id === "k_weight_rate_exceeded" && w.severity === "critical")).toBe(true);
+    expect(highK.warnings.some((w) => w.id === "k_central_conc" && w.includeInCopy)).toBe(true);
+
+    // 7) 10 mEq/sa mutlak hız aşımı (60 kg, 100 mL/kg = 6000 mL, 50 mEq/L → 300 mEq/gün = 12,5 mEq/sa)
+    const highAbs = runTool("iv_maintenance_fluid", {
+      weight: { raw: "60", unitId: "kg" },
+      volumeMethod: { raw: "kg" },
+      fluidPerKg: { raw: "100" },
+      solutionId: { raw: "d5_half_ns" },
+      kMode: { raw: "meq_l" },
+      kMeqPerL: { raw: "50" },
+    });
+    expect(highAbs.warnings.some((w) => w.id === "k_abs_rate_exceeded" && w.severity === "critical")).toBe(true);
+    expect(highAbs.warnings.some((w) => w.id === "maintenance_adult_cap")).toBe(true);
+
+    // 8) < 3 kg yenidoğan uyarısı & visibleWhen (gizli alanlarda geçersiz değerler doğrulamayı engellemez)
+    const low = runTool("iv_maintenance_fluid", {
+      weight: { raw: "2,5", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      fluidPerM2: { raw: "-5" },
+      fluidPerKg: { raw: "abc" },
+      solutionId: { raw: "d5w" },
+      kMode: { raw: "none" },
+      kMeqPerL: { raw: "999" },
+      kCcPerKg: { raw: "-1" },
+    });
+    expect(low.warnings.some((w) => w.id === "maintenance_under_3kg")).toBe(true);
+    expect(low.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(true);
+
+    // 9) Arayüz/çıktı metinlerinde İngilizce GIR kısaltması yer almaz
+    const displayTexts = [
+      tool.title,
+      tool.shortTitle,
+      tool.summary,
+      ...tool.formulaSummary,
+      ...tool.validityAndLimits,
+      ...tool.inputs.flatMap((f) => [f.label, f.hint ?? ""]),
+      ...withKMeq.metrics.flatMap((m) => [m.label, m.sublabel ?? "", m.copyText]),
+      ...(withKMeq.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...withKMeq.warnings.flatMap((w) => [w.title, w.message]),
+      withKMeq.interpretation?.title ?? "",
+      withKMeq.interpretation?.text ?? "",
+      ...withKMeq.steps.flatMap((s) => [s.label, s.expression, s.resultText]),
+      withKMeq.summaryLine,
+    ].join("\n");
+    expect(/\bgir\b/i.test(displayTexts)).toBe(false);
   });
 
   it("schwartz_egfr: µmol/L dönüşümü, KDIGO evreleri ve O-03 yaş uyarısı birleştirme", () => {
@@ -243,6 +348,62 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       age: { raw: "18", unitId: "years" },
     });
     expect(adultAge.warnings.some((w) => w.id === "schwartz_age_over_16")).toBe(true);
+  });
+
+  it("ckid_u25_egfr: µmol/L, isteğe bağlı sistatin C birleşik eGFR, KDIGO G5, < 2 yaş uyarısı ve sert sınırlar", () => {
+    const m8Umol = runTool("ckid_u25_egfr", {
+      sex: { raw: "male" },
+      age: { raw: "8", unitId: "years" },
+      heightCm: { raw: "120" },
+      creatinine: { raw: "53,04", unitId: "umol_l" },
+    });
+    expect(m8Umol.metrics[0].valueText).toBe("75,6");
+    expect(m8Umol.metrics[1].valueText).toBe("G2");
+    expect(m8Umol.visuals?.[0]?.kind).toBe("gauge");
+    expect(m8Umol.steps).toHaveLength(3);
+
+    const combined = runTool("ckid_u25_egfr", {
+      sex: { raw: "male" },
+      age: { raw: "15", unitId: "years" },
+      heightCm: { raw: "170" },
+      creatinine: { raw: "0,9", unitId: "mg_dl" },
+      cystatinC: { raw: "1,0" },
+    });
+    expect(combined.metrics[0].valueText).toBe("85,6");
+    expect(combined.steps).toHaveLength(6);
+    expect(combined.summaryLine).toContain("Kr: 84,1 / SisC: 87,2");
+
+    const g5 = runTool("ckid_u25_egfr", {
+      sex: { raw: "male" },
+      age: { raw: "5", unitId: "years" },
+      heightCm: { raw: "110" },
+      creatinine: { raw: "3,0", unitId: "mg_dl" },
+    });
+    expect(g5.metrics[0].valueText).toBe("13,5");
+    expect(g5.metrics[1].valueText).toBe("G5");
+    expect(formatClinicalCopySummary(g5)).toContain("[UYARI: KDIGO G5");
+
+    const toddler = runTool("ckid_u25_egfr", {
+      sex: { raw: "female" },
+      age: { raw: "18", unitId: "months" },
+      heightCm: { raw: "82" },
+      creatinine: { raw: "0,35", unitId: "mg_dl" },
+    });
+    expect(toddler.warnings.some((w) => w.id === "ckid_u25_age_under_2")).toBe(true);
+
+    const tool = getCalculatorById("ckid_u25_egfr")!;
+    const baseValid: RawInputValues = {
+      sex: { raw: "male" },
+      age: { raw: "10", unitId: "years" },
+      heightCm: { raw: "135" },
+      creatinine: { raw: "0,6", unitId: "mg_dl" },
+    };
+    expectInvalid(tool, { ...baseValid, sex: { raw: "" } }, "sex");
+    expectInvalid(tool, { ...baseValid, age: { raw: "0,5", unitId: "years" } }, "age");
+    expectInvalid(tool, { ...baseValid, age: { raw: "11", unitId: "months" } }, "age");
+    expectInvalid(tool, { ...baseValid, age: { raw: "26", unitId: "years" } }, "age");
+    expectInvalid(tool, { ...baseValid, cystatinC: { raw: "0" } }, "cystatinC");
+    expectInvalid(tool, { ...baseValid, cystatinC: { raw: "16" } }, "cystatinC");
   });
 
   it("pediatric_gcs: K-E2 <2 yaş sözel seçenek metinleri, koma kritik uyarısı ve özet", () => {
@@ -336,6 +497,7 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
 
   it("fluid_check: §5A.11 altın vektörleri, sessiz eksik girdi, visibleWhen, limitler ve GIR yasağı", () => {
     const tool = getCalculatorById("fluid_check")!;
+    expect(tool.code).toBe("SIVI-02");
     const baseRaw: RawInputValues = {
       weight: { raw: "10", unitId: "kg" },
       fluidMethod: { raw: "holliday_segar" },

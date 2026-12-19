@@ -1,3 +1,7 @@
+/**
+ * ARŞİV (2026-12-19): Bu araç yeniden tasarlanmak üzere aktif katalogdan çıkarıldı.
+ * Yardımcı formüller (dehydrationDeficit, plan24hHydration) src/lib/pediatrics/formulas/fluids.ts içinde korunmaktadır.
+ */
 import { dehydrationDeficit, hollidaySegarMaintenance, plan24hHydration } from "../formulas/fluids";
 import type { CalculatorDefinition, ClinicalWarning } from "../types";
 import { WEIGHT_UNITS, formatTrClean, formatTrFixed } from "../units";

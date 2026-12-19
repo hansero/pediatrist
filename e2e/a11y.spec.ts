@@ -43,13 +43,35 @@ test("hekim sayfaları", async ({ page }) => {
   }
   await page
     .locator(".calc-sidebar")
-    .getByRole("button", { name: /Dehidratasyon Sıvı/ })
+    .getByRole("button", { name: /Westley Krup Skoru/ })
     .first()
     .click();
-  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("10");
-  await page.getByRole("textbox", { name: /Tahmini dehidratasyon yüzdesi/ }).fill("5");
-  await page.getByRole("textbox", { name: /Serum sodyum/ }).fill("156");
-  await expect(page.locator(".calc-metric-value").first()).toHaveText("72,9");
+  await page
+    .getByRole("group", { name: /İnspiratuvar stridor/ })
+    .locator("label")
+    .filter({ hasText: "0 — Yok" })
+    .click();
+  await page
+    .getByRole("group", { name: /Göğüs duvarı çekilmesi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Yok" })
+    .click();
+  await page
+    .getByRole("group", { name: /Hava girişi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Normal" })
+    .click();
+  await page
+    .getByRole("group", { name: /Siyanoz/ })
+    .locator("label")
+    .filter({ hasText: "4 — Ajitasyonla" })
+    .click();
+  await page
+    .getByRole("group", { name: /Bilinç düzeyi/ })
+    .locator("label")
+    .filter({ hasText: "0 — Normal" })
+    .click();
+  await expect(page.locator(".calc-metric-value").first()).toHaveText("4 / 17");
   await check(page, "hekim /calculators › aktif hesaplama (Hesapla)");
 
   await page.getByRole("tab", { name: "Referans" }).click();

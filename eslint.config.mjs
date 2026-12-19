@@ -21,6 +21,7 @@ const config = [
       "test-results/**",
       "playwright-report/**",
       "coverage/**",
+      "archive/**",
       // pdf.js worker ve fontları: kurulu paketten kopya (scripts/copy-pdfjs-assets.mjs), bizim kodumuz değil.
       "public/pdfjs/**",
     ],

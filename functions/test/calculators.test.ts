@@ -17,12 +17,15 @@ describe("updateCalculatorConfig (F7.4)", () => {
 
   it("admin protokol notunu kaydeder (kim, ne zaman), denetim kaydı düşer; boş not dokümanı siler", async () => {
     const res = await updateCalculatorConfig.run(
-      callableRequest({ calculatorId: "holliday_segar", protocolNote: "  Kurum sıvı protokolüne bakın.  " }, asAdmin())
+      callableRequest(
+        { calculatorId: "iv_maintenance_fluid", protocolNote: "  Kurum sıvı protokolüne bakın.  " },
+        asAdmin()
+      )
     );
     expect(CALLABLES.updateCalculatorConfig.response.parse(res)).toEqual({ saved: true, cleared: false });
-    const saved = await config("holliday_segar");
+    const saved = await config("iv_maintenance_fluid");
     expect(saved).toMatchObject({
-      calculatorId: "holliday_segar",
+      calculatorId: "iv_maintenance_fluid",
       protocolNote: "Kurum sıvı protokolüne bakın.",
       updatedBy: "admin",
       updatedByName: "Prof. Dr. Test admin",
@@ -31,10 +34,10 @@ describe("updateCalculatorConfig (F7.4)", () => {
     expect(await auditActions()).toContain("CALCULATOR_NOTE_UPDATED");
 
     const cleared = await updateCalculatorConfig.run(
-      callableRequest({ calculatorId: "holliday_segar", protocolNote: "   " }, asAdmin())
+      callableRequest({ calculatorId: "iv_maintenance_fluid", protocolNote: "   " }, asAdmin())
     );
     expect(cleared).toEqual({ saved: true, cleared: true });
-    expect(await config("holliday_segar")).toBeUndefined();
+    expect(await config("iv_maintenance_fluid")).toBeUndefined();
     expect(await auditActions()).toContain("CALCULATOR_NOTE_CLEARED");
   });
 
@@ -43,7 +46,7 @@ describe("updateCalculatorConfig (F7.4)", () => {
       (
         await errorOf(
           updateCalculatorConfig.run(
-            callableRequest({ calculatorId: "holliday_segar", protocolNote: "x" }, asMember("r1"))
+            callableRequest({ calculatorId: "iv_maintenance_fluid", protocolNote: "x" }, asMember("r1"))
           )
         )
       ).code
@@ -55,11 +58,11 @@ describe("updateCalculatorConfig (F7.4)", () => {
     expect(unknown.message).toContain("Hesaplayıcı bulunamadı.");
     const long = await errorOf(
       updateCalculatorConfig.run(
-        callableRequest({ calculatorId: "holliday_segar", protocolNote: "a".repeat(2001) }, asAdmin())
+        callableRequest({ calculatorId: "iv_maintenance_fluid", protocolNote: "a".repeat(2001) }, asAdmin())
       )
     );
     expect(long).toMatchObject({ code: "invalid-argument" });
-    expect(await config("holliday_segar")).toBeUndefined();
+    expect(await config("iv_maintenance_fluid")).toBeUndefined();
     expect(await auditActions()).not.toContain("CALCULATOR_NOTE_UPDATED");
   });
 });
@@ -138,5 +141,27 @@ describe("updateCalculatorFavorites (F16.1)", () => {
 
     const fav = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["fluid_check"] }, asMember("r1")));
     expect(fav).toEqual({ favoriteIds: ["fluid_check"] });
+  });
+
+  it("bsa_haycock ve ckid_u25_egfr kimlikleri protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("bsa_haycock");
+    expect(CALCULATOR_IDS).toContain("ckid_u25_egfr");
+
+    const savedHaycock = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "bsa_haycock", protocolNote: "Eko Z-skoru protokolü." }, asAdmin())
+    );
+    expect(savedHaycock).toEqual({ saved: true, cleared: false });
+    expect((await config("bsa_haycock"))?.protocolNote).toBe("Eko Z-skoru protokolü.");
+
+    const savedCkid = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "ckid_u25_egfr", protocolNote: "CKiD U25 protokolü." }, asAdmin())
+    );
+    expect(savedCkid).toEqual({ saved: true, cleared: false });
+    expect((await config("ckid_u25_egfr"))?.protocolNote).toBe("CKiD U25 protokolü.");
+
+    const fav = await updateCalculatorFavorites.run(
+      callableRequest({ favoriteIds: ["bsa_haycock", "ckid_u25_egfr"] }, asMember("r1"))
+    );
+    expect(fav).toEqual({ favoriteIds: ["bsa_haycock", "ckid_u25_egfr"] });
   });
 });
