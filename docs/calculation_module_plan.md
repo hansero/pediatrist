@@ -334,6 +334,8 @@ export type OutputVisual =
 
 export interface CalculatorResult {
   metrics: OutputMetric[];
+  /** `summary_first`: HBYS özeti en üstte (uyarılardan sonra), yorum/kısıt metni tabloların altında gösterilir. */
+  layout?: "default" | "summary_first";
   interpretation?: { title?: string; text: string; tone?: Tone };
   tables?: OutputTable[];
   visuals?: OutputVisual[];
@@ -790,20 +792,17 @@ Her limit için üç durumlu denetim: **Sınır içinde** / **Aşıyor** / **Eks
 
 > Sınıflama klasik eşiklere dayanan bir karar destek göstergesidir; tek başına damar yolu önerisi değildir. Tüm katkıların özellikleri, damar yolu durumu ve kurum protokolü ayrıca değerlendirilmelidir.
 
-### 5A.7 Çıktı Ekranı (SVG Görsel Yok)
-**4 ana metrik kartı:**
-1. **Mayi İnfüzyon Hızı** (`mL/sa`; alt etiket: `Mayi X mL / Hedef Y mL, Z sa`)
-2. **Son Sodyum (Na)** (`mEq/L`; alt etiket: en yakın referans solüsyon)
-3. **Son Potasyum (K)** (`mEq/L`; alt etiket: `X mEq/kg/sa · Y mEq/kg/gün`)
-4. **Dekstroz % ve Ozmolarite** (`%X`; alt etiket: `GİH Y mg/kg/dk · ~Z mOsm/L`; `infusionHours < 24` ise `GİH Y mg/kg/dk (24 sa ort. W) · ~Z mOsm/L`)
+### 5A.7 Çıktı Ekranı (Sadeleştirilmiş, SVG Görsel Yok)
+- **Düzen (`layout: "summary_first"`):** `Uyarılar` → **`HBYS / Epikriz özeti` kopyalama kutusu** → **4 döküm tablosu** → **`Damar yolu uyumu` açıklama/kısıt kutusu (`interpretation`)** → sabit sorumluluk notu.
+- Üstteki 4 metrik kartı (`Mayi İnfüzyon Hızı`, `Son Sodyum (Na)`, `Son Potasyum (K)`, `Dekstroz % ve Ozmolarite`) **kaldırılmıştır** (`metrics: []`); yerine doğrudan `HBYS / Epikriz özeti` kopyala-yapıştır alanı gelir.
 
 **4 döküm tablosu (`DataTable`, yalnızca klinik olarak en gerekli satırlar):**
 | Tablo | Satırlar | Görünürlük |
 |---|---|---|
-| **Toplam sınırı** | Hedef günlük sıvı · Mayi · Ayrı sıvı · Toplam / 4.000 mL (kalan pay) · Hedefle fark | Her zaman |
+| **Toplam sınırı** | Hedef günlük sıvı · Mayi · **Mayi infüzyon hızı** (`X mL/sa (Z sa)`) · Ayrı sıvı · Toplam / 4.000 mL (kalan pay) · Hedefle fark | Her zaman |
 | **Sodyum** | Toplam Na (mEq) · Na konsantrasyonu (mEq/L) · En yakın referans solüsyon ve fark (örn. `1/2 SF 77 mEq/L`, `−3,1`) | Her zaman |
 | **Potasyum** | Yalnızca 3 sabit referans limitin hesaplanan değeri ve durumu (**Sınır içinde / Aşıyor / Eksik**) | Yalnızca K girildiyse (`kVolume > 0` veya ayrı K değeri `> 0`) |
-| **Damar yolu uyumu** | Dekstroz % → sınıf · Ozmolarite → sınıf · K konsantrasyonu → sınıf · **Sonuç** (Periferik / Santral / Uyumsuz) | Her zaman |
+| **Damar yolu uyumu** | Dekstroz % → sınıf · Ozmolarite → sınıf · K konsantrasyonu → sınıf · **Sonuç** (Periferik / Santral / Uyumsuz) *(hemen altında `Damar yolu uyumu` açıklama/disclaimer kutusu yer alır)* | Her zaman |
 
 ### 5A.8 Klinik Güvenlik Uyarıları (Uyarı Yorgunluğu Azaltılmış)
 - **Kritik (`critical`, kopyalamaya dahil):** 3 sabit K limitinden herhangi birinin aşılması; damar yolu sonucunun **Uyumsuz** olması (dekstroz `> %22,5`).

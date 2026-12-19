@@ -51,6 +51,71 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
   }
 
   const copySummary = formatClinicalCopySummary(result);
+  const summaryFirst = result.layout === "summary_first";
+
+  const metricsBlock =
+    result.metrics.length > 0 ? (
+      <div className="calc-metrics-grid">
+        {result.metrics.map((metric) => (
+          <div
+            key={metric.id}
+            className={cx("calc-metric-card", metric.primary && "primary", metric.tone && `tone-${metric.tone}`)}
+          >
+            <div className="calc-metric-top">
+              <span className="calc-metric-label">{metric.label}</span>
+              <Button size="sm" variant="ghost" onClick={() => copyText(metric.copyText, metric.label)}>
+                Kopyala
+                <span className="sr-only"> ({metric.label})</span>
+              </Button>
+            </div>
+            <div className="calc-metric-value-row">
+              <span className="calc-metric-value mono-num">{metric.valueText}</span>
+              {metric.unit && <span className="calc-metric-unit">{metric.unit}</span>}
+            </div>
+            {metric.sublabel && <p className="calc-metric-sub">{metric.sublabel}</p>}
+          </div>
+        ))}
+      </div>
+    ) : null;
+
+  const interpretationBlock = result.interpretation ? (
+    <div className={cx("calc-interpretation", result.interpretation.tone && `tone-${result.interpretation.tone}`)}>
+      {result.interpretation.title && <strong>{result.interpretation.title}</strong>}
+      <p>{result.interpretation.text}</p>
+    </div>
+  ) : null;
+
+  const visualsBlock =
+    result.visuals && result.visuals.length > 0 ? <CalculatorVisuals visuals={result.visuals} /> : null;
+
+  const tablesBlock = result.tables?.map((table, idx) => (
+    <DataTable
+      key={`${baseId}-tbl-${idx}`}
+      caption={table.caption}
+      columns={table.columns.map((col, cIdx) => ({
+        key: `col-${cIdx}`,
+        header: col,
+        rowHeader: cIdx === 0,
+        align: cIdx === 0 ? "start" : "end",
+        cell: (row: { id: number; cells: string[] }) =>
+          cIdx === 0 ? row.cells[cIdx] : <span className="mono-num">{row.cells[cIdx]}</span>,
+      }))}
+      rows={table.rows.map((cells, id) => ({ id, cells }))}
+      rowKey={(r) => String(r.id)}
+    />
+  ));
+
+  const copyBox = (
+    <section className="calc-copy-box" aria-label="HBYS ve epikriz özeti">
+      <div className="calc-copy-header">
+        <h4>HBYS / Epikriz özeti</h4>
+        <Button size="sm" variant="secondary" onClick={() => copyText(copySummary, "Klinik özet")}>
+          Klinik özeti kopyala
+        </Button>
+      </div>
+      <pre className="calc-summary-preview">{copySummary}</pre>
+    </section>
+  );
 
   return (
     <Card title="Hesaplama çıktısı" headingLevel={3}>
@@ -65,65 +130,23 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
           </div>
         )}
 
-        <div className="calc-metrics-grid">
-          {result.metrics.map((metric) => (
-            <div
-              key={metric.id}
-              className={cx("calc-metric-card", metric.primary && "primary", metric.tone && `tone-${metric.tone}`)}
-            >
-              <div className="calc-metric-top">
-                <span className="calc-metric-label">{metric.label}</span>
-                <Button size="sm" variant="ghost" onClick={() => copyText(metric.copyText, metric.label)}>
-                  Kopyala
-                  <span className="sr-only"> ({metric.label})</span>
-                </Button>
-              </div>
-              <div className="calc-metric-value-row">
-                <span className="calc-metric-value mono-num">{metric.valueText}</span>
-                {metric.unit && <span className="calc-metric-unit">{metric.unit}</span>}
-              </div>
-              {metric.sublabel && <p className="calc-metric-sub">{metric.sublabel}</p>}
-            </div>
-          ))}
-        </div>
-
-        {result.interpretation && (
-          <div
-            className={cx("calc-interpretation", result.interpretation.tone && `tone-${result.interpretation.tone}`)}
-          >
-            {result.interpretation.title && <strong>{result.interpretation.title}</strong>}
-            <p>{result.interpretation.text}</p>
-          </div>
+        {summaryFirst ? (
+          <>
+            {copyBox}
+            {metricsBlock}
+            {visualsBlock}
+            {tablesBlock}
+            {interpretationBlock}
+          </>
+        ) : (
+          <>
+            {metricsBlock}
+            {interpretationBlock}
+            {visualsBlock}
+            {tablesBlock}
+            {copyBox}
+          </>
         )}
-
-        {result.visuals && result.visuals.length > 0 && <CalculatorVisuals visuals={result.visuals} />}
-
-        {result.tables?.map((table, idx) => (
-          <DataTable
-            key={`${baseId}-tbl-${idx}`}
-            caption={table.caption}
-            columns={table.columns.map((col, cIdx) => ({
-              key: `col-${cIdx}`,
-              header: col,
-              rowHeader: cIdx === 0,
-              align: cIdx === 0 ? "start" : "end",
-              cell: (row: { id: number; cells: string[] }) =>
-                cIdx === 0 ? row.cells[cIdx] : <span className="mono-num">{row.cells[cIdx]}</span>,
-            }))}
-            rows={table.rows.map((cells, id) => ({ id, cells }))}
-            rowKey={(r) => String(r.id)}
-          />
-        ))}
-
-        <section className="calc-copy-box" aria-label="HBYS ve epikriz özeti">
-          <div className="calc-copy-header">
-            <h4>HBYS / Epikriz özeti</h4>
-            <Button size="sm" variant="secondary" onClick={() => copyText(copySummary, "Klinik özet")}>
-              Klinik özeti kopyala
-            </Button>
-          </div>
-          <pre className="calc-summary-preview">{copySummary}</pre>
-        </section>
 
         <p className="calc-disclaimer">{DISCLAIMER}</p>
       </div>

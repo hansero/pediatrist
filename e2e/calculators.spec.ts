@@ -238,8 +238,9 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await page.getByRole("textbox", { name: /%0,9 NaCl/ }).fill("480");
   await page.getByRole("textbox", { name: /%10 Dekstroz/ }).fill("500");
   await page.getByRole("textbox", { name: /KCl %7,5/ }).fill("20");
-  await expect(page.locator(".calc-metric-value").first()).toHaveText("41,7");
+  await expect(page.locator(".calc-metrics-grid")).toHaveCount(0);
   await expect(page.locator(".calc-summary-preview")).toContainText("Mayi Kontrolü (10 kg, 1.000 mL / 24 sa");
+  await expect(page.getByText("41,7 mL/sa (24 sa)")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   await page.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }).fill("3100");

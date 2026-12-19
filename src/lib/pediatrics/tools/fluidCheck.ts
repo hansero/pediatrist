@@ -419,9 +419,6 @@ export const fluidCheckTool: CalculatorDefinition = {
     const nearestRefText = res.nearestNaRef
       ? `${res.nearestNaRef.label} ${formatTrClean(res.nearestNaRef.concentrationMeqL, 1)} mEq/L`
       : "Sodyum içermez";
-    const nearestRefSublabel = res.nearestNaRef
-      ? `${res.nearestNaRef.label} (${formatSignedFixedTr(res.nearestNaRef.diffMeqL, 1)} mEq/L)`
-      : "Sodyum içermez";
 
     // Klinik güvenlik uyarıları (§5A.8 — uyarı yorgunluğu azaltılmış)
     const warnings: ClinicalWarning[] = [];
@@ -536,6 +533,7 @@ export const fluidCheckTool: CalculatorDefinition = {
         rows: [
           ["Hedef günlük sıvı", `${targetText} mL`],
           ["Mayi hacmi", `${bagText} mL`],
+          ["Mayi infüzyon hızı", `${rateText} mL/sa (${hoursText} sa)`],
           ["Ayrı verilen sıvı", `${otherText} mL`],
           ["Toplam / 4.000 mL (kalan pay)", `${totalText} / 4.000 mL (${remainingText} mL)`],
           ["Hedefle fark", `${formatSignedTr(res.deltaMl, 1)} mL`],
@@ -626,57 +624,9 @@ export const fluidCheckTool: CalculatorDefinition = {
           ? `VYA ${formatTrFixed(res.effectiveBsaM2, 2)} m² × ${formatTrClean(fluidPerM2 ?? 1500, 0)} mL/m²/gün`
           : `${weightText} kg × ${formatTrClean(fluidPerKg ?? 100, 0)} mL/kg/gün`;
 
-    const dexSublabel = isShortInfusion
-      ? `GİH ${gihInfText} mg/kg/dk (24 sa ort. ${gihAvgText}) · ~${osmText} mOsm/L`
-      : `GİH ${gihInfText} mg/kg/dk · ~${osmText} mOsm/L`;
-
     return {
-      metrics: [
-        {
-          id: "infusionRate",
-          label: "Mayi İnfüzyon Hızı",
-          valueText: rateText,
-          unit: "mL/sa",
-          sublabel: `Mayi ${bagText} mL / Hedef ${targetText} mL, ${hoursText} sa`,
-          primary: true,
-          tone: "info",
-          copyText: `${rateText} mL/sa`,
-        },
-        {
-          id: "sodiumConc",
-          label: "Son Sodyum (Na)",
-          valueText: naConcText,
-          unit: "mEq/L",
-          sublabel: nearestRefSublabel,
-          primary: true,
-          tone: "info",
-          copyText: `${naConcText} mEq/L`,
-        },
-        {
-          id: "potassiumConc",
-          label: "Son Potasyum (K)",
-          valueText: kConcText,
-          unit: "mEq/L",
-          sublabel: `${kRateKgText} mEq/kg/sa · ${kDailyKgText} mEq/kg/gün`,
-          primary: true,
-          tone:
-            res.kLimits.daily.status === "exceeded" ||
-            res.kLimits.weightRate.status === "exceeded" ||
-            res.kLimits.absRate.status === "exceeded"
-              ? "critical"
-              : "info",
-          copyText: `${kConcText} mEq/L`,
-        },
-        {
-          id: "dextroseOsm",
-          label: "Dekstroz % ve Ozmolarite",
-          valueText: `%${dexPctText}`,
-          sublabel: dexSublabel,
-          primary: true,
-          tone: vascularAccessTone(res.vascularAccess.overall),
-          copyText: `%${dexPctText} (~${osmText} mOsm/L)`,
-        },
-      ],
+      layout: "summary_first",
+      metrics: [],
       interpretation: {
         title: `Damar yolu uyumu: ${vascularAccessLabel(res.vascularAccess.overall)}`,
         text: interpretationNotes.join(" "),

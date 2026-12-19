@@ -149,6 +149,8 @@ export type OutputVisual =
 
 export interface CalculatorResult {
   metrics: OutputMetric[];
+  /** `summary_first`: HBYS özeti en üstte (uyarılardan sonra), yorum/kısıt metni tabloların altında gösterilir. */
+  layout?: "default" | "summary_first";
   interpretation?: { title?: string; text: string; tone?: Tone };
   tables?: OutputTable[];
   visuals?: OutputVisual[];

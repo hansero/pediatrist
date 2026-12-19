@@ -191,19 +191,27 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /%10 Dekstroz/ }), { target: { value: "500" } });
     fireEvent.change(screen.getByRole("textbox", { name: /KCl %7,5/ }), { target: { value: "20" } });
 
-    const metricsGrid = document.querySelector(".calc-metrics-grid") as HTMLElement;
-    expect(within(metricsGrid).getByText("41,7")).toBeTruthy();
-    expect(within(metricsGrid).getByText("73,9")).toBeTruthy();
-    expect(within(metricsGrid).getByText("20,0")).toBeTruthy();
-    expect(within(metricsGrid).getByText("%5,0")).toBeTruthy();
-    expect(screen.getByText("Damar yolu uyumu: Periferik")).toBeTruthy();
-    expect(screen.getByText(/Mayi Kontrolü \(10 kg, 1\.000 mL \/ 24 sa/)).toBeTruthy();
+    // Sadeleştirilmiş çıktı düzeni: metrik kartları yok, HBYS özeti tabloların üstünde, Mayi infüzyon hızı tabloda,
+    // Damar yolu uyumu açıklaması en alttaki tablonun hemen altında.
+    expect(document.querySelector(".calc-metrics-grid")).toBeNull();
+    const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    const tables = Array.from(document.querySelectorAll(".calc-output-stack table"));
+    expect(tables).toHaveLength(4);
+    expect(copyBox.compareDocumentPosition(tables[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(tables[0] as HTMLElement).getByText("Mayi infüzyon hızı")).toBeTruthy();
+    expect(within(tables[0] as HTMLElement).getByText("41,7 mL/sa (24 sa)")).toBeTruthy();
+
+    const interpretation = document.querySelector(".calc-interpretation") as HTMLElement;
+    expect(tables[3].compareDocumentPosition(interpretation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(interpretation).getByText("Damar yolu uyumu: Periferik")).toBeTruthy();
+    expect(within(copyBox).getByText(/Mayi Kontrolü \(10 kg, 1\.000 mL \/ 24 sa/)).toBeTruthy();
 
     // 4.000 mL sert engel: kırmızı uyarı görünür ve önceki çıktı temizlenir
     fireEvent.change(screen.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }), {
       target: { value: "3100" },
     });
     expect(within(formStack).getByRole("alert").textContent).toContain("4.000 mL");
-    expect(screen.queryByText("41,7")).toBeNull();
+    expect(screen.queryByText("Mayi infüzyon hızı")).toBeNull();
+    expect(document.querySelector(".calc-copy-box")).toBeNull();
   });
 });

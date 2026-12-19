@@ -347,15 +347,11 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       kVolume: { raw: "20" },
     };
 
-    // 1) Temel olgu (24 sa) ve tam HBYS özeti
+    // 1) Temel olgu (24 sa): summary_first düzeni, metrik kartları yok, Mayi infüzyon hızı tabloda, tam HBYS özeti
     const base = runTool("fluid_check", baseRaw);
     expect(base.visuals).toBeUndefined();
-    expect(base.metrics[0].valueText).toBe("41,7");
-    expect(base.metrics[1].valueText).toBe("73,9");
-    expect(base.metrics[1].sublabel).toBe("1/2 SF (−3,1 mEq/L)");
-    expect(base.metrics[2].valueText).toBe("20,0");
-    expect(base.metrics[3].valueText).toBe("%5,0");
-    expect(base.metrics[3].sublabel).toBe("GİH 3,5 mg/kg/dk · ~440 mOsm/L");
+    expect(base.layout).toBe("summary_first");
+    expect(base.metrics).toEqual([]);
     expect(base.warnings).toHaveLength(0);
     expect(base.tables?.map((t) => t.caption)).toEqual([
       "Toplam günlük sıvı sınırı",
@@ -363,6 +359,13 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       "Potasyum referans limitleri",
       "Damar yolu uyumu",
     ]);
+    expect(base.tables?.[0].rows).toContainEqual(["Mayi infüzyon hızı", "41,7 mL/sa (24 sa)"]);
+    expect(base.tables?.[1].rows).toContainEqual(["Na konsantrasyonu (mEq/L)", "73,9 mEq/L"]);
+    expect(base.tables?.[1].rows).toContainEqual(["En yakın referans solüsyon ve fark", "1/2 SF 77 mEq/L (−3,1)"]);
+    expect(base.tables?.[3].rows).toContainEqual(["Dekstroz %", "%5,0", "Periferik"]);
+    expect(base.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~440 mOsm/L", "Periferik"]);
+    expect(base.tables?.[3].rows).toContainEqual(["K konsantrasyonu", "20,0 mEq/L", "Periferik"]);
+    expect(base.interpretation?.title).toBe("Damar yolu uyumu: Periferik");
     expect(base.summaryLine).toBe(
       [
         "Mayi Kontrolü (10 kg, 1.000 mL / 24 sa, 41,7 mL/sa, GİH 3,5 mg/kg/dk, %5,0 Dekstroz, ~440 mOsm/L) içeren mayi şu bileşenlerle hazırlanmıştır:",
@@ -375,7 +378,7 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     // 2) K hız limiti (8 sa infüzyon) + kısa infüzyon GİH başlığı
     const short8h = runTool("fluid_check", { ...baseRaw, infusionHours: { raw: "8" } });
     expect(short8h.warnings.some((w) => w.id === "k_weight_rate_exceeded" && w.severity === "critical")).toBe(true);
-    expect(short8h.metrics[3].sublabel).toContain("GİH 10,4 mg/kg/dk (24 sa ort. 3,5)");
+    expect(short8h.tables?.[0].rows).toContainEqual(["Mayi infüzyon hızı", "125,0 mL/sa (8 sa)"]);
     expect(short8h.summaryLine).toContain("GİH 10,4 mg/kg/dk (24 sa ort. 3,5)");
     expect(formatClinicalCopySummary(short8h)).toContain("[UYARI: Kilo bazlı potasyum hız limiti aşıldı");
 
@@ -401,8 +404,9 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
 
     // 5) Uyumsuz dekstroz (%50 Dekstroz 500 mL → %25,0, ~1.449 mOsm/L, GİH 17,4)
     const dex50 = runTool("fluid_check", { ...baseRaw, dex10: { raw: "" }, dex50: { raw: "500" } });
-    expect(dex50.metrics[3].valueText).toBe("%25,0");
-    expect(dex50.metrics[3].sublabel).toBe("GİH 17,4 mg/kg/dk · ~1.449 mOsm/L");
+    expect(dex50.tables?.[3].rows).toContainEqual(["Dekstroz %", "%25,0", "Uyumsuz"]);
+    expect(dex50.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~1.449 mOsm/L", "Santral"]);
+    expect(dex50.summaryLine).toContain("GİH 17,4 mg/kg/dk, %25,0 Dekstroz, ~1.449 mOsm/L");
     expect(dex50.warnings.some((w) => w.id === "vascular_incompatible_dextrose" && w.includeInCopy)).toBe(true);
     expect(dex50.warnings.some((w) => w.severity === "warning")).toBe(false);
 
@@ -424,7 +428,7 @@ describe("10 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       fluidMethod: { raw: "bsa" },
       fluidPerM2: { raw: "1500" },
     });
-    expect(bsaCap.metrics[0].sublabel).toContain("Hedef 3.000 mL");
+    expect(bsaCap.tables?.[0].rows).toContainEqual(["Hedef günlük sıvı", "3.000 mL"]);
     expect(bsaCap.interpretation?.text).toContain("2 m² olarak sınırlandırıldı");
 
     // 9) Ayrı sıvı K tutarlılık hataları ve K yokken Potasyum tablosunun gizlenmesi
