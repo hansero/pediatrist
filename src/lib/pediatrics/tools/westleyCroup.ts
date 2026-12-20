@@ -10,7 +10,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     required: true,
     options: [
       { value: "0", label: "0 — Yok" },
-      { value: "1", label: "1 — Yalnızca ajitasyonla / steteskopla" },
+      { value: "1", label: "1 — Yalnızca ajitasyonla" },
       { value: "2", label: "2 — İstirahatte duyulur (steteskopsuz)" },
     ],
   },
@@ -72,7 +72,7 @@ export const westleyCroupTool: CalculatorDefinition = {
   inputs,
   formulaSummary: [
     "Westley Skoru = Stridor (0–2) + Çekilme (0–3) + Hava girişi (0–2) + Siyanoz (0/4/5) + Bilinç (0/5) ∈ [0, 17]",
-    "Şiddet aralıkları: 0–2 Hafif · 3–7 Orta · 8–11 Ağır · 12–17 Solunum yetmezliği tehdidi",
+    "Şiddet aralıkları (Bjornson & Johnson, 2013): 0–2 Hafif · 3–5 Orta · 6–11 Ağır · 12–17 Solunum yetmezliği tehdidi",
     "Güvenlik kuralı: Toplam skordan bağımsız olarak siyanoz (> 0) veya bilinç değişikliği (> 0) varlığı doğrudan kritik kırmızı uyarı tetikler.",
   ],
   validityAndLimits: [
@@ -87,6 +87,12 @@ export const westleyCroupTool: CalculatorDefinition = {
       year: 1978,
       doi: "10.1001/archpedi.1978.02120300044008",
       pmid: "347921",
+    },
+    {
+      citation: "Bjornson CL, Johnson DW. Croup in children. CMAJ. 2013;185(15):1317–1323.",
+      year: 2013,
+      doi: "10.1503/cmaj.121645",
+      pmid: "23939212",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -121,11 +127,11 @@ export const westleyCroupTool: CalculatorDefinition = {
           "Acil yoğun bakım/hava yolu ekibi desteği, nebülize epinefrin ve sistemik kortikosteroid açısından acil müdahale gerekir.",
         includeInCopy: true,
       });
-    } else if (res.total >= 8) {
+    } else if (res.total >= 6) {
       warnings.push({
         id: "westley_severe",
         severity: "critical",
-        title: "Ağır krup (Westley 8–11)",
+        title: "Ağır krup (Westley 6–11)",
         message:
           "Yakın monitörizasyon, nebülize epinefrin ve parenteral/oral deksametazon açısından acil klinik değerlendirme gerekir.",
         includeInCopy: true,
@@ -134,7 +140,7 @@ export const westleyCroupTool: CalculatorDefinition = {
       warnings.push({
         id: "westley_moderate",
         severity: "warning",
-        title: "Orta krup (Westley 3–7)",
+        title: "Orta krup (Westley 3–5)",
         message: "Kortikosteroid tedavisi ve klinik gözlem (yanıta göre nebülize epinefrin) açısından değerlendirin.",
       });
     }
@@ -153,7 +159,7 @@ export const westleyCroupTool: CalculatorDefinition = {
         {
           id: "westleySeverity",
           label: "Klinik Şiddet",
-          valueText: res.hasRedFlag && res.total < 8 ? `${res.label} (Kırmızı bayrak)` : res.label,
+          valueText: res.hasRedFlag && res.total < 6 ? `${res.label} (Kırmızı bayrak)` : res.label,
           tone: res.tone,
           copyText: res.label,
         },
@@ -181,8 +187,8 @@ export const westleyCroupTool: CalculatorDefinition = {
           valueLabel: `${res.total} / 17 (${res.shortLabel})`,
           bands: [
             { from: 0, to: 2, label: "Hafif (0–2)", tone: "success" },
-            { from: 2, to: 7, label: "Orta (3–7)", tone: "warning" },
-            { from: 7, to: 11, label: "Ağır (8–11)", tone: "critical" },
+            { from: 2, to: 5, label: "Orta (3–5)", tone: "warning" },
+            { from: 5, to: 11, label: "Ağır (6–11)", tone: "critical" },
             { from: 11, to: 17, label: "Yetmezlik tehdidi (12–17)", tone: "critical" },
           ],
           note: "Yüksek skor daha ağır üst hava yolu obstrüksiyonunu gösterir.",

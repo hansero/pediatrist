@@ -73,7 +73,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     label: "Mayi içeriği (jenerik ürün)",
     required: true,
     defaultValue: "d5_ns",
-    hint: "Hazır potasyum içeren solüsyonların (RL, İzolyte) K⁺ değeri toplama otomatik eklenir.",
+    hint: "Hazır potasyum içeren solüsyonların (Ringer Laktat, çoklu elektrolit çözeltileri) K⁺ değeri toplama otomatik eklenir.",
     options: MAINTENANCE_SOLUTIONS.map((s) => ({ value: s.id, label: s.label })),
   },
   {
@@ -139,6 +139,10 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     "sf",
     "izotonik",
     "izolyte",
+    "izolen",
+    "izodeks",
+    "çoklu elektrolit",
+    "dengeli",
     "ringer",
     "potasyum",
     "kcl",
@@ -149,13 +153,16 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     "Holliday-Segar (100-50-20): ilk 10 kg × 100 + 10–20 kg × 50 + > 20 kg × 20 mL/24 sa.",
     "VYA tabanlı: Costeff VYA (tavan 2 m²) × girilen mL/m²/gün; Kilo tabanlı: W_kg × girilen mL/kg/gün.",
     "Saatlik infüzyon hızı = Günlük mayi hacmi (mL) ÷ 24 sa; Glukoz İnfüzyon Hızı (GİH) = Glukoz (g) × 1000 ÷ (W_kg × 1440).",
+    "GİH hesabı etiket (nominal) dekstroz yüzdesi üzerinden yapılır; monohidrat dekstroz formüllerinde susuz glukoz eşdeğeri = monohidrat × 180,16 ÷ 198,17 (%5 → ≈ %4,55; %3,33 → ≈ %3,03).",
     "Potasyum (%7,5 KCl = 1 mEq/mL): hazır solüsyondaki K⁺ + eklenen KCl (mEq/L veya cc/kg/gün); güvenlik limitleri ≤ 4 mEq/kg/gün, ≤ 0,2 mEq/kg/sa, ≤ 10 mEq/sa, periferik ≤ 40 mEq/L.",
   ],
   validityAndLimits: [
     "28 gün–18 yaş arası çocuklarda idame IV sıvı planlaması içindir; 28 gün altı yenidoğanlarda uygulanmaz.",
-    "AAP (2018) kılavuzu 28 gün–18 yaş arası çocuklarda hastane kaynaklı hiponatremi riskini azaltmak için izotonik idame solüsyonlarını (%5D + %0,9 NaCl gibi) önerir.",
+    "AAP (2018) kılavuzu 28 gün–18 yaş arası çocuklarda hastane kaynaklı hiponatremi riskini azaltmak için uygun dekstroz içeren izotonik idame solüsyonlarını (%5D + %0,9 NaCl gibi) önerir.",
     "Potasyumlu infüzyon başlatılmadan önce yeterli idrar çıkışı (≥ 1 mL/kg/sa), böbrek fonksiyonu ve serum elektrolitleri mutlaka doğrulanmalıdır.",
-    "Hazır K⁺ içeren dengeli solüsyonlarda (Ringer Laktat, İzolyte P/M/S) eklenen KCl toplam potasyum yükünü artırır; çift potasyum riski ayrıca değerlendirilmelidir.",
+    "Hazır K⁺ içeren dengeli solüsyonlarda (Ringer Laktat, çoklu elektrolit çözeltileri) eklenen KCl toplam potasyum yükünü artırır; üretici eşdeğerleri arasında küçük bileşim farkları olabileceğinden (örn. ISOLYTE-P K⁺ 20 mEq/L monohidrat vs POLİFLEKS İZOLEN-P K⁺ 20,5 mEq/L susuz) uygulama öncesi kurum stok etiketi doğrulanmalıdır.",
+    "Erişkin çoklu elektrolit idame ürünü (ISOLYTE-M / İZOLEN-M, Na 36–38 / K 35 mEq/L), KÜB §4.2'de pediatrik popülasyonda etkinlik ve güvenliliğin gösterilmediği belirtildiğinden pediatrik idame listesinden çıkarılmıştır.",
+    "Monohidrat dekstroz içeren ürünlerde GİH nominal yüzdeyle hesaplanır ve susuz glukoz eşdeğeri çıktıda şeffaf biçimde gösterilir; kurum protokolüyle uyumlu değerlendirilmelidir.",
   ],
   references: [
     {
@@ -170,6 +177,8 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
       year: 2018,
       doi: "10.1542/peds.2018-3083",
       pmid: "30478247",
+      url: "https://publications.aap.org/pediatrics/article/142/6/e20183083/37385",
+      urlLabel: "AAP 2018",
     },
     {
       citation:
@@ -181,13 +190,105 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     {
       citation:
         "Royal Children's Hospital (RCH) Clinical Practice Guidelines: Hypokalaemia (IV daily potassium limit).",
-      year: 2024,
       url: "https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/",
+      urlLabel: "RCH Kılavuzu",
     },
     {
       citation: "Royal Children's Hospital (RCH) Paediatric Injectable Guidelines: Potassium Chloride.",
+    },
+    {
+      citation: "USP–NF Monograph: Dextrose (monohidrat / susuz moleküler ağırlık dönüşümü: 180,16 / 198,17).",
+      url: "https://doi.usp.org/USPNF/USPNF_M24180_06_01.html",
+      urlLabel: "USP–NF",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POLİFLEKS %5 DEKSTROZ %0,9 SODYUM KLORÜR İ.V. infüzyon için çözelti (Polifarma, Ruhsat 211/6, onay: 14.02.2022; Na 154 mEq/L, susuz dekstroz 50 g/L).",
+      year: 2022,
+      url: "https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKS5DEKSTROZ09SODYUMKLORRI.V.NF.NZ.KBTEMZ_f66f2849-371c-4297-825d-bfbd91608ba7.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — BİOFLEKS %5 dekstroz %0,45 sodyum klorür IV infüzyonluk çözelti (Osel, Ruhsat 199/81, onay: 06.05.2026; Na 77 mEq/L, monohidrat dekstroz 50 g/L).",
+      year: 2026,
+      url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BOFLEKS5dekstroz045sodyumklorrIVinfzyonlukzeltikub_06_05_2026.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — İZOMİX 1/3 %3.33 dekstroz - %0.3 sodyum klorür infüzyon çözeltisi (Osel, Ruhsat 192/79, onay: 01.11.2024; Na 51 mEq/L, monohidrat dekstroz 33,3 g/L).",
       year: 2024,
-      url: "https://www.rch.org.au/paediatric-injectable-guidelines/",
+      url: "https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/ZOMXKB_c2878347-f21d-468a-a5c9-5fda2e4489f7.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — %5 DEKSTROZ %0,2 SODYUM KLORÜR OSEL IV infüzyonluk çözelti (Osel, Ruhsat 192/6, onay: 29.04.2026; Na 34 mEq/L, monohidrat dekstroz 50 g/L).",
+      year: 2026,
+      url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/5DEKSTROZ02SODYUMKLORROSELIVinfzyonlukzeltikub_30_04_2026.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti (Polifarma, Ruhsat 200/44, onay: 04.10.2019; Na 154 mEq/L).",
+      year: 2019,
+      url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/uygun-k%C3%BCb.pdf_8ee59987-3d27-4fbe-9681-391a744e0c5e.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — PRO-FLEKS %5 DEKSTROZ ÇÖZELTİSİ (Çetinkaya, Ruhsat 2014/571, onay: 20.02.2024; susuz dekstroz 50 g/L).",
+      year: 2024,
+      url: "https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/Ek5TemizProFleks5DekstrozzeltisiKB_ad2cf6a8-d268-4c30-b23c-2afed20b4795.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — Biofleks Ringer Laktat IV İnfüzyonluk Çözelti (Osel, Ruhsat 199/98, onay: 15.05.2026; Na 130 mEq/L, K 4 mEq/L).",
+      year: 2026,
+      url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BiofleksRingerLaktatIVKBONAY_18_05_2026.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — ISOLYTE®-P %5 DEKSTROZLU PEDİYATRİK İDAME SOLÜSYONU (Eczacıbaşı Baxter, Ruhsat 157/98, onay: 16.05.2011; Na 25 mEq/L, K 20 mEq/L, monohidrat dekstroz 50 g/L).",
+      year: 2011,
+      url: "https://titck.gov.tr/storage/kubKtAttachments/048664cb86870.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POLİFLEKS İZOLEN-P %5 dekstrozlu elektrolit I.V. infüzyon için çözelti (Polifarma, Ruhsat 208/100, onay: 14.02.2022; üretici farkı: Na 25 mEq/L, K 20,5 mEq/L, susuz dekstroz 50 g/L).",
+      year: 2022,
+      url: "https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKSZOLENP5DEKSTROZLUELEKTROLTI.V.NF.NZ.KBTEMZ_03f89765-d71a-4a3c-8e54-c0e9c3bdda9a.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POLİFLEKS İZOLEN-S pH 7.4 elektrolit içeren I.V. infüzyon için çözelti (Polifarma, Ruhsat 233/19, onay: 11.01.2023; Na 141 mEq/L, K 5 mEq/L — ISOLYTE-S pH 7,4 Ruhsat 159/51 ile aynı iyon değerleri).",
+      year: 2023,
+      url: "https://titck.gov.tr/storage/Archive/2023/kubKtAttachments/POLFLEKSZOLENSKB_f27bb308-8479-4ced-883e-d959e2fb0a65.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POTASYUM KLORÜR 75 mg/1 ml enjeksiyonluk çözelti (Drogsan, Ruhsat 161/87, onay: 06.12.2019; 10 mL = 0,75 g KCl = 10 mEq K⁺, 1 mEq/mL).",
+      year: 2019,
+      url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/Potasyum%20Klor%C3%BCr%2075%20mg1%20ml%20enjeksiyonluk%20%C3%A7%C3%B6zelti%20-k%C3%BCb.pdf_bab43ee6-8b24-4632-99c5-4b308b9aefb5.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -294,12 +395,28 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
       });
     }
 
-    if (solution.isHypotonic) {
+    if (solution.tonicity === "hypotonic") {
       warnings.push({
         id: "hypotonic_fluid_warning",
         severity: "warning",
         title: "Hipotonik mayi uyarısı (AAP 2018)",
         message: `${solution.shortOrderName} hipotoniktir. 28 gün–18 yaş arası çocuklarda akut/yatan hastalarda hiponatremi riski nedeniyle izotonik idame (%5 Dekstroz + %0,9 NaCl gibi) önerilmektedir.`,
+      });
+    } else if (solution.tonicity === "mildly_hypotonic") {
+      warnings.push({
+        id: "mildly_hypotonic_fluid_note",
+        severity: "info",
+        title: "Hafif hipotonik çözelti notu (AAP 2018)",
+        message: `${solution.shortOrderName} hafif hipotoniktir (Na⁺ ${solution.naMeqL} mEq/L, izotoniğe yakın). AAP 2018 kılavuzunun değerlendirdiği çalışmalarda bu form yer almamış ve rutin idame güvenliği için özgül öneri verilmemiştir.`,
+      });
+    }
+    if (solution.dextrosePct === 0) {
+      warnings.push({
+        id: "maintenance_no_dextrose",
+        severity: "warning",
+        title: "Dekstrozsuz idame mayi (hipoglisemi riski)",
+        message: `${solution.shortOrderName} dekstroz içermez. Oral alımı olmayan veya yetersiz olan pediatrik hastalarda hipoglisemi riski doğurur; kan şekeri izlemi veya dekstrozlu izotonik idame (%5 Dekstroz + %0,9 NaCl gibi) değerlendirilmelidir.`,
+        includeInCopy: true,
       });
     }
     if (weightKg < 3) {
@@ -336,17 +453,20 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
           : `Kilo tabanlı: ${formatTrClean(fluidPerKg ?? 100, 0)} mL/kg/gün`;
 
     const glucoseTag = solution.dextrosePct > 0 ? `GİH: ${gihText} mg/kg/dk` : "Dekstrozsuz";
+    const orderName = solution.hbysOrderName ?? solution.shortOrderName;
+    const monohydrateNote =
+      res.anhydrousDextrosePct !== null ? ` (monohidrat; ≈ %${formatTrFixed(res.anhydrousDextrosePct, 2)} susuz)` : "";
 
     let summaryLine: string;
     if (res.addedKVolumeMl > 0) {
       summaryLine = [
-        `İdame Mayi (${weightText} kg, ${methodLabel}): ${solution.shortOrderName} ${dailyText} mL + %7,5 KCl ${addedKText} mL (toplam K: ${kConcText} mEq/L, ${kDailyKgText} mEq/kg/gün) — ${hourlyText} mL/sa IV infüzyon. (${glucoseTag})`,
-        `Hazırlama (500 mL şişe): 500 mL ${solution.shortOrderName} içine ${per500Text} mL %7,5 KCl (1 mEq/mL).`,
+        `İdame Mayi (${weightText} kg, ${methodLabel}): ${orderName} ${dailyText} mL + %7,5 KCl ${addedKText} mL (toplam K: ${kConcText} mEq/L, ${kDailyKgText} mEq/kg/gün) — ${hourlyText} mL/sa IV infüzyon. (${glucoseTag})`,
+        `Hazırlama (500 mL şişe): 500 mL ${orderName} içine ${per500Text} mL %7,5 KCl (1 mEq/mL).`,
       ].join("\n");
     } else if (solution.baseKMeqL > 0) {
-      summaryLine = `İdame Mayi (${weightText} kg, ${methodLabel}): ${solution.shortOrderName} — ${dailyText} mL/24 sa (${hourlyText} mL/sa) IV infüzyon. (Hazır K: ${formatTrClean(solution.baseKMeqL, 1)} mEq/L / ${kDailyKgText} mEq/kg/gün, Na: ${solution.naMeqL} mEq/L, ${glucoseTag})`;
+      summaryLine = `İdame Mayi (${weightText} kg, ${methodLabel}): ${orderName} — ${dailyText} mL/24 sa (${hourlyText} mL/sa) IV infüzyon. (Hazır K: ${formatTrClean(solution.baseKMeqL, 1)} mEq/L / ${kDailyKgText} mEq/kg/gün, Na: ${solution.naMeqL} mEq/L, ${glucoseTag})`;
     } else {
-      summaryLine = `İdame Mayi (${weightText} kg, ${methodLabel}): ${solution.shortOrderName} — ${dailyText} mL/24 sa (${hourlyText} mL/sa) IV infüzyon. (Na: ${solution.naMeqL} mEq/L, ${glucoseTag})`;
+      summaryLine = `İdame Mayi (${weightText} kg, ${methodLabel}): ${orderName} — ${dailyText} mL/24 sa (${hourlyText} mL/sa) IV infüzyon. (Na: ${solution.naMeqL} mEq/L, ${glucoseTag})`;
     }
 
     const tables: OutputTable[] = [
@@ -359,7 +479,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
           [
             "Dekstroz ve GİH",
             solution.dextrosePct > 0
-              ? `%${formatTrClean(solution.dextrosePct, 2)} · GİH ${gihText} mg/kg/dk (${formatTrFixed(res.glucoseGDaily, 1)} g/gün)`
+              ? `%${formatTrClean(solution.dextrosePct, 2)}${monohydrateNote} · GİH ${gihText} mg/kg/dk (${formatTrFixed(res.glucoseGDaily, 1)} g/gün)`
               : "Dekstrozsuz (0 g/gün)",
           ],
           [
@@ -453,7 +573,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
       label: "Adım 2 — Sodyum ve Glukoz İnfüzyon Hızı (GİH)",
       expression:
         solution.dextrosePct > 0
-          ? `Na: ${dailyText} mL × ${solution.naMeqL} mEq/L · GİH: ${formatTrFixed(res.glucoseGDaily, 1)} g × 1000 ÷ (${weightText} × 1440)`
+          ? `Na: ${dailyText} mL × ${solution.naMeqL} mEq/L · GİH: ${formatTrFixed(res.glucoseGDaily, 1)} g × 1000 ÷ (${weightText} × 1440)${monohydrateNote}`
           : `Na: ${dailyText} mL × ${solution.naMeqL} mEq/L · Dekstrozsuz`,
       resultText:
         solution.dextrosePct > 0

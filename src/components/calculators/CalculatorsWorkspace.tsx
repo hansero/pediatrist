@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import type { CalculatorId } from "@shared/constants";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
-import { cx } from "@/components/ui/cx";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import { updateCalculatorFavorites } from "@/lib/firebase/callables";
 import {
@@ -21,10 +19,10 @@ import {
   type RawInputValues,
 } from "@/lib/pediatrics";
 import { useCalculatorNotes, type CalculatorNote } from "@/lib/pediatrics/config";
+import { CalculatorCatalogBar } from "./CalculatorCatalogBar";
 import { CalculatorInputForm } from "./CalculatorInputForm";
 import { CalculatorOutputPanel } from "./CalculatorOutputPanel";
 import { CalculatorReferencePanel, NoteDialog } from "./CalculatorReferencePanel";
-import { CalculatorSidebar } from "./CalculatorSidebar";
 
 const TOOL_PARAM = "tool";
 
@@ -34,8 +32,8 @@ export interface CalculatorsWorkspaceProps {
 }
 
 /**
- * Pediatri hesaplayıcıları Master-Detail çalışma alanı (F16.3, D30):
- * - Masaüstünde (`≥ 960px`) solda katalog + sağda aktif araç; mobilde (`< 960px`) liste-önce akışı.
+ * Pediatri hesaplayıcıları üst katalog çubuğu + tam genişlik çalışma alanı (F16.3, D30; Seçenek A):
+ * - Üst çubuktan arama, kategori süzgeci ve tek tık favori erişimi sağlanır; tam katalog isteğe bağlı açılır.
  * - Seçili araç `?tool=<id>` URL sorgu parametresinde tutulur; hasta girdileri yalnızca RAM'de kalır
  *   ve araç değişiminde tamamen sıfırlanır.
  */
@@ -47,6 +45,7 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CalculatorCategory | "all">("all");
   const [selectedId, setSelectedId] = useState<CalculatorId | null>(null);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [editing, setEditing] = useState<CalculatorDefinition | null>(null);
 
   useEffect(() => {
@@ -55,15 +54,18 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
       const matched = param ? getCalculatorById(param) : undefined;
       if (matched) {
         setSelectedId(matched.id);
+        setCatalogOpen(false);
         return;
       }
-      // O-04: Masaüstünde (≥ 960px) ilk favoriyi veya ilk aracı aç; mobilde liste-önce davranışını koru.
+      // O-04: Masaüstünde (≥ 960px) ilk favoriyi veya ilk aracı aç (katalog kapalı); mobilde liste-önce aç.
       const isDesktop = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 960px)").matches;
       if (isDesktop) {
         const firstFav = favoriteIds.find((id) => getCalculatorById(id));
         setSelectedId(firstFav ?? PEDIATRIC_CALCULATORS[0].id);
+        setCatalogOpen(false);
       } else {
         setSelectedId(null);
+        setCatalogOpen(true);
       }
     }
 
@@ -84,11 +86,21 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
   function selectTool(id: CalculatorId) {
     setSelectedId(id);
     updateUrlTool(id);
+    setCatalogOpen(false);
+    setSearch("");
+    setCategory("all");
   }
 
-  function clearSelectionMobile() {
-    setSelectedId(null);
-    updateUrlTool(null);
+  function handleSearchChange(value: string) {
+    setSearch(value);
+    if (value.trim().length > 0) {
+      setCatalogOpen(true);
+    }
+  }
+
+  function handleCategoryChange(next: CalculatorCategory | "all") {
+    setCategory(next);
+    setCatalogOpen(true);
   }
 
   function clearFilter() {
@@ -97,6 +109,7 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
   }
 
   const filteredTools = filterCalculators(search, category);
+  const favoriteTools = PEDIATRIC_CALCULATORS.filter((t) => favoriteIds.includes(t.id));
   const selectedTool = selectedId ? (getCalculatorById(selectedId) ?? null) : null;
 
   async function toggleFavorite(toolId: CalculatorId) {
@@ -113,43 +126,40 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
       {notes.error && <Alert tone="critical">{notes.error}</Alert>}
       {favAction.error && <Alert tone="critical">{favAction.error}</Alert>}
 
-      <div className={cx("calc-workspace", selectedTool && "has-tool")}>
-        <CalculatorSidebar
+      <div className="calc-workspace">
+        <CalculatorCatalogBar
           totalCount={PEDIATRIC_CALCULATORS.length}
           tools={filteredTools}
+          favoriteTools={favoriteTools}
           favoriteIds={favoriteIds}
           selectedId={selectedTool?.id ?? null}
+          catalogOpen={catalogOpen}
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={handleSearchChange}
           category={category}
-          onCategoryChange={setCategory}
+          onCategoryChange={handleCategoryChange}
           onSelect={selectTool}
+          onOpenCatalog={() => setCatalogOpen(true)}
+          onCloseCatalog={() => setCatalogOpen(false)}
+          onToggleCatalog={() => setCatalogOpen((prev) => !prev)}
           onClearFilter={clearFilter}
         />
 
-        <div className="calc-detail">
-          {selectedTool ? (
+        {selectedTool && (
+          <div className="calc-detail">
             <ActiveToolWorkspace
               key={selectedTool.id}
               tool={selectedTool}
               isFavorite={favoriteIds.includes(selectedTool.id)}
               favoritePending={favAction.pending}
               onToggleFavorite={() => toggleFavorite(selectedTool.id)}
-              onBackMobile={clearSelectionMobile}
               note={notes.data?.get(selectedTool.id) ?? null}
               notesLoading={notes.status === "loading"}
               isAdmin={isAdmin}
               onEditNote={isAdmin ? () => setEditing(selectedTool) : undefined}
             />
-          ) : (
-            <div className="surface-card">
-              <EmptyState
-                title="Bir hesaplayıcı seçin"
-                description="Sol listeden bir klinik hesaplayıcı seçerek parametreleri girin."
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {isAdmin && (
@@ -169,7 +179,6 @@ function ActiveToolWorkspace({
   isFavorite,
   favoritePending,
   onToggleFavorite,
-  onBackMobile,
   note,
   notesLoading,
   isAdmin,
@@ -179,7 +188,6 @@ function ActiveToolWorkspace({
   isFavorite: boolean;
   favoritePending: boolean;
   onToggleFavorite: () => void;
-  onBackMobile: () => void;
   note: CalculatorNote | null;
   notesLoading: boolean;
   isAdmin: boolean;
@@ -220,12 +228,6 @@ function ActiveToolWorkspace({
 
   return (
     <div className="calc-active-shell">
-      <div className="calc-mobile-back">
-        <Button size="sm" variant="secondary" onClick={onBackMobile}>
-          ← Tüm hesaplayıcılar
-        </Button>
-      </div>
-
       <header className="calc-tool-header surface-card">
         <div className="calc-tool-header-top">
           <div>

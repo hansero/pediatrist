@@ -182,7 +182,7 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
   it("iv_maintenance_fluid: HBYS-first, 3 hacim yöntemi, jenerik ürünler, KCl limitleri, çift K ve zorunlu idrar uyarısı", () => {
     const tool = getCalculatorById("iv_maintenance_fluid")!;
 
-    // 1) 15 kg Holliday-Segar, %5D + %0,9 NaCl, potasyumsuz
+    // 1) 15 kg Holliday-Segar, %5D + %0,9 NaCl, potasyumsuz (dekstrozlu olduğundan K4 uyarısı yok)
     const noK = runTool("iv_maintenance_fluid", {
       weight: { raw: "15", unitId: "kg" },
       volumeMethod: { raw: "holliday_segar" },
@@ -199,6 +199,21 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     );
     expect(noK.warnings.some((w) => w.id === "urine_output_check" && w.severity === "info")).toBe(true);
     expect(noK.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(false);
+    expect(noK.warnings.some((w) => w.id === "maintenance_no_dextrose")).toBe(false);
+
+    // K4: Dekstrozsuz solüsyonlar (%0,9 NaCl, Ringer Laktat, çoklu elektrolit dengeli pH 7,4) hipoglisemi uyarısı + kopyalamaya dahil
+    for (const solId of ["ns_09", "ringer_lactate", "izolyte_s"] as const) {
+      const noDex = runTool("iv_maintenance_fluid", {
+        weight: { raw: "15", unitId: "kg" },
+        volumeMethod: { raw: "holliday_segar" },
+        solutionId: { raw: solId },
+        kMode: { raw: "none" },
+      });
+      expect(
+        noDex.warnings.some((w) => w.id === "maintenance_no_dextrose" && w.severity === "warning" && w.includeInCopy)
+      ).toBe(true);
+      expect(formatClinicalCopySummary(noDex)).toContain("[UYARI: Dekstrozsuz idame mayi");
+    }
 
     // 2) mEq/L ile KCl ekleme: HBYS'de 500 mL şişe hazırlama + zorunlu idrar uyarısı (warning, kopyalamaya dahil)
     const withKMeq = runTool("iv_maintenance_fluid", {
@@ -226,7 +241,7 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(withKCc.summaryLine).toContain("+ %7,5 KCl 30,0 mL");
     expect(withKCc.summaryLine).toContain("12,0 mL %7,5 KCl");
 
-    // 4) Hazır K+ içeren solüsyon (Ringer Laktat) KCl eklenmeden de idrar uyarısını warning yapar
+    // 4) Hazır K+ içeren solüsyon (Ringer Laktat): idrar uyarısı warning, 3 düzeyli tonisite info notu (hipotonik warning değil)
     const rl = runTool("iv_maintenance_fluid", {
       weight: { raw: "10", unitId: "kg" },
       volumeMethod: { raw: "holliday_segar" },
@@ -236,8 +251,9 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(rl.summaryLine).toContain("Hazır K: 4 mEq/L");
     expect(rl.warnings.some((w) => w.id === "urine_output_required" && w.severity === "warning")).toBe(true);
     expect(rl.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(false);
+    expect(rl.warnings.some((w) => w.id === "mildly_hypotonic_fluid_note" && w.severity === "info")).toBe(true);
 
-    // 5) VYA tabanlı + İzolyte P + ek KCl → çift K uyarısı + hipotonik uyarısı
+    // 5) VYA tabanlı + çoklu elektrolit pediatrik idame + ek KCl → çift K uyarısı + hipotonik + HBYS örnekli ad + monohidrat notu
     const doubleK = runTool("iv_maintenance_fluid", {
       weight: { raw: "10", unitId: "kg" },
       volumeMethod: { raw: "bsa" },
@@ -249,6 +265,29 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(doubleK.metrics[0].valueText).toBe("705");
     expect(doubleK.warnings.some((w) => w.id === "double_potassium" && w.includeInCopy)).toBe(true);
     expect(doubleK.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(true);
+    expect(doubleK.summaryLine).toContain("Çoklu elektrolit pediatrik idame (örn. Isolyte-P / İzolen-P)");
+    expect(doubleK.tables?.[0].rows.flat().join(" ")).toContain("≈ %4,55 susuz");
+    expect(doubleK.steps[1].expression).toContain("≈ %4,55 susuz");
+
+    const balancedS = runTool("iv_maintenance_fluid", {
+      weight: { raw: "15", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "izolyte_s" },
+      kMode: { raw: "none" },
+    });
+    expect(balancedS.summaryLine).toContain("Çoklu elektrolit dengeli pH 7,4 (örn. Isolyte-S / İzolen-S)");
+    expect(balancedS.summaryLine).toContain("Na: 141 mEq/L");
+    expect(balancedS.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(false);
+    expect(balancedS.warnings.some((w) => w.id === "mildly_hypotonic_fluid_note")).toBe(false);
+
+    const thirdNs = runTool("iv_maintenance_fluid", {
+      weight: { raw: "10", unitId: "kg" },
+      volumeMethod: { raw: "holliday_segar" },
+      solutionId: { raw: "d333_third_ns" },
+      kMode: { raw: "none" },
+    });
+    expect(thirdNs.tables?.[0].rows.flat().join(" ")).toContain("≈ %3,03 susuz");
+    expect(noK.tables?.[0].rows.flat().join(" ")).not.toContain("monohidrat");
 
     // 6) Kilo tabanlı + 5 cc/kg/gün KCl → günlük, hız ve santral limit uyarıları
     const highK = runTool("iv_maintenance_fluid", {
@@ -289,16 +328,23 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(low.warnings.some((w) => w.id === "maintenance_under_3kg")).toBe(true);
     expect(low.warnings.some((w) => w.id === "hypotonic_fluid_warning")).toBe(true);
 
-    // 9) Arayüz/çıktı metinlerinde İngilizce GIR kısaltması yer almaz
+    // 9) Arayüz/çıktı metinlerinde İngilizce GIR kısaltması ve C3 marka adları (İzodeks, İzolyte/Isolyte) yer almaz
     const displayTexts = [
       tool.title,
       tool.shortTitle,
       tool.summary,
       ...tool.formulaSummary,
-      ...tool.validityAndLimits,
-      ...tool.inputs.flatMap((f) => [f.label, f.hint ?? ""]),
+      ...tool.inputs.flatMap((f) => [
+        f.label,
+        f.hint ?? "",
+        ...(f.kind === "select" ? f.options.map((o) => o.label) : []),
+      ]),
       ...withKMeq.metrics.flatMap((m) => [m.label, m.sublabel ?? "", m.copyText]),
       ...(withKMeq.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...(doubleK.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...(balancedS.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...doubleK.warnings.flatMap((w) => [w.title, w.message]),
+      ...balancedS.warnings.flatMap((w) => [w.title, w.message]),
       ...withKMeq.warnings.flatMap((w) => [w.title, w.message]),
       withKMeq.interpretation?.title ?? "",
       withKMeq.interpretation?.text ?? "",
@@ -306,6 +352,13 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       withKMeq.summaryLine,
     ].join("\n");
     expect(/\bgir\b/i.test(displayTexts)).toBe(false);
+    expect(/izodeks|izolyte|isolyte|izolen/i.test(displayTexts)).toBe(false);
+
+    // 10) R1 kaynak bütünlüğü: TİTCK KÜB PDF bağlantıları ve erişim tarihi mevcut, kök URL yok
+    expect(tool.references.filter((r) => r.url?.includes("titck.gov.tr")).length).toBeGreaterThanOrEqual(10);
+    expect(tool.references.every((r) => !r.url?.endsWith("dailymed.nlm.nih.gov/"))).toBe(true);
+    expect(tool.references.every((r) => !r.url?.endsWith("paediatric-injectable-guidelines/"))).toBe(true);
+    expect(tool.references.filter((r) => r.accessedDate === "19.12.2026").length).toBeGreaterThanOrEqual(11);
   });
 
   it("schwartz_egfr: µmol/L dönüşümü, KDIGO evreleri ve O-03 yaş uyarısı birleştirme", () => {
@@ -413,8 +466,10 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       throw new Error("verbal alanı segmented + optionsFor olmalıdır");
     }
     const lt2Opts = verbalField.optionsFor({ ageGroup: { raw: "lt2" } });
-    expect(lt2Opts.find((o) => o.value === "5")?.label).toContain("Agular / gülümser / sesle izler");
+    expect(lt2Opts.find((o) => o.value === "5")?.label).toContain("Agular / gülümser / sese yönelir");
     expect(lt2Opts.find((o) => o.value === "4")?.label).toContain("Ağlar ama avutulabilir");
+    expect(lt2Opts.find((o) => o.value === "3")?.label).toContain("Tutarsız avutulabilir / inler");
+    expect(lt2Opts.find((o) => o.value === "2")?.label).toContain("Avutulamaz / ajite");
 
     const severe = runTool("pediatric_gcs", {
       ageGroup: { raw: "lt2" },
@@ -451,6 +506,31 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(moderate.metrics[0].valueText).toBe("4 / 17");
     expect(moderate.warnings.some((w) => w.severity === "warning")).toBe(true);
     expect(moderate.warnings.some((w) => w.severity === "critical")).toBe(false);
+
+    // K1 (Bjornson & Johnson, CMAJ 2013): 5 Orta, 6 Ağır (kritik + kopyalamaya dahil)
+    const mod5 = runTool("westley_croup", {
+      stridor: { raw: "2" },
+      retractions: { raw: "2" },
+      airEntry: { raw: "1" },
+      cyanosis: { raw: "0" },
+      consciousness: { raw: "0" },
+    });
+    expect(mod5.metrics[0].valueText).toBe("5 / 17");
+    expect(mod5.warnings.some((w) => w.id === "westley_moderate" && w.severity === "warning")).toBe(true);
+    expect(mod5.warnings.some((w) => w.severity === "critical")).toBe(false);
+
+    const sev6 = runTool("westley_croup", {
+      stridor: { raw: "2" },
+      retractions: { raw: "3" },
+      airEntry: { raw: "1" },
+      cyanosis: { raw: "0" },
+      consciousness: { raw: "0" },
+    });
+    expect(sev6.metrics[0].valueText).toBe("6 / 17");
+    expect(sev6.warnings.some((w) => w.id === "westley_severe" && w.severity === "critical" && w.includeInCopy)).toBe(
+      true
+    );
+    expect(formatClinicalCopySummary(sev6)).toContain("[UYARI: Ağır krup (Westley 6–11)");
 
     const failure = runTool("westley_croup", {
       stridor: { raw: "2" },
@@ -661,5 +741,10 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       short8h.summaryLine,
     ].join("\n");
     expect(/\bgir\b/i.test(displayTexts)).toBe(false);
+
+    // R1: fluid_check kaynak temizliği ve TİTCK KÜB bağlantıları
+    expect(tool.references.some((r) => r.url?.includes("titck.gov.tr"))).toBe(true);
+    expect(tool.references.every((r) => !r.url?.endsWith("dailymed.nlm.nih.gov/"))).toBe(true);
+    expect(tool.references.some((r) => r.accessedDate === "19.12.2026")).toBe(true);
   });
 });

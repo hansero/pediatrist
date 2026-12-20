@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { costeffBsa, haycockBsa, mostellerBsa } from "@/lib/pediatrics/formulas/bsa";
 import {
+  MAINTENANCE_SOLUTIONS,
+  MAINTENANCE_SOLUTIONS_BY_ID,
   dehydrationDeficit,
   evaluateMaintenanceFluid,
   hollidaySegarMaintenance,
@@ -129,7 +131,7 @@ describe("Sıvı ve dehidratasyon formülleri (fluids.ts)", () => {
     expect(hsKCc.addedKPer500Ml).toBeCloseTo(12, 4);
     expect(hsKCc.totalKConcMeqL).toBeCloseTo(24, 2);
 
-    // 4) 10 kg VYA tabanlı (1500 mL/m²) + İzolyte P (hazır 20 mEq/L K) + 20 mEq/L ek KCl (çift K uyarısı)
+    // 4) 10 kg VYA tabanlı (1500 mL/m²) + Çoklu elektrolit pediatrik idame (hazır 20 mEq/L K) + 20 mEq/L ek KCl (çift K uyarısı)
     const doubleK = evaluateMaintenanceFluid({
       weightKg: 10,
       volumeMethod: "bsa",
@@ -144,6 +146,7 @@ describe("Sıvı ve dehidratasyon formülleri (fluids.ts)", () => {
     expect(doubleK.totalKConcMeqL).toBeCloseTo(40, 1);
     expect(doubleK.hasDoubleK).toBe(true);
     expect(doubleK.requiresCentralLine).toBe(false);
+    expect(doubleK.anhydrousDextrosePct).toBeCloseTo(4.5456, 3);
 
     // 5) 10 kg kilo tabanlı (100 mL/kg) + 5 cc/kg/gün KCl → günlük, hız ve santral limit aşımı
     const highK = evaluateMaintenanceFluid({
@@ -161,6 +164,54 @@ describe("Sıvı ve dehidratasyon formülleri (fluids.ts)", () => {
     expect(highK.exceedsDailyLimit).toBe(true);
     expect(highK.exceedsWeightRateLimit).toBe(true);
     expect(highK.requiresCentralLine).toBe(true);
+    expect(highK.anhydrousDextrosePct).toBeNull();
+  });
+
+  it("K3 TİTCK KÜB: 9 pediatrik ürün (izolyte_m çıkarıldı), izolyte_s Na 141, 3 düzeyli tonisite ve monohidrat eşdeğeri", () => {
+    expect(MAINTENANCE_SOLUTIONS).toHaveLength(9);
+    expect(MAINTENANCE_SOLUTIONS.some((s) => (s.id as string) === "izolyte_m")).toBe(false);
+
+    expect(MAINTENANCE_SOLUTIONS_BY_ID.get("izolyte_s")).toMatchObject({
+      naMeqL: 141,
+      baseKMeqL: 5,
+      dextrosePct: 0,
+      dextroseForm: "none",
+      tonicity: "isotonic",
+    });
+    expect(MAINTENANCE_SOLUTIONS_BY_ID.get("ringer_lactate")).toMatchObject({
+      naMeqL: 130,
+      baseKMeqL: 4,
+      tonicity: "mildly_hypotonic",
+    });
+    expect(MAINTENANCE_SOLUTIONS_BY_ID.get("d5_ns")?.tonicity).toBe("isotonic");
+    expect(MAINTENANCE_SOLUTIONS_BY_ID.get("ns_09")?.tonicity).toBe("isotonic");
+    for (const id of ["d5_half_ns", "d333_third_ns", "d5_fifth_ns", "d5w", "izolyte_p"] as const) {
+      expect(MAINTENANCE_SOLUTIONS_BY_ID.get(id)?.tonicity).toBe("hypotonic");
+    }
+
+    const third = evaluateMaintenanceFluid({
+      weightKg: 10,
+      volumeMethod: "holliday_segar",
+      solutionId: "d333_third_ns",
+      kMode: "none",
+    });
+    expect(third.anhydrousDextrosePct).toBeCloseTo(3.0273, 3);
+
+    const half = evaluateMaintenanceFluid({
+      weightKg: 10,
+      volumeMethod: "holliday_segar",
+      solutionId: "d5_half_ns",
+      kMode: "none",
+    });
+    expect(half.anhydrousDextrosePct).toBeCloseTo(4.5456, 3);
+
+    const d5w = evaluateMaintenanceFluid({
+      weightKg: 10,
+      volumeMethod: "holliday_segar",
+      solutionId: "d5w",
+      kMode: "none",
+    });
+    expect(d5w.anhydrousDextrosePct).toBeNull();
   });
 });
 
@@ -274,6 +325,23 @@ describe("Neonatal ve acil skor formülleri (neonatal.ts & scores.ts)", () => {
       total: 4,
       hasRedFlag: true,
       severity: "moderate",
+      tone: "critical",
+    });
+    // K1 (Bjornson & Johnson, CMAJ 2013): 3–5 Orta, 6–11 Ağır
+    expect(
+      calculateWestleyCroup({ stridor: 2, retractions: 2, airEntry: 1, cyanosis: 0, consciousness: 0 })
+    ).toMatchObject({
+      total: 5,
+      hasRedFlag: false,
+      severity: "moderate",
+      tone: "warning",
+    });
+    expect(
+      calculateWestleyCroup({ stridor: 2, retractions: 3, airEntry: 1, cyanosis: 0, consciousness: 0 })
+    ).toMatchObject({
+      total: 6,
+      hasRedFlag: false,
+      severity: "severe",
       tone: "critical",
     });
     expect(
@@ -407,6 +475,12 @@ describe("Mayi kontrolü formülleri (fluidCheck.ts)", () => {
     const noNa = evaluateFluidCheck({ ...baseFluid, na09Ml: 0, kVolumeMl: 0, dex10Ml: 1000 });
     expect(noNa.nearestNaRef).toBeNull();
     expect(noNa.hasAnyK).toBe(false);
+
+    // B1: 1/3 SF (51 mEq/L) ve 1/5 SF (%0,2 NaCl, 34 mEq/L) TİTCK KÜB değerleriyle hizalıdır.
+    const refThird = evaluateFluidCheck({ ...baseFluid, na09Ml: 330, dex10Ml: 650 });
+    expect(refThird.nearestNaRef).toMatchObject({ label: "1/3 SF", concentrationMeqL: 51 });
+    const refFifth = evaluateFluidCheck({ ...baseFluid, na09Ml: 220, dex10Ml: 760 });
+    expect(refFifth.nearestNaRef).toMatchObject({ label: "1/5 SF (%0,2 NaCl)", concentrationMeqL: 34 });
 
     // Ayrı sıvı varken K verisi eksikse: mayi içi limit içinde olanlar "missing", tek başına aşanlar "exceeded" kalır.
     const missingOtherK = evaluateFluidCheck({

@@ -10,11 +10,11 @@ const EYE_OPTIONS: SelectOption[] = [
 ];
 
 const VERBAL_LT2_OPTIONS: SelectOption[] = [
-  { value: "5", label: "5 — Agular / gülümser / sesle izler" },
-  { value: "4", label: "4 — Ağlar ama avutulabilir" },
-  { value: "3", label: "3 — Sürekli ağlar / inler / avutulamaz" },
-  { value: "2", label: "2 — Huzursuz / iniltili" },
-  { value: "1", label: "1 — Yanıt yok" },
+  { value: "5", label: "5 — Agular / gülümser / sese yönelir / etkileşim kurar" },
+  { value: "4", label: "4 — Ağlar ama avutulabilir / uygunsuz etkileşim" },
+  { value: "3", label: "3 — Tutarsız avutulabilir / inler" },
+  { value: "2", label: "2 — Avutulamaz / ajite" },
+  { value: "1", label: "1 — Sözel yanıt yok" },
 ];
 
 const VERBAL_GE2_OPTIONS: SelectOption[] = [
@@ -95,7 +95,7 @@ export const pediatricGcsTool: CalculatorDefinition = {
     "Şiddet sınıflaması: 13–15 Hafif · 9–12 Orta · 3–8 Ağır (koma düzeyi)",
   ],
   validityAndLimits: [
-    "2 yaş altında sözel dönem öncesi bebekler için agulama/gülümseme (5 puan) ve avutulabilir ağlama (4 puan) basamakları kullanılır.",
+    "2 yaş altında sözel dönem öncesi bebeklerde güncel ACS NTDS / PECARN skalası kullanılır (5: gülümser/etkileşim kurar, 4: avutulabilir ağlama, 3: tutarsız avutulabilir/inler, 2: avutulamaz/ajite).",
     "Entübe hastalarda sözel puan alınamaz; klinik kayıtta bileşen notasyonu (G/S/M) ve entübasyon durumu ayrıca belirtilmelidir.",
     "Sedatif, nöromusküler bloker kullanımı veya derin hipotermi skoru yapay olarak düşürebilir.",
   ],
@@ -108,9 +108,10 @@ export const pediatricGcsTool: CalculatorDefinition = {
     },
     {
       citation:
-        "Reilly PL, Simpson DA, Sprod R, Thomas L. Assessing the conscious level in infants and young children: a paediatric version of the Glasgow Coma Scale. Childs Nerv Syst. 1988;4(1):30–33.",
-      year: 1988,
-      doi: "10.1007/BF00274080",
+        "Borgialli DA, Mahajan P, Hoyle JD Jr, et al.; Pediatric Emergency Care Applied Research Network (PECARN). Performance of the Pediatric Glasgow Coma Scale Score in the Evaluation of Children With Blunt Head Trauma. Acad Emerg Med. 2016;23(8):878–884.",
+      year: 2016,
+      doi: "10.1111/acem.13014",
+      pmid: "27197686",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),

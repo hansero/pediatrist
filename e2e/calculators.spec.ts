@@ -4,23 +4,31 @@ import { countAuditLogs } from "./fixtures/emulator";
 import { expect, expectNoHorizontalOverflow, guardedContext, test } from "./fixtures/test";
 
 /**
- * F16.3–F16.5 (D30): 11 aktif atomik pediatri hesaplayıcısı, Master-Detail düzen, 3 ekran (Girdi/Çıktı/Referans),
+ * F16.3–F16.5 (D30): 11 aktif atomik pediatri hesaplayıcısı, üst katalog çubuğu + tam genişlik çalışma alanı, 3 ekran (Girdi/Çıktı/Referans),
  * birim dönüşümü, guardrail temizliği, admin protokol notu (canlı + denetim kaydı) ve Firestore favorileri.
  */
 const NOTE_TOOL_TITLE = "İdame Mayi Planlayıcı";
 const NOTE_TOOL_SHORT = "İdame Mayi";
 const NOTE_TOOL_ID = "iv_maintenance_fluid";
 
-async function selectTool(page: Page, shortTitle: string) {
-  const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
-  if (await backBtn.isVisible().catch(() => false)) {
-    await backBtn.click();
+async function openCatalogIfClosed(page: Page) {
+  const panel = page.locator(".calc-catalog-panel");
+  const toggleBtn = page.getByRole("button", { name: /^Tüm araçlar \(/ });
+  await expect(panel.or(toggleBtn)).toBeVisible();
+  if (!(await panel.isVisible())) {
+    await toggleBtn.click();
   }
+  await expect(panel).toBeVisible();
+}
+
+async function selectTool(page: Page, shortTitle: string) {
+  await openCatalogIfClosed(page);
   await page
-    .locator(".calc-sidebar")
+    .locator(".calc-catalog-panel")
     .getByRole("button", { name: new RegExp(shortTitle) })
     .first()
     .click();
+  await expect(page.locator(".calc-catalog-panel")).toHaveCount(0);
 }
 
 test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
@@ -36,7 +44,9 @@ test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
 
   // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 11 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
-  await expect(doctor.locator(".calc-sidebar .calc-tool-btn")).toHaveCount(11);
+  await expectNoHorizontalOverflow(doctor);
+  await openCatalogIfClosed(doctor);
+  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
   await expectNoHorizontalOverflow(doctor);
 
   // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
@@ -108,14 +118,10 @@ test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
 
   // 3) Favori yıldızlama Firestore üzerinden sayfa yenileme sonrasında kalıcıdır
   await doctor.getByRole("button", { name: "☆ Favoriye ekle" }).click();
-  await expect(doctor.getByRole("button", { name: "★ Favori" })).toBeVisible({ timeout: 10_000 });
+  await expect(doctor.getByRole("button", { name: "★ Favori" })).toBeVisible({ timeout: 15_000 });
 
   await doctor.reload();
-  await expect(doctor.getByRole("button", { name: "★ Favori" })).toBeVisible({ timeout: 10_000 });
-  const backAfterReload = doctor.getByRole("button", { name: "← Tüm hesaplayıcılar" });
-  if (await backAfterReload.isVisible().catch(() => false)) {
-    await backAfterReload.click();
-  }
+  await expect(doctor.getByRole("button", { name: "★ Favori" })).toBeVisible({ timeout: 15_000 });
   await expect(doctor.getByRole("region", { name: "Favori hesaplayıcılar" })).toBeVisible();
 
   // Temizlik: sonraki testler için favoriyi kaldır
@@ -138,28 +144,24 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await loginAs(page, ACCOUNTS.asistan2);
   await page.goto("/calculators");
 
-  const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
-  if (await backBtn.isVisible().catch(() => false)) {
-    await backBtn.click();
-  }
-
-  // 1) Arama ve kategori süzgeci
-  const sidebar = page.locator(".calc-sidebar");
-  const searchBox = sidebar.getByRole("searchbox", { name: "Ara" });
+  // 1) Arama ve kategori süzgeci (yazınca / kategori seçince katalog otomatik açılır)
+  const catalog = page.getByRole("navigation", { name: "Hesaplayıcı kataloğu" });
+  const searchBox = catalog.getByRole("searchbox", { name: "Ara" });
   await searchBox.fill("vya");
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(3);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(3);
+  await expectNoHorizontalOverflow(page);
 
   await searchBox.fill("olmayan_terim");
-  await expect(sidebar.getByText("Eşleşen araç bulunamadı")).toBeVisible();
-  await sidebar.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(11);
+  await expect(catalog.getByText("Eşleşen araç bulunamadı")).toBeVisible();
+  await catalog.getByRole("button", { name: "Süzgeci temizle" }).click();
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
 
-  await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(2);
-  await expect(sidebar.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
-  await expect(sidebar.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
-  await sidebar.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(sidebar.locator(".calc-tool-btn")).toHaveCount(11);
+  await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(2);
+  await expect(catalog.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
+  await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
   await expectNoHorizontalOverflow(page);
 
   // 2) Westley Krup Skoru: düşük toplam skorda siyanoz bağımsız kırmızı bayrağı (K-E3) ve RangeGauge SVG

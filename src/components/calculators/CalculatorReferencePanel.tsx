@@ -82,7 +82,8 @@ export function CalculatorReferencePanel({
             {tool.references.map((ref, i) => (
               <li key={i}>
                 <span>{ref.citation}</span>
-                {(ref.doi || ref.pmid) && (
+                {ref.accessedDate && <span className="calc-ref-accessed"> (Erişim: {ref.accessedDate})</span>}
+                {(ref.doi || ref.pmid || ref.url) && (
                   <span className="calc-ref-links">
                     {ref.doi && (
                       <a href={`https://doi.org/${ref.doi}`} target="_blank" rel="noopener noreferrer">
@@ -96,6 +97,11 @@ export function CalculatorReferencePanel({
                         rel="noopener noreferrer"
                       >
                         PMID: {ref.pmid}
+                      </a>
+                    )}
+                    {ref.url && (
+                      <a href={ref.url} target="_blank" rel="noopener noreferrer">
+                        {ref.urlLabel ?? "Kaynak"}
                       </a>
                     )}
                   </span>

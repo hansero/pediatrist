@@ -11,9 +11,9 @@ export const DEXTROSE_MONOHYDRATE_MW = 198.17;
 export const NA_REFERENCE_SOLUTIONS: ReadonlyArray<{ label: string; concentrationMeqL: number }> = [
   { label: "SF", concentrationMeqL: 154 },
   { label: "1/2 SF", concentrationMeqL: 77 },
-  { label: "1/3 SF", concentrationMeqL: 51.2 },
+  { label: "1/3 SF", concentrationMeqL: 51 },
   { label: "1/4 SF", concentrationMeqL: 38.5 },
-  { label: "1/5 SF", concentrationMeqL: 30.8 },
+  { label: "1/5 SF (%0,2 NaCl)", concentrationMeqL: 34 },
   { label: "%3 NaCl", concentrationMeqL: 513 },
 ];
 

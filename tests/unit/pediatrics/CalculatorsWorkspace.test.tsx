@@ -57,6 +57,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+function selectTool(pattern: RegExp) {
+  const toggleBtn = screen.queryByRole("button", { name: /^Tüm araçlar \(/ });
+  if (toggleBtn) {
+    fireEvent.click(toggleBtn);
+  }
+  const panel = document.querySelector(".calc-catalog-panel") as HTMLElement;
+  expect(panel).toBeTruthy();
+  fireEvent.click(within(panel).getByRole("button", { name: pattern }));
+}
+
 describe("CalculatorsWorkspace (F16.3)", () => {
   it("canlı hesaplama yapar, geçersiz girdide eski çıktıyı temizler ve araç değişiminde girdileri sıfırlar", () => {
     renderWorkspace();
@@ -80,17 +90,15 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect((screen.getByRole("textbox", { name: /Vücut ağırlığı/ }) as HTMLInputElement).value).toBe("12");
 
     // Başka araca geçip geri dönünce önceki girdi tamamen sıfırlanır (RAM izolasyonu)
-    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: /İdame Mayi/ }));
-    fireEvent.click(within(sidebar).getByRole("button", { name: /VYA — Costeff/ }));
+    selectTool(/İdame Mayi/);
+    selectTool(/VYA — Costeff/);
     expect((screen.getByRole("textbox", { name: /Vücut ağırlığı/ }) as HTMLInputElement).value).toBe("");
     expect(screen.queryByText("0,54")).toBeNull();
   });
 
   it("2 düzeyli kopyalama: Westley kritik uyarısını klinik özete ekler ve tekil metrik kopyalar", async () => {
     renderWorkspace();
-    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: /Westley Krup Skoru/ }));
+    selectTool(/Westley Krup Skoru/);
 
     fireEvent.click(
       within(screen.getByRole("group", { name: /İnspiratuvar stridor/ })).getByRole("radio", { name: /0 — Yok/ })
@@ -149,8 +157,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
   it("Mayi Kontrolü (SIVI-02): sessiz eksik girdi, visibleWhen/defaultValue temizleme, canlı çıktı ve 4.000 mL engeli", () => {
     renderWorkspace();
-    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: /Mayi Kontrolü/ }));
+    selectTool(/Mayi Kontrolü/);
 
     // Yalnızca kilo girildiğinde kırmızı form hatası değil, Çıktı panelinde sessiz boş durum açıklaması görünür
     fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "10" } });
@@ -219,14 +226,13 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
   it("VYA — Haycock (ANT-03) ve CKiD U25 eGFR (NEF-02): canlı hesaplama ve sistatin C birleşik güncelleme", () => {
     renderWorkspace();
-    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
 
-    fireEvent.click(within(sidebar).getByRole("button", { name: /VYA — Haycock/ }));
+    selectTool(/VYA — Haycock/);
     fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "100" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "16" } });
     expect(screen.getByText("0,67")).toBeTruthy();
 
-    fireEvent.click(within(sidebar).getByRole("button", { name: /CKiD U25 eGFR/ }));
+    selectTool(/CKiD U25 eGFR/);
     fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
     fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "15" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "170" } });
@@ -240,8 +246,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
   it("İdame Mayi (SIVI-01): HBYS-first düzeni, KCl mod geçişi (mEq/L ↔ cc/kg/gün) ve zorunlu idrar uyarısı", () => {
     renderWorkspace();
-    const sidebar = screen.getByRole("complementary", { name: "Hesaplayıcı kataloğu" });
-    fireEvent.click(within(sidebar).getByRole("button", { name: /İdame Mayi/ }));
+    selectTool(/İdame Mayi/);
 
     fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "15" } });
     const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
@@ -266,5 +271,88 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(
       within(document.querySelector(".calc-copy-box") as HTMLElement).getByText(/\+ %7,5 KCl 30,0 mL/)
     ).toBeTruthy();
+  });
+
+  it("üst katalog çubuğu: masaüstünde kapalı başlar, arama/kategori/düğme ile açılır, Escape ile kapanır ve favoriler görünür kalır", () => {
+    renderWorkspace({ favoriteIds: ["bsa_costeff", "iv_maintenance_fluid"] });
+
+    // Masaüstünde aktif araç hemen görünür, katalog kapalıdır
+    expect(document.querySelector(".calc-catalog-panel")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: /Vücut Yüzey Alanı \(VYA\) — Costeff/ })).toBeTruthy();
+
+    // Favoriler şeridi katalog kapalıyken bile görünür ve tek tıkla araç değiştirir
+    const favRegion = screen.getByRole("region", { name: "Favori hesaplayıcılar" });
+    fireEvent.click(within(favRegion).getByRole("button", { name: /İdame Mayi/ }));
+    expect(screen.getByRole("heading", { level: 2, name: /İdame Mayi Planlayıcı/ })).toBeTruthy();
+    expect(document.querySelector(".calc-catalog-panel")).toBeNull();
+
+    // "Tüm araçlar" düğmesi açar/kapatır; Escape kapatıp odağı düğmeye döndürür
+    const toggleBtn = screen.getByRole("button", { name: /^Tüm araçlar \(/ });
+    expect(toggleBtn.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggleBtn);
+    expect(document.querySelector(".calc-catalog-panel")).toBeTruthy();
+    const hideBtn = screen.getByRole("button", { name: /^Kataloğu gizle/ });
+    expect(hideBtn.getAttribute("aria-expanded")).toBe("true");
+    hideBtn.focus();
+    fireEvent.keyDown(hideBtn, { key: "Escape" });
+    expect(document.querySelector(".calc-catalog-panel")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /^Tüm araçlar \(/ }));
+
+    // Arama yazınca katalog otomatik açılır; araç seçince kapanır ve arama temizlenir
+    const searchInput = screen.getByRole("searchbox", { name: "Ara" }) as HTMLInputElement;
+    fireEvent.change(searchInput, { target: { value: "vya" } });
+    const panelAfterSearch = document.querySelector(".calc-catalog-panel") as HTMLElement;
+    expect(panelAfterSearch).toBeTruthy();
+    expect(panelAfterSearch.querySelectorAll(".calc-tool-btn")).toHaveLength(3);
+    fireEvent.click(within(panelAfterSearch).getByRole("button", { name: /VYA — Haycock/ }));
+    expect(document.querySelector(".calc-catalog-panel")).toBeNull();
+    expect(searchInput.value).toBe("");
+
+    // Kategori çipine tıklayınca katalog otomatik açılır
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Kategori süzgeci" })).getByRole("button", { name: "Nefroloji" })
+    );
+    const panelAfterCategory = document.querySelector(".calc-catalog-panel") as HTMLElement;
+    expect(panelAfterCategory).toBeTruthy();
+    expect(panelAfterCategory.querySelectorAll(".calc-tool-btn")).toHaveLength(2);
+  });
+
+  it("mobil görünümde (< 960px) katalog açık başlar, araç seçilince kapanır", () => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    renderWorkspace();
+    const panel = document.querySelector(".calc-catalog-panel") as HTMLElement;
+    expect(panel).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 2, name: /VYA — Costeff/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Tüm araçlar \(/ })).toBeNull();
+
+    fireEvent.click(within(panel).getByRole("button", { name: /VYA — Costeff/ }));
+    expect(document.querySelector(".calc-catalog-panel")).toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: /Vücut Yüzey Alanı \(VYA\) — Costeff/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Tüm araçlar \(/ })).toBeTruthy();
+  });
+
+  it("R1 Referans sekmesi: İdame Mayi KÜB PDF ve RCH kılavuz bağlantıları ile erişim tarihini çizer", () => {
+    renderWorkspace();
+    selectTool(/İdame Mayi/);
+    fireEvent.click(screen.getByRole("tab", { name: "Referans" }));
+
+    const refPanel = screen.getByRole("tabpanel", { name: "Referans" });
+    const kubLinks = within(refPanel).getAllByRole("link", { name: "TİTCK KÜB (PDF)" });
+    expect(kubLinks.length).toBeGreaterThanOrEqual(10);
+    expect(kubLinks[0].getAttribute("target")).toBe("_blank");
+    expect(kubLinks[0].getAttribute("rel")).toBe("noopener noreferrer");
+
+    const rchLink = within(refPanel).getByRole("link", { name: "RCH Kılavuzu" });
+    expect(rchLink.getAttribute("href")).toBe("https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/");
+    expect(within(refPanel).getAllByText(/\(Erişim: 19\.12\.2026\)/).length).toBeGreaterThanOrEqual(11);
   });
 });

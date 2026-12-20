@@ -64,7 +64,7 @@ export function calculateWestleyCroup(input: WestleyCroupInput): WestleyCroupOut
       tone: "critical",
     };
   }
-  if (total >= 8) {
+  if (total >= 6) {
     return {
       total,
       hasRedFlag,

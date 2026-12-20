@@ -10,9 +10,13 @@ export const POTASSIUM_LIMITS = {
 export const MAINTENANCE_MAX_BSA_M2 = 2;
 export const MAINTENANCE_ADULT_CAP_ML = 2400;
 export const MAINTENANCE_PERIPHERAL_K_MAX_MEQ_L = 40;
+/** Dekstroz monohidrat (MA 198,17) → susuz glukoz (MA 180,16) dönüşüm katsayısı (USP–NF). */
+export const DEXTROSE_MONOHYDRATE_TO_ANHYDROUS = 180.16 / 198.17;
 
 export type MaintenanceVolumeMethod = "holliday_segar" | "bsa" | "kg";
 export type MaintenanceKMode = "none" | "meq_l" | "cc_kg";
+export type MaintenanceTonicity = "isotonic" | "mildly_hypotonic" | "hypotonic";
+export type DextroseForm = "none" | "anhydrous" | "monohydrate";
 
 export type MaintenanceSolutionId =
   | "d5_ns"
@@ -23,20 +27,28 @@ export type MaintenanceSolutionId =
   | "d5w"
   | "ringer_lactate"
   | "izolyte_p"
-  | "izolyte_m"
   | "izolyte_s";
 
 export interface MaintenanceSolutionDef {
   id: MaintenanceSolutionId;
+  /** Açılır listede gösterilen marka bağımsız jenerik ad ve özet bileşim. */
   label: string;
+  /** Tablo ve uyarılarda kullanılan marka bağımsız kısa jenerik ad. */
   shortOrderName: string;
+  /** Yalnızca HBYS kopyalama metninde kullanılan sınıf/örnekli ad (çoklu elektrolit ürünlerinde). */
+  hbysOrderName?: string;
   naMeqL: number;
   baseKMeqL: number;
   dextrosePct: number;
-  isHypotonic: boolean;
+  dextroseForm: DextroseForm;
+  tonicity: MaintenanceTonicity;
 }
 
-/** Türkiye KÜB verilerine göre doğrulanmış 10 hazır jenerik ve dengeli IV idame solüsyonu. */
+/**
+ * TİTCK KÜB verilerine göre doğrulanmış 9 pediatrik IV idame solüsyonu (erişim: 19.12.2026).
+ * Erişkin çoklu elektrolit idame ürünü (ISOLYTE-M / İZOLEN-M), KÜB §4.2 gereği pediatrik güvenlik
+ * gösterilmediği için listeden çıkarılmıştır.
+ */
 export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
   {
     id: "d5_ns",
@@ -45,7 +57,8 @@ export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
     naMeqL: 154,
     baseKMeqL: 0,
     dextrosePct: 5,
-    isHypotonic: false,
+    dextroseForm: "anhydrous",
+    tonicity: "isotonic",
   },
   {
     id: "d5_half_ns",
@@ -54,16 +67,18 @@ export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
     naMeqL: 77,
     baseKMeqL: 0,
     dextrosePct: 5,
-    isHypotonic: true,
+    dextroseForm: "monohydrate",
+    tonicity: "hypotonic",
   },
   {
     id: "d333_third_ns",
-    label: "%3,33 Dekstroz + %0,3 NaCl (1/3 İzodeks)",
+    label: "%3,33 Dekstroz + %0,3 NaCl (1/3)",
     shortOrderName: "%3,33 Dekstroz + %0,3 NaCl (1/3)",
     naMeqL: 51,
     baseKMeqL: 0,
     dextrosePct: 3.33,
-    isHypotonic: true,
+    dextroseForm: "monohydrate",
+    tonicity: "hypotonic",
   },
   {
     id: "d5_fifth_ns",
@@ -72,7 +87,8 @@ export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
     naMeqL: 34,
     baseKMeqL: 0,
     dextrosePct: 5,
-    isHypotonic: true,
+    dextroseForm: "monohydrate",
+    tonicity: "hypotonic",
   },
   {
     id: "ns_09",
@@ -81,7 +97,8 @@ export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
     naMeqL: 154,
     baseKMeqL: 0,
     dextrosePct: 0,
-    isHypotonic: false,
+    dextroseForm: "none",
+    tonicity: "isotonic",
   },
   {
     id: "d5w",
@@ -90,43 +107,40 @@ export const MAINTENANCE_SOLUTIONS: readonly MaintenanceSolutionDef[] = [
     naMeqL: 0,
     baseKMeqL: 0,
     dextrosePct: 5,
-    isHypotonic: true,
+    dextroseForm: "anhydrous",
+    tonicity: "hypotonic",
   },
   {
     id: "ringer_lactate",
-    label: "Ringer Laktat (hazır 4 mEq/L K)",
+    label: "Ringer Laktat (Na 130, hazır 4 mEq/L K)",
     shortOrderName: "Ringer Laktat",
     naMeqL: 130,
     baseKMeqL: 4,
     dextrosePct: 0,
-    isHypotonic: false,
+    dextroseForm: "none",
+    tonicity: "mildly_hypotonic",
   },
   {
     id: "izolyte_p",
-    label: "İzolyte P (%5D, Na 25, hazır 20 mEq/L K)",
-    shortOrderName: "İzolyte P",
+    label: "Çoklu elektrolit pediatrik idame (%5D, Na 25, hazır 20 mEq/L K)",
+    shortOrderName: "Çoklu elektrolit pediatrik idame",
+    hbysOrderName: "Çoklu elektrolit pediatrik idame (örn. Isolyte-P / İzolen-P)",
     naMeqL: 25,
     baseKMeqL: 20,
     dextrosePct: 5,
-    isHypotonic: true,
-  },
-  {
-    id: "izolyte_m",
-    label: "İzolyte M (%5D, Na 40, hazır 35 mEq/L K)",
-    shortOrderName: "İzolyte M",
-    naMeqL: 40,
-    baseKMeqL: 35,
-    dextrosePct: 5,
-    isHypotonic: true,
+    dextroseForm: "monohydrate",
+    tonicity: "hypotonic",
   },
   {
     id: "izolyte_s",
-    label: "İzolyte S (Na 140, hazır 5 mEq/L K)",
-    shortOrderName: "İzolyte S",
-    naMeqL: 140,
+    label: "Çoklu elektrolit dengeli pH 7,4 (Na 141, hazır 5 mEq/L K)",
+    shortOrderName: "Çoklu elektrolit dengeli pH 7,4",
+    hbysOrderName: "Çoklu elektrolit dengeli pH 7,4 (örn. Isolyte-S / İzolen-S)",
+    naMeqL: 141,
     baseKMeqL: 5,
     dextrosePct: 0,
-    isHypotonic: false,
+    dextroseForm: "none",
+    tonicity: "isotonic",
   },
 ] as const;
 
@@ -161,6 +175,8 @@ export interface MaintenanceFluidOutput {
   naMeqPerKgDay: number;
   glucoseGDaily: number;
   gihMgKgMin: number;
+  /** Yalnızca monohidrat dekstroz formüllerinde susuz glukoz yüzde eşdeğeri (ör. %5 → ≈ %4,55). */
+  anhydrousDextrosePct: number | null;
   baseKMeq: number;
   addedKMeq: number;
   addedKVolumeMl: number;
@@ -309,6 +325,8 @@ export function evaluateMaintenanceFluid(input: MaintenanceFluidInput): Maintena
   const naMeqPerKgDay = naMeqDaily / weightKg;
   const glucoseGDaily = dailyMl * (solution.dextrosePct / 100);
   const gihMgKgMin = (glucoseGDaily * 1000) / (weightKg * 1440);
+  const anhydrousDextrosePct =
+    solution.dextroseForm === "monohydrate" ? solution.dextrosePct * DEXTROSE_MONOHYDRATE_TO_ANHYDROUS : null;
 
   const baseKMeq = (dailyMl / 1000) * solution.baseKMeqL;
   let addedKMeq = 0;
@@ -341,6 +359,7 @@ export function evaluateMaintenanceFluid(input: MaintenanceFluidInput): Maintena
     naMeqPerKgDay,
     glucoseGDaily,
     gihMgKgMin,
+    anhydrousDextrosePct,
     baseKMeq,
     addedKMeq,
     addedKVolumeMl,

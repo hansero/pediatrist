@@ -162,10 +162,12 @@ export interface CalculatorResult {
 
 export interface ScientificReference {
   citation: string;
-  year: number;
+  year?: number;
   doi?: string;
   pmid?: string;
   url?: string;
+  urlLabel?: string;
+  accessedDate?: string;
 }
 
 export interface CalculatorDefinition {

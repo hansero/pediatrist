@@ -35,14 +35,18 @@ test("hekim sayfaları", async ({ page }) => {
     await check(page, `hekim ${path}`);
   }
 
-  // Aktif hesaplama çıktısı (uyarı, metrik kartları, DataTable, SVG) ve Referans sekmesi denetimi (F16.4)
+  // Aktif hesaplama çıktısı (uyarı, metrik kartları, DataTable, SVG), açık katalog ve Referans sekmesi denetimi (F16.4)
   await page.goto("/calculators");
-  const backBtn = page.getByRole("button", { name: "← Tüm hesaplayıcılar" });
-  if (await backBtn.isVisible().catch(() => false)) {
-    await backBtn.click();
+  const panel = page.locator(".calc-catalog-panel");
+  const toggleBtn = page.getByRole("button", { name: /^Tüm araçlar \(/ });
+  await expect(panel.or(toggleBtn)).toBeVisible();
+  if (!(await panel.isVisible())) {
+    await toggleBtn.click();
   }
+  await expect(panel).toBeVisible();
+  await check(page, "hekim /calculators › açık katalog");
   await page
-    .locator(".calc-sidebar")
+    .locator(".calc-catalog-panel")
     .getByRole("button", { name: /Westley Krup Skoru/ })
     .first()
     .click();

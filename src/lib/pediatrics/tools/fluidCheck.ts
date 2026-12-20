@@ -299,18 +299,36 @@ export const fluidCheckTool: CalculatorDefinition = {
   references: [
     {
       citation: "Royal Children's Hospital (RCH) Melbourne. Clinical Practice Guidelines: Hypokalaemia.",
-      year: 2024,
       url: "https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/",
+      urlLabel: "RCH Kılavuzu",
     },
     {
       citation: "Royal Children's Hospital (RCH) Melbourne. Paediatric Injectable Guidelines: Potassium Chloride.",
-      year: 2024,
+    },
+    {
+      citation: "DailyMed (U.S. National Library of Medicine). Sodium Bicarbonate Injection.",
+    },
+    {
+      citation: "USP–NF Monograph: Dextrose (dekstroz monohidrat MA: 198,17 g/mol).",
+      url: "https://doi.usp.org/USPNF/USPNF_M24180_06_01.html",
+      urlLabel: "USP–NF",
+      accessedDate: "19.12.2026",
     },
     {
       citation:
-        "DailyMed (U.S. National Library of Medicine). Sodium Bicarbonate Injection; Dextrose Monohydrate Injection.",
-      year: 2024,
-      url: "https://dailymed.nlm.nih.gov/",
+        "TİTCK KÜB — POTASYUM KLORÜR 75 mg/1 ml enjeksiyonluk çözelti (Drogsan, Ruhsat 161/87, onay: 06.12.2019; 10 mL = 10 mEq K⁺, 1 mEq/mL).",
+      year: 2019,
+      url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/Potasyum%20Klor%C3%BCr%2075%20mg1%20ml%20enjeksiyonluk%20%C3%A7%C3%B6zelti%20-k%C3%BCb.pdf_bab43ee6-8b24-4632-99c5-4b308b9aefb5.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
+    },
+    {
+      citation:
+        "TİTCK KÜB — POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti (Polifarma, Ruhsat 200/44, onay: 04.10.2019; Na 154 mEq/L).",
+      year: 2019,
+      url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/uygun-k%C3%BCb.pdf_8ee59987-3d27-4fbe-9681-391a744e0c5e.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
     },
     {
       citation:

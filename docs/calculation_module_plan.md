@@ -46,13 +46,13 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 | # | Karar Alanı | Kararlaştırılan Yaklaşım | Gerekçe ve Klinik Fayda |
 |---|---|---|---|
 | **1** | **Katalog Granülaritesi** | **Atomik ve modüler katalog.** Her klinik formül/hesaplama ayrı, odaklı bir araçtır (ör. VYA Costeff ayrı, Schwartz eGFR ayrı). | Karmaşıklığı azaltır; yeni araç eklemek yalnızca yeni bir tanım dosyası + test eklemek kadar sadeleşir. |
-| **2** | **Sayfa Yerleşimi ve Gezinme** | **Tek sayfa Master-Detail (`/calculators`).** Masaüstünde solda aranabilir/süzülebilir araç listesi + sağda çalışma alanı; mobilde liste ↔ araç görünümü (`Geri` düğmesi ile). Seçili araç `?tool=<id>` URL sorgu parametresinde tutulur. | Hekim sayfadan ayrılmadan araçlar arası hızlı geçiş yapar; URL paylaşılabilir/yenilenebilir olur (**hasta girdisi asla URL'ye yazılmaz**). |
-| **3** | **Çalışma Alanı ve Hesaplama Tetiklemesi** | Sağ panelde 2 sekme: **`Hesapla`** ve **`Referans`**. `Hesapla` sekmesinde Girdi ve Çıktı ekranları geniş ekranda (`≥ 1200px`) yan yana (dar/mobil ekranda üst-alt) yer alır. Geçerli zorunlu girdiler tamamlandığında çıktı **anlık** hesaplanır; girdi eksik veya geçersiz olduğunda eski çıktı **anında temizlenir**. | Hızlı poliklinik/nöbet kullanımı sağlarken, girdi değiştirildiğinde ekranda bayat (yanlış hastaya ait) eski sonucun kalmasını engeller. |
-| **4** | **Çok Formüllü Kavramlar** | **Tek araç = tek sabit formül veya sabit zincir.** Aynı kavramın farklı formülleri soldaki listede ayrı araçlardır (örn. `VYA — Costeff (Ağırlıktan)` ve `VYA — Mosteller (Boy ve Ağırlıktan)`). Çok adımlı araçlar (Defisit+İdame) sabit bir fonksiyon zinciri çalıştırır; ortak alt formüller paylaşılır. | Hangi formülün çalıştığı her an nettir; gizli formül değişimi kaynaklı yanlış yorumlama riski ortadan kalkar. |
+| **2** | **Sayfa Yerleşimi ve Gezinme** | **Üst yatay katalog çubuğu + açılır araç ızgarası (`/calculators`, Seçenek A).** Üstte arama, kategori çipleri, hızlı Favoriler şeridi ve `Tüm araçlar (11)` düğmesi; seçili araç `?tool=<id>` URL sorgu parametresinde tutulur ve aktif araç tam genişlikte açılır. Masaüstünde (`≥ 960px`) katalog kapalı başlar, mobilde (`< 960px`) liste-önce açık gelir. | İkinci sol kenar çubuğu kaldırılarak klinik monitörlerde `Girdi | Çıktı` alanına tam genişlik sağlanır; URL paylaşılabilir/yenilenebilir olur (**hasta girdisi asla URL'ye yazılmaz**). |
+| **3** | **Çalışma Alanı ve Hesaplama Tetiklemesi** | Çalışma alanında 2 sekme: **`Hesapla`** ve **`Referans`**. `Hesapla` sekmesinde Girdi ve Çıktı ekranları kullanılabilir alan **`≥ 760px`** olduğunda (`@container calc-workspace (min-width: 760px)`) yan yana, daha dar alanlarda üst-alt yer alır. Geçerli zorunlu girdiler tamamlandığında çıktı **anlık** hesaplanır; girdi eksik veya geçersiz olduğunda eski çıktı **anında temizlenir**. | Hızlı poliklinik/nöbet kullanımı sağlarken, girdi değiştirildiğinde ekranda bayat (yanlış hastaya ait) eski sonucun kalmasını engeller. |
+| **4** | **Çok Formüllü Kavramlar** | **Tek araç = tek sabit formül veya sabit zincir.** Aynı kavramın farklı formülleri katalogda ayrı araçlardır (örn. `VYA — Costeff (Ağırlıktan)` ve `VYA — Mosteller (Boy ve Ağırlıktan)`). Çok adımlı araçlar (Defisit+İdame) sabit bir fonksiyon zinciri çalıştırır; ortak alt formüller paylaşılır. | Hangi formülün çalıştığı her an nettir; gizli formül değişimi kaynaklı yanlış yorumlama riski ortadan kalkar. |
 | **5** | **Hasta Verisi İzolasyonu ve KVKK** | **Tam sıfırlama ve yalnızca RAM.** Her araç boş girdilerle başlar; araçlar arası otomatik kilo/boy/yaş taşınmaz. Hiçbir hasta ölçümü Firestore'a, `localStorage`/`sessionStorage`'a, URL'ye veya denetim loglarına yazılmaz. | Yanlış hastaya ait eski kilo/yaşla hesaplama yapma (hasta güvenliği) riskini sıfırlar ve KVKK uyumluluğunu korur. |
 | **6** | **Çıktı Yapı Taşları ve Kopyalama** | 4 standart çıktı bloğu: (1) Sayısal kartlar (`JetBrains Mono`, `tabular-nums`), (2) Klinik yorum/metin, (3) Döküm tablosu, (4) Saf erişilebilir SVG görsel. **2 düzeyli kopyalama:** tekil değer kopyalama + HBYS/epikrize hazır **"Klinik özeti kopyala"** (kritik uyarılar özete otomatik eklenir). | Tıbbi notlara tek tıkla hatasız aktarım; kritik uyarıların kopyalanan özette de korunması. |
 | **7** | **Referans Ekranı ve Protokol Notları** | 5 standart bölüm: (1) Formül & algoritma, (2) Girilen değerlerle canlı adım adım çözüm, (3) Geçerlilik aralığı & klinik kısıtlar, (4) Bilimsel yayınlar (DOI/PMID), (5) Kurumun Klinik Protokol Notu (`calculators_config/{id}`). Araçta protokol notu varsa `Hesapla` sekmesinde de kısa şerit görünür. | "Kara kutu" algısını ortadan kaldırır; eğitim hastanesinde asistan eğitimi ve kurum protokolüne uyumu destekler. |
-| **8** | **Klinik Güvenlik Sınırları (Guardrails)** | **İki katmanlı koruma:** (1) *Sert sınırlar* (imkansız değerler → hesaplama engellenir, alan altı hata gösterilir, eski çıktı temizlenir); (2) *Yumuşak/kritik uyarılar* (geçerlilik aralığı dışı veya klinik tehlike eşiği → sarı/kırmızı `Alert` + kopyalanan özete uyarı eklenir) + sabit kısa sorumluluk notu. *Bilinçli istisna: `fluid_check` (`SIVI-03`) toplam günlük sıvı > 4.000 mL olduğunda hesaplamayı engeller (kaynak araçla birebir uyum kararı; bkz. §5A).* | Fizyolojik dışı yazım hatalarını (örn. kilo `0` veya `1500 kg`) durdururken acil/uç hastalarda hekimi gereksiz onay kilidiyle yavaşlatmaz. |
+| **8** | **Klinik Güvenlik Sınırları (Guardrails)** | **İki katmanlı koruma:** (1) *Sert sınırlar* (imkansız değerler → hesaplama engellenir, alan altı hata gösterilir, eski çıktı temizlenir); (2) *Yumuşak/kritik uyarılar* (geçerlilik aralığı dışı veya klinik tehlike eşiği → sarı/kırmızı `Alert` + kopyalanan özete uyarı eklenir) + sabit kısa sorumluluk notu. *Bilinçli istisna: `fluid_check` (`SIVI-02`) toplam günlük sıvı > 4.000 mL olduğunda hesaplamayı engeller (kaynak araçla birebir uyum kararı; bkz. §5A).* | Fizyolojik dışı yazım hatalarını (örn. kilo `0` veya `1500 kg`) durdururken acil/uç hastalarda hekimi gereksiz onay kilidiyle yavaşlatmaz. |
 | **9** | **Türkçe Klinik Ergonomi ve Favoriler** | Ondalık ayırıcıda hem `,` hem `.` kabulü; Türkçe çıktı biçimi (`0,54 m²`); alan içi birim anahtarı (`kg / g`, `mg/dL / µmol/L`, `yıl / ay / gün`); ve Firestore `users/{uid}.favoriteCalculators` üzerinden cihazlar arası senkronlu **Favoriler**. | Türkçe klavye/numpad farklarını ortadan kaldırır; telefon ve poliklinik PC'sinde aynı sabitlenmiş araç listesini sunar. |
 | **10** | **Aşamalı Yol Haritası** | **Faz 1 (Tamamlandı):** Çekirdek motor + kapalı formüllü/skorlu atomik araçlar (mevcut kodda geçici olarak bulunan 2 yenidoğan aracı ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır; `/calculators` hedef kapsamında yenidoğan, persentil/LMS ve ilaç hesaplamaları yer almaz). **Faz 2 — `"Persentiller"` Paneli (Şu an kodlanmayacak):** Tüm persentiller ve LMS bağımlı bağıl fonksiyonlar (WHO/Neyzi LMS tabloları + 2B SVG eğrileri). **Diğer Ayrı Paneller (İleride organize edilecek, şu an kodlanmayacak):** `"Yenidoğan Hesaplamaları"` ve `"Pediatrik İlaçlar"` panelleri. | İlk sürümde klinik hata riski düşük, birim testleriyle %100 doğrulanmış araçlarla güvenle canlıya çıkış sağlar. |
 
@@ -60,43 +60,44 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 
 ## 3. Kullanıcı Deneyimi (UX) ve 3 Ekran Akışı
 
-### 3.1 Master-Detail Sayfa Yerleşimi (`/calculators`)
+### 3.1 Üst Katalog Çubuğu + Tam Genişlik Çalışma Alanı (`/calculators`)
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│ PageHeader: Pediatri Hesaplamaları                                              │
-├──────────────────────────┬──────────────────────────────────────────────────────┤
-│ SOL PANEL (Araç Kataloğu)│ SAĞ PANEL (Aktif Araç Çalışma Alanı)                 │
-│                          │ ┌──────────────────────────────────────────────────┐ │
-│ [ Ara: BSA, eGFR, sıvı ] │ │ ★ VYA — Costeff (Ağırlıktan)   [Antropometri]    │ │
-│ [Tümü][Antrop.][Sıvı]... │ │   [☆ Favori]  [Girdileri temizle]                │ │
-│                          │ ├──────────────────────────────────────────────────┤ │
-│ ★ FAVORİLER (varsa)      │ │ (i) Kurum Protokol Notu özeti (varsa)            │ │
-│  • Holliday-Segar İdame  │ ├──────────────────────┬───────────────────────────┤ │
-│  • Bedside Schwartz eGFR │ │ [ Hesapla ]          │ [ Referans ]              │ │
-│                          │ ├──────────────────────┴───────────────────────────┤ │
-│ TÜM ARAÇLAR              │ │ ┌── GİRDİ EKRANI ──────┐ ┌── ÇIKTI EKRANI ─────┐ │ │
-│  Antropometri            │ │ │ Vücut ağırlığı       │ │ [!] Uyarı (varsa)   │ │ │
-│  ▸ VYA — Costeff (Seçili)│ │ │ [ 12,5 ]  [kg | g]   │ │ ┌─────────────────┐ │ │ │
-│  • VYA — Mosteller       │ │ │ (varsa hata mesajı)  │ │ │ 0,56 m²  [Kopy.]│ │ │ │
-│  • Prematüre Düz. Yaş    │ │ │                      │ │ └─────────────────┘ │ │ │
-│  Sıvı ve Elektrolit      │ │ │                      │ │ SVG Görsel (varsa)  │ │ │
-│  • Holliday-Segar İdame  │ │ │                      │ │ Tablo / Yorum       │ │ │
-│  • Dehidratasyon Sıvı    │ │ │                      │ │ [Klinik Özeti Kopy.]│ │ │
-│  Nefroloji / Acil...     │ │ │                      │ │ Kısa sorumluluk notu│ │ │
-│                          │ │ └──────────────────────┘ └─────────────────────┘ │ │
-└──────────────────────────┴──────────────────────────────────────────────────────┘
+│ PageHeader: Pediatri hesaplayıcıları                                            │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│ ÜST KATALOG ÇUBUĞU (Arama + Kategori Çipleri + Hızlı Favoriler + Tüm araçlar)   │
+│  Ara [ VYA, eGFR, sıvı, krup… ]                 11 aktif araç  [Tüm araçlar ▾]  │
+│  [Tümü][Antropometri][Sıvı ve Elektrolit][Nefroloji][Neonatoloji][Acil/Skorlar] │
+│  FAVORİLER: [★ İdame Mayi]  [★ Bedside Schwartz eGFR]                           │
+│  (Açıldığında altında çok sütunlu araç ızgarası açılır; seçimde kapanır)        │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│ AKTİF ARAÇ ÇALIŞMA ALANI (%100 genişlik)                                        │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │ VYA — Costeff (Ağırlıktan)   [Antropometri]  ANT-01          [☆ Favoriye]  │ │
+│ ├─────────────────────────────────────────────────────────────────────────────┤ │
+│ │ [ Hesapla ]  [ Referans ]                                                   │ │
+│ ├─────────────────────────────────────────────────────────────────────────────┤ │
+│ │ ┌── GİRDİ EKRANI ─────────────────┐  ┌── ÇIKTI EKRANI ────────────────────┐ │ │
+│ │ │ Vücut ağırlığı                  │  │ [!] Uyarı (varsa)                  │ │ │
+│ │ │ [ 12,5 ]  [kg | g]              │  │ 0,56 m²  [Kopyala]                 │ │ │
+│ │ │ (varsa hata mesajı)             │  │ SVG Görsel / Tablo / Yorum         │ │ │
+│ │ └─────────────────────────────────┘  │ [Klinik özeti kopyala]             │ │ │
+│ │                                      └────────────────────────────────────┘ │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Duyarlı Kırılma Noktaları (`AppShell` `960px` ile hizalı):**
-- **Mobil (`< 960px`):** İlk açılışta `?tool=` yoksa yalnızca **Sol Panel (Araç Kataloğu)** görünür; bir araca dokunulunca `?tool=<id>` ayarlanır ve **Sağ Panel** tam genişlikte açılır, üstte `← Tüm hesaplayıcılar` düğmesi yer alır. `Hesapla` sekmesinde **Girdi Ekranı** üstte, **Çıktı Ekranı** altında sıralanır.
-- **Orta Masaüstü (`960px – 1199px`):** `AppShell` sol menüsü ile birlikte Master-Detail (`Sol Panel + Sağ Panel`) 2 sütunu açılır; 4 sütun sıkışmasını önlemek için Sağ Panel içindeki `Girdi` üstte, `Çıktı` altta dikey sıralanır.
-- **Geniş Masaüstü (`≥ 1200px`):** Sağ Panel içindeki **Girdi Ekranı** ve **Çıktı Ekranı** yan yana yerleşir.
+**Duyarlı ve Kapsayıcı-Temelli (Container Query) Kırılma Noktaları:**
+- **Mobil (`< 960px`):** İlk açılışta `?tool=` yoksa katalog ızgarası açık gelir; bir araca dokunulunca `?tool=<id>` ayarlanır, katalog otomatik kapanır ve aktif araç tam genişlikte açılır. Yeniden seçim için üst çubuktaki `Tüm araçlar (11)` düğmesi, arama kutusu veya kategori çipleri kullanılır.
+- **Masaüstü (`≥ 960px`):** İlk açılışta `?tool=` yoksa ilk favori (veya ilk araç) seçilir ve katalog daraltılmış başlar; böylece `AppShell` sol menüsü açıkken bile aktif araç %100 genişlikte açılır.
+- **Kapsayıcı Sorgusu (`@container calc-workspace (min-width: 760px)`):** `Hesapla` sekmesindeki **Girdi Ekranı** ve **Çıktı Ekranı**, çalışma alanının gerçek kullanılabilir genişliği `≥ 760px` olduğunda yan yana yerleşir (1280px monitörde ana sol menü açıkken de, 960–1199px aralığında ana menü daraltıldığında da çalışır); daha dar genişliklerde dikey sıralanır.
 
-### 3.2 Sol Panel — Arama, Kategoriler ve Favoriler
-- **Türkçe-duyarsız arama:** `toLocaleLowerCase("tr-TR")` + aksan/şapka normalizasyonu ile araç adı, formül adı, kategori ve gizli anahtar kelimelerde (örn. `"vya"`, `"bsa"`, `"egfr"`, `"kreatinin"`, `"krup"`, `"preterm"`, `"gks"`) anlık süzme.
-- **Kategori çipleri:** `Tümü`, `Antropometri`, `Sıvı ve Elektrolit`, `Nefroloji`, `Neonatoloji` *(geçici — ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır)*, `Acil ve Skorlar`. *(Hedef `/calculators` kategorileri yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.)*
-- **Sabitlenen Favoriler grubu:** Kullanıcının yıldızladığı araçlar listenin en üstünde ayrı bir `Favoriler` bölümünde görünür (yine de kategorideki yerinde kalır; arama aktifse yalnızca eşleşen favoriler görünür).
+### 3.2 Üst Katalog Çubuğu — Arama, Kategoriler, Favoriler ve Açılır Araç Izgarası
+- **Türkçe-duyarsız arama:** `toLocaleLowerCase("tr-TR")` + aksan/şapka normalizasyonu ile araç adı, formül adı, kategori ve gizli anahtar kelimelerde (örn. `"vya"`, `"bsa"`, `"egfr"`, `"kreatinin"`, `"krup"`, `"preterm"`, `"gks"`) anlık süzme. Metin yazıldığında katalog ızgarası otomatik açılır; `Enter` tek eşleşmede aracı doğrudan seçer; `Escape` önce aramayı temizler, boşsa kataloğu kapatır ve odağı `Tüm araçlar` düğmesine döndürür.
+- **Kategori çipleri:** `Tümü`, `Antropometri`, `Sıvı ve Elektrolit`, `Nefroloji`, `Neonatoloji` *(geçici — ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır)*, `Acil ve Skorlar`. *(Hedef `/calculators` kategorileri yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.)* Bir çipe tıklandığında katalog ızgarası otomatik açılır.
+- **Hızlı Favoriler şeridi:** Kullanıcının yıldızladığı araçlar katalog kapalıyken bile üst çubukta tek tık erişimli hap düğmeler (`aria-label="Favori hesaplayıcılar"`) olarak görünür.
+- **Açılır araç ızgarası:** İç kaydırma (`max-height`/`overflow-y`) kullanmadan `repeat(auto-fill, minmax(min(220px, 100%), 1fr))` çok sütunlu ızgara olarak açılır; herhangi bir araç seçildiğinde otomatik kapanır ve arama/kategori süzgeci temizlenir.
 
 ### 3.3 Sağ Panel — Çalışma Alanı Davranışı
 
@@ -105,9 +106,9 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
    - Mevcut [`Field`](../src/components/ui/Field.tsx) bileşeniyle uyumlu erişilebilir etiketler, birim anahtarı (`[kg | g]`, `[mg/dL | µmol/L]`, `[yıl | ay | gün]`) ve açıklayıcı ipuçları.
    - Sayısal alanlarda `type="text"` + `inputMode="decimal"` kullanılır (tarayıcıların locale virgül/nokta tutarsızlığını aşmak ve `,` ile `.` girişini eşit biçimde kabul etmek için).
    - İmkansız değer girildiğinde (ör. `0`, negatif, metin, fizyolojik üst sınır aşımı) alan altında anında Türkçe hata gösterilir ve sağdaki Çıktı Ekranı temizlenir.
-   - **Araç değiştirme izolasyonu:** Soldan başka bir araç seçildiğinde React form durumu (`key={selectedTool.id}`) tamamen sıfırlanır; eski aracın girdileri yeni araca aktarılmaz.
+   - **Araç değiştirme izolasyonu:** Üst katalogdan başka bir araç seçildiğinde React form durumu (`key={selectedTool.id}`) tamamen sıfırlanır; eski aracın girdileri yeni araca aktarılmaz.
 2. **Çıktı Ekranı:**
-   - Zorunlu girdiler eksikse veya sert doğrulama hatası varsa nötr boş durum (`EmptyState`) gösterilir: *"Sonuçları görmek için sol taraftaki gerekli parametreleri girin."*
+   - Zorunlu girdiler eksikse veya sert doğrulama hatası varsa nötr boş durum (`EmptyState`) gösterilir: *"Sonuçları görmek için gerekli parametreleri girin."*
    - Girdiler geçerliyse sırasıyla şu bileşenler görünür:
      1. **Klinik Uyarı Şeritleri (`Alert`):** Tetiklenen `warning` (sarı) veya `critical` (kırmızı) uyarılar en üstte yer alır.
      2. **Sayısal Sonuç Kartları:** Birincil (büyük vurgu) ve ikincil metrikler; değerler `JetBrains Mono` ve `tabular-nums` ile Türkçe biçimde (`0,54 m²`) gösterilir; her kartın sağında tek tık **"Değeri kopyala"** düğmesi bulunur.
@@ -138,7 +139,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 ```
 functions/src/
 ├── shared/
-│   ├── constants.ts            # CALCULATOR_IDS (12 atomik ID — fluid_check, bsa_haycock, ckid_u25_egfr dahil), LIMITS.maxFavoriteCalculators
+│   ├── constants.ts            # CALCULATOR_IDS (11 aktif atomik ID — dehydration_fluid arşivde), LIMITS.maxFavoriteCalculators
 │   ├── types.ts                # MemberDoc.favoriteCalculators?: CalculatorId[], CalculatorConfigDoc (korunur)
 │   └── schemas.ts              # UpdateCalculatorFavoritesRequest/Response, ExportMemberDataResponse.profile.favoriteCalculators, CALLABLES
 ├── calculatorsService.ts       # updateCalculatorConfig (admin, mevcut) + updateCalculatorFavorites (member, yeni)
@@ -169,8 +170,7 @@ src/
 │       │   ├── bsaHaycock.ts
 │       │   ├── correctedAge.ts
 │       │   ├── ivMaintenanceFluid.ts
-│       │   ├── dehydrationFluid.ts
-│       │   ├── fluidCheck.ts
+│       │   ├── fluidCheck.ts       # (dehydrationFluid.ts → archive/pediatrics/dehydrationFluid.ts)
 │       │   ├── schwartzEgfr.ts
 │       │   ├── ckidU25Egfr.ts
 │       │   ├── pediatricGcs.ts
@@ -179,15 +179,15 @@ src/
 │       ├── registry.ts         # Katalog, Türkçe arama, klinik özet formatlayıcı (F16.3'te CALCULATOR_IDS ile 1-1 bağlanır)
 │       └── index.ts            # Tek giriş noktası export'ları
 ├── components/calculators/
-│   ├── CalculatorsWorkspace.tsx       # Master-detail orkestratör (?tool= senkronu, mobil görünüm, araç izolasyonu)
-│   ├── CalculatorSidebar.tsx          # Arama, kategori çipleri, Favoriler grubu, araç listesi
+│   ├── CalculatorsWorkspace.tsx       # Çalışma alanı orkestratörü (?tool= senkronu, katalog açık/kapalı, araç izolasyonu)
+│   ├── CalculatorCatalogBar.tsx       # Üst yatay katalog çubuğu, arama, kategori çipleri, Favoriler şeridi, açılır ızgara
 │   ├── CalculatorInputForm.tsx        # Bildirimsel InputFieldDef form üreteci + birim anahtarı + temizle
 │   ├── CalculatorOutputPanel.tsx      # Uyarılar, metrik kartları, tablo, SVG, 2 düzeyli kopyalama, sorumluluk notu
 │   ├── CalculatorVisuals.tsx          # Saf SVG RangeGaugeVisual ve StackedBarVisual (chart2d, Persentiller paneliyle eklenecek)
 │   ├── CalculatorReferencePanel.tsx   # 5 standart referans bölümü + canlı adım çözüm + admin NoteDialog
 │   └── Calculators.tsx                # Geriye dönük temiz sarmalayıcı veya kaldırılıp page.tsx'ten CalculatorsWorkspace kullanımı
 └── styles/
-    └── ui.css                  # Master-detail (< 960px mobil, ≥ 1200px Girdi|Çıktı yan yana), metrik kartları (--font-mono), SVG stilleri
+    └── ui.css                  # Üst katalog çubuğu, açılır araç ızgarası, @container Girdi|Çıktı, metrik kartları (--font-mono), SVG stilleri
 ```
 
 ### 4.2 Çekirdek TypeScript Arayüz Tasarımı (`src/lib/pediatrics/types.ts`)
@@ -350,10 +350,12 @@ export interface CalculatorResult {
 
 export interface ScientificReference {
   citation: string;
-  year: number;
+  year?: number;
   doi?: string;
   pmid?: string;
   url?: string;
+  urlLabel?: string;
+  accessedDate?: string;
 }
 
 export interface CalculatorDefinition {
@@ -529,9 +531,36 @@ export interface CalculatorDefinition {
 ### Araç 4 (Revize): `iv_maintenance_fluid` — İdame Mayi Planlayıcı (`SIVI-01`)
 - **Önceki kimlik/ad:** `holliday_segar` (`Holliday-Segar İdame Sıvısı`) → 2026-12-19 majör revizyonuyla yerini aldı.
 - **Total hacim yöntemleri:** `Holliday-Segar` (100-50-20) · `VYA tabanlı` (Costeff, 2 m² tavanı, varsayılan `1500 mL/m²/gün`) · `Kilo tabanlı` (varsayılan `100 mL/kg/gün`). `> 2.400 mL/24 sa` için sarı erişkin tavanı uyarısı (engel yok).
-- **Mayi içeriği (10 hazır jenerik/dengeli ürün, Türkiye KÜB):** `%5D+%0,9 NaCl` (varsayılan, AAP 2018), `%5D+%0,45 NaCl`, `%3,33D+%0,3 NaCl (1/3)`, `%5D+%0,2 NaCl`, `%0,9 NaCl`, `%5 Dekstroz`, `Ringer Laktat` (4 mEq/L K), `İzolyte P` (20 mEq/L K), `İzolyte M` (35 mEq/L K), `İzolyte S` (5 mEq/L K). Hazır K⁺ toplam hesaba otomatik dahil edilir; üstüne KCl eklenirse çift potasyum uyarısı verilir.
+- **4 katmanlı ayrım (`K3 + C3 + R1`, erişim: 19.12.2026):**
+  - *Arayüz (dropdown, tablo, uyarılar):* Markadan bağımsız jenerik adlar (`İzodeks` ve `İzolyte` marka adları arayüzden çıkarıldı; yalnızca gizli arama anahtar kelimelerinde tutulur).
+  - *HBYS kopyalama metni:* Çoklu elektrolit ürünlerinde parantez içi sınıf/örnekli biçim kullanılır (`Çoklu elektrolit pediatrik idame (örn. Isolyte-P / İzolen-P)`, `Çoklu elektrolit dengeli pH 7,4 (örn. Isolyte-S / İzolen-S)`).
+  - *Hesaplama motoru:* 9 doğrulanmış pediatrik IV idame solüsyonunun sayısal konsantrasyonları, 3 düzeyli tonisite (`isotonic` | `mildly_hypotonic` | `hypotonic`) ve monohidrat dekstroz şeffaflığı (`anhydrousDextrosePct`: `%5 → ≈ %4,55`, `%3,33 → ≈ %3,03`).
+  - *Referans sekmesi ve doğrulama tablosu:* Ticari ad, üretici/ruhsat no, KÜB onay tarihi, erişim tarihi (`19.12.2026`) ve tıklanabilir **TİTCK KÜB PDF** bağlantıları (`CalculatorReferencePanel` `url`/`urlLabel`/`accessedDate` desteğiyle).
+- **Mayi içeriği (9 TİTCK KÜB doğrulamalı pediatrik ürün):** `%5D+%0,9 NaCl` (varsayılan, AAP 2018, izotonik), `%5D+%0,45 NaCl` (hipotonik), `%3,33D+%0,3 NaCl (1/3)` (hipotonik), `%5D+%0,2 NaCl` (hipotonik), `%0,9 NaCl` (izotonik, dekstrozsuz), `%5 Dekstroz` (hipotonik), `Ringer Laktat` (Na 130, K 4 mEq/L, **hafif hipotonik**, dekstrozsuz), `Çoklu elektrolit pediatrik idame` (Na 25, K 20 mEq/L, %5D, hipotonik), `Çoklu elektrolit dengeli pH 7,4` (Na 141, K 5 mEq/L, izotonik, dekstrozsuz). Hazır K⁺ toplam hesaba otomatik dahil edilir; üstüne KCl eklenirse çift potasyum uyarısı verilir. **Kapsam dışı (`izolyte_m`):** Erişkin çoklu elektrolit idame (`ISOLYTE-M` Na 36 / `İZOLEN-M` Na 38, K 35 mEq/L), KÜB §4.2'de pediatrik güvenlilik gösterilmediği için listeden çıkarılmıştır.
 - **İsteğe bağlı KCl (`%7,5 KCl = 1 mEq/mL`):** `Yok (ekleme)` | `mEq/L` | `cc/kg/gün`; `fluid_check` ile ortak `POTASSIUM_LIMITS` (`≤ 4 mEq/kg/gün`, `≤ 0,2 mEq/kg/sa`, `≤ 10 mEq/sa`) ve periferik `≤ 40 mEq/L` denetimi uygulanır.
-- **Çıktı (`layout: "summary_first"`):** Uyarılar (**zorunlu idrar çıkışı uyarısı** her zaman görünür; K⁺ > 0 iken `warning` + `includeInCopy: true`, K⁺ = 0 iken `info`) → **HBYS / Epikriz özeti** (24 sa toplam, saatlik hız ve KCl varsa 500 mL şişe hazırlama notu) → 2 ana kart (`24 Saatlik Mayi Hacmi`, `Saatlik İnfüzyon Hızı`) → kompakt döküm tabloları → `28 gün altı yenidoğan` kısıt notu.
+- **Çıktı (`layout: "summary_first"`):** Uyarılar (**zorunlu idrar çıkışı uyarısı** her zaman görünür; K⁺ > 0 iken `warning` + `includeInCopy: true`, K⁺ = 0 iken `info`; **K4:** dekstrozsuz solüsyonlarda `maintenance_no_dextrose` sarı uyarısı + `includeInCopy: true`; belirgin hipotoniklerde `hypotonic_fluid_warning`, Ringer Laktat için `mildly_hypotonic_fluid_note` bilgi notu) → **HBYS / Epikriz özeti** (24 sa toplam, saatlik hız ve KCl varsa 500 mL şişe hazırlama notu) → 2 ana kart (`24 Saatlik Mayi Hacmi`, `Saatlik İnfüzyon Hızı`) → kompakt döküm tabloları (monohidrat ürünlerde susuz glukoz eşdeğeri dahil) → `28 gün altı yenidoğan` kısıt notu.
+
+#### TİTCK KÜB Doğrulama Tablosu (`SIVI-01` ve `SIVI-02`, Erişim: 19.12.2026)
+
+> Tüm elektrolit değerleri katkı öncesi **1.000 mL (1 L)** üzerinden `mEq/L`, dekstroz ise KÜB §2'de yazan formun `g/100 mL` yüzdesiyle verilmiştir (`%7,5 KCl` ampul `mEq/mL`). Yerel hastane stok/barkod teyidi ayrıca yapılmalıdır.
+
+| ID | Arayüz Jenerik Adı | Resmî KÜB Ürün Adı (Referans) | Na⁺ (mEq/L) | K⁺ (mEq/L) | Dekstroz (%) | Tonisite / Form | Ruhsat Sahibi (Ruhsat No) | KÜB Onayı |
+| --- | --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| `d5_ns` | %5 Dekstroz + %0,9 NaCl | [POLİFLEKS %5 DEKSTROZ %0,9 SODYUM KLORÜR](https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKS5DEKSTROZ09SODYUMKLORRI.V.NF.NZ.KBTEMZ_f66f2849-371c-4297-825d-bfbd91608ba7.pdf) | 154 | 0 | 5 (susuz) | İzotonik | Polifarma (211/6) | 14.02.2022 |
+| `d5_half_ns` | %5 Dekstroz + %0,45 NaCl | [BİOFLEKS %5 dekstroz %0,45 sodyum klorür](https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BOFLEKS5dekstroz045sodyumklorrIVinfzyonlukzeltikub_06_05_2026.pdf) | 77 | 0 | 5 (monohidrat, ≈ %4,55 susuz) | Hipotonik | Osel (199/81) | 06.05.2026 |
+| `d333_third_ns` | %3,33 Dekstroz + %0,3 NaCl (1/3) | [İZOMİX 1/3 %3.33 dekstroz- %0.3 sodyum klorür](https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/ZOMXKB_c2878347-f21d-468a-a5c9-5fda2e4489f7.pdf) | 51 | 0 | 3,33 (monohidrat, ≈ %3,03 susuz) | Hipotonik | Osel (192/79) | 01.11.2024 |
+| `d5_fifth_ns` | %5 Dekstroz + %0,2 NaCl | [%5 DEKSTROZ %0,2 SODYUM KLORÜR OSEL](https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/5DEKSTROZ02SODYUMKLORROSELIVinfzyonlukzeltikub_30_04_2026.pdf) | 34 | 0 | 5 (monohidrat, ≈ %4,55 susuz) | Hipotonik | Osel (192/6) | 29.04.2026 |
+| `ns_09` | %0,9 NaCl | [POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR](https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/uygun-k%C3%BCb.pdf_8ee59987-3d27-4fbe-9681-391a744e0c5e.pdf) | 154 | 0 | 0 | İzotonik | Polifarma (200/44) | 04.10.2019 |
+| `d5w` | %5 Dekstroz | [PRO-FLEKS %5 DEKSTROZ ÇÖZELTİSİ](https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/Ek5TemizProFleks5DekstrozzeltisiKB_ad2cf6a8-d268-4c30-b23c-2afed20b4795.pdf) | 0 | 0 | 5 (susuz) | Hipotonik | Çetinkaya (2014/571) | 20.02.2024 |
+| `ringer_lactate` | Ringer Laktat | [Biofleks Ringer Laktat](https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BiofleksRingerLaktatIVKBONAY_18_05_2026.pdf) | 130 | 4 | 0 | Hafif hipotonik (AAP 2018 özgül öneri yok) | Osel (199/98) | 15.05.2026 |
+| `izolyte_p` | Çoklu elektrolit pediatrik idame | [ISOLYTE®-P](https://titck.gov.tr/storage/kubKtAttachments/048664cb86870.pdf) | 25 | 20 | 5 (monohidrat, ≈ %4,55 susuz) | Hipotonik | Eczacıbaşı Baxter (157/98) | 16.05.2011 |
+| `izolyte_s` | Çoklu elektrolit dengeli pH 7,4 | [POLİFLEKS İZOLEN-S pH 7.4](https://titck.gov.tr/storage/Archive/2023/kubKtAttachments/POLFLEKSZOLENSKB_f27bb308-8479-4ced-883e-d959e2fb0a65.pdf) | 141 | 5 | 0 | İzotonik | Polifarma (233/19) | 11.01.2023 |
+| *(ek / KCl)* | %7,5 KCl Ampul | [POTASYUM KLORÜR 75 mg/1 ml](https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/Potasyum%20Klor%C3%BCr%2075%20mg1%20ml%20enjeksiyonluk%20%C3%A7%C3%B6zelti%20-k%C3%BCb.pdf_bab43ee6-8b24-4632-99c5-4b308b9aefb5.pdf) | — | 1 mEq/mL | — | Konsantre (seyreltilir) | Drogsan (161/87) | 06.12.2019 |
+
+**Benzer ad / üretici farkları ve kapsam dışı ürünler:**
+- [POLİFLEKS İZOLEN-P](https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKSZOLENP5DEKSTROZLUELEKTROLTI.V.NF.NZ.KBTEMZ_03f89765-d71a-4a3c-8e54-c0e9c3bdda9a.pdf) (Polifarma, Ruhsat 208/100, 14.02.2022): Na⁺ 25, K⁺ **20,5** mEq/L, **susuz** %5 dekstroz (`ISOLYTE-P`: K⁺ 20 mEq/L, monohidrat).
+- *Çıkarıldı (`izolyte_m`):* [ISOLYTE-M](https://titck.gov.tr/storage/kubKtAttachments/39d90fdb76338.pdf) (Eczacıbaşı Baxter, Ruhsat 160/84, 10.11.2012, Na⁺ 36, K⁺ 35 mEq/L) ve [POLİFLEKS İZOLEN-M](https://titck.gov.tr/storage/Archive/2020/kubKtAttachments/TTCKPOLFLEKSZOLENMDARUYGUNKB_2574abfe-db97-42d2-8bc9-83538f04b9f3.pdf) (Polifarma, Ruhsat 208/96, 11.12.2020, Na⁺ 38, K⁺ 35 mEq/L) — KÜB §4.2'de pediatrik popülasyonda etkinlik ve güvenlilik gösterilmediği belirtildiğinden pediatrik idame listesinden çıkarılmıştır.
+- `ISOLYTE-S pH 7,4` (Eczacıbaşı Baxter, Ruhsat 159/51, 13.06.2010 §10 yenileme, arşiv): Na⁺ 141, K⁺ 5, Dekstroz 0 (güncel TİTCK `POLİFLEKS İZOLEN-S pH 7.4` ile aynı iyon değerleri).
 
 *(Önceki Holliday-Segar 100-50-20 alt dökümü ve referansları korunmuştur:)*
 - **Kategori:** Sıvı ve Elektrolit (`SIVI-01`)
@@ -650,7 +679,7 @@ export interface CalculatorDefinition {
 - **Girdiler:**
   - `ageGroup` (zorunlu, segmented, varsayılan `"ge2"`): Yaş grubu (`< 2 yaş (Sözel dönem öncesi)` | `≥ 2 yaş`).
   - `eye` (zorunlu): Göz açma (1–4).
-  - `verbal` (zorunlu): Sözel yanıt (1–5; seçenek metinleri `ageGroup` değerine göre uyarlanır — `< 2 yaş` için `5: Agular / gülümser / sesle izler`, `4: Ağlar ama avutulabilir`, `3: Sürekli ağlar / inler / avutulamaz`, `2: Huzursuz / iniltili`, `1: Yanıt yok`; `≥ 2 yaş` için `5: Oryante / uygun konuşur`).
+  - `verbal` (zorunlu): Sözel yanıt (1–5; seçenek metinleri `ageGroup` değerine göre uyarlanır — `< 2 yaş` için güncel ACS NTDS / PECARN skalası: `5: Agular / gülümser / sese yönelir / etkileşim kurar`, `4: Ağlar ama avutulabilir / uygunsuz etkileşim`, `3: Tutarsız avutulabilir / inler`, `2: Avutulamaz / ajite`, `1: Sözel yanıt yok`; `≥ 2 yaş` için `5: Oryante / uygun konuşur`).
   - `motor` (zorunlu): Motor yanıt (1–6; `< 2 yaş` için `6: Normal spontan hareket` vs `≥ 2 yaş` için `6: Emirlere uyar`).
 - **Arka Plan Fonksiyonu ve Formül (`formulas/scores.ts › calculatePediatricGcs`):**
   $$\text{pGKS} = G\,(1\text{–}4) + S\,(1\text{–}5) + M\,(1\text{–}6) \in [3, 15]$$
@@ -665,7 +694,7 @@ export interface CalculatorDefinition {
   - `9 ≤ Toplam ≤ 12`: *Sarı uyarı* — "Orta düzeyde bilinç etkilenmesi; yakın nörolojik izlem ve etiyolojik değerlendirme önerilir."
 - **Bilimsel Referanslar:**
   - Teasdale G, Jennett B. *Assessment of coma and impaired consciousness: A practical scale.* Lancet. 1974;2(7872):81–84. `doi:10.1016/S0140-6736(74)91639-0`
-  - Reilly PL, Simpson DA, Sprod R, Thomas L. *Assessing the conscious level in infants and young children: a paediatric version of the Glasgow Coma Scale.* Childs Nerv Syst. 1988;4(1):30–33. `doi:10.1007/BF00274080`
+  - Borgialli DA, Mahajan P, Hoyle JD Jr, et al.; Pediatric Emergency Care Applied Research Network (PECARN). *Performance of the Pediatric Glasgow Coma Scale Score in the Evaluation of Children With Blunt Head Trauma.* Acad Emerg Med. 2016;23(8):878–884. `doi:10.1111/acem.13014` · `PMID:27197686`
 - **Doğrulama Test Vektörleri:**
   - `G4 + S5 + M6` → **`15 / 15` (Hafif)**
   - `G3 + S3 + M4` → **`10 / 15` (Orta)**
@@ -677,14 +706,14 @@ export interface CalculatorDefinition {
 - **Kategori:** Acil ve Skorlar (`SKOR-02`)
 - **Arama etiketleri:** `westley`, `krup`, `croup`, `stridor`, `laringotrakeobronşit`, `solunum`, `epiglottit`
 - **Girdiler (5 zorunlu klinik parametre):**
-  - `stridor`: İnspiratuvar stridor — `0: Yok`, `1: Yalnızca ajitasyonla / steteskopla`, `2: İstirahatte duyulur`
+  - `stridor`: İnspiratuvar stridor — `0: Yok`, `1: Yalnızca ajitasyonla`, `2: İstirahatte duyulur (steteskopsuz)`
   - `retractions`: Göğüs duvarı çekilmesi — `0: Yok`, `1: Hafif`, `2: Orta`, `3: Ağır`
   - `airEntry`: Hava girişi — `0: Normal`, `1: Azalmış`, `2: Belirgin azalmış`
   - `cyanosis`: Siyanoz — `0: Yok`, `4: Ajitasyonla`, `5: İstirahatte`
   - `consciousness`: Bilinç düzeyi — `0: Normal (uyku dahil)`, `5: Oryantasyon bozukluğu / letarji`
 - **Arka Plan Fonksiyonu ve Formül (`formulas/scores.ts › calculateWestleyCroup`):**
   - Toplam Skor = `stridor + retractions + airEntry + cyanosis + consciousness` (`0 – 17`).
-  - Şiddet: `0–2` Hafif, `3–7` Orta, `8–11` Ağır, `12–17` Solunum yetmezliği tehdidi.
+  - Şiddet (Bjornson & Johnson, *CMAJ* 2013): `0–2` Hafif, `3–5` Orta, `6–11` Ağır, `12–17` Solunum yetmezliği tehdidi.
 - **Çıktılar:**
   - Ana Metrik: **Westley Krup Skoru** (`X / 17`)
   - İkincil Metrik: Şiddet Sınıfı (`Hafif` / `Orta` / `Ağır` / `Solunum yetmezliği tehdidi`).
@@ -694,10 +723,11 @@ export interface CalculatorDefinition {
 - **Güvenlik Uyarıları (Guardrails):**
   - `cyanosis > 0 || consciousness > 0` (**bağımsız kural**): Toplam puandan bağımsız olarak **kırmızı kritik uyarı (`critical`, kopyalamaya dahil)** — "Siyanoz veya bilinç değişikliği mevcut! Solunum yorgunluğu nedeniyle stridor/çekilme azalmış olsa bile acil hava yolu değerlendirmesi, oksijen desteği ve nebülize epinefrin gerekir."
   - `Skor ≥ 12`: **Kırmızı kritik uyarı (`critical`, kopyalamaya dahil)** — "Westley ≥ 12 (Solunum yetmezliği tehdidi): Acil yoğun bakım/hava yolu ekibi desteği, nebülize epinefrin ve sistemik kortikosteroid açısından acil müdahale gerekir."
-  - `8 ≤ Skor ≤ 11`: **Kırmızı kritik uyarı (`critical`, kopyalamaya dahil)** — "Ağır krup (Westley 8–11): Yakın monitörizasyon, nebülize epinefrin ve parenteral/oral deksametazon açısından acil klinik değerlendirme gerekir."
-  - `3 ≤ Skor ≤ 7` (ve `cyanosis === 0 && consciousness === 0`): *Sarı uyarı* — "Orta krup: Kortikosteroid tedavisi ve klinik gözlem (yanıta göre nebülize epinefrin) açısından değerlendirin."
-- **Bilimsel Referans:**
+  - `6 ≤ Skor ≤ 11`: **Kırmızı kritik uyarı (`critical`, kopyalamaya dahil)** — "Ağır krup (Westley 6–11): Yakın monitörizasyon, nebülize epinefrin ve parenteral/oral deksametazon açısından acil klinik değerlendirme gerekir."
+  - `3 ≤ Skor ≤ 5` (ve `cyanosis === 0 && consciousness === 0`): *Sarı uyarı* — "Orta krup (Westley 3–5): Kortikosteroid tedavisi ve klinik gözlem (yanıta göre nebülize epinefrin) açısından değerlendirin."
+- **Bilimsel Referanslar:**
   - Westley CR, Cotton EK, Brooks JG. *Nebulized racemic epinephrine by IPPB for the treatment of croup: a double-blind study.* Am J Dis Child. 1978;132(5):484–487. `doi:10.1001/archpedi.1978.02120300044008` · `PMID:347921`
+  - Bjornson CL, Johnson DW. *Croup in children.* CMAJ. 2013;185(15):1317–1323. `doi:10.1503/cmaj.121645` · `PMID:23939212`
 - **Doğrulama Test Vektörleri:**
   - Tümü `0` → **`0 / 17` (Hafif)**
   - `stridor=1, retractions=2, airEntry=1, cyanosis=0, consciousness=0` → **`4 / 17` (Orta)**
@@ -782,7 +812,7 @@ Mevcut `costeffBsa` ve `hollidaySegarMaintenance` yeniden kullanılır.
 - **Hedef sıvı:** `bsa = min(costeffBsa(W), 2 m²)`; `rawTarget` = Holliday-Segar (`100-50-20`) · VYA tabanlı `round(bsa × fluidPerM2)` · Kilo tabanlı `W × fluidPerKg`; `target = min(rawTarget, 4.000 mL)`.
 - **Hacim dengesi (esnek):** `delta = (bag + otherFluids) − target`. `|delta| > 0,1 mL` (veya `otherFluids ≥ target`) hesaplamayı **engellemez**, yalnızca uyarı üretir.
 - **Sodyum ve bikarbonat (yalnız mayi içi):** `Na = na09 × 0,154 + na3 × 0,513 + bicarb42 × 0,5 + bicarb84 × 1` (mEq); `HCO₃ = bicarb42 × 0,5 + bicarb84 × 1` (mEq); `Na konsantrasyonu = Na × 1000 / bag` (mEq/L).
-  - En yakın referans solüsyon: `SF 154`, `1/2 SF 77`, `1/3 SF 51,2`, `1/4 SF 38,5`, `1/5 SF 30,8`, `%3 NaCl 513` mEq/L (mutlak farkı en küçük olan). `Na = 0` ise "Sodyum içermez" yazılır.
+  - En yakın referans solüsyon: `SF 154`, `1/2 SF 77`, `1/3 SF 51`, `1/4 SF 38,5`, `1/5 SF (%0,2 NaCl) 34`, `%3 NaCl 513` mEq/L (mutlak farkı en küçük olan; `1/3 SF` ve `1/5 SF` `SIVI-01` TİTCK KÜB değerleriyle hizalıdır). `Na = 0` ise "Sodyum içermez" yazılır.
 - **Potasyum:** `K = kVolume × 1` (mEq); `K konsantrasyonu = K × 1000 / bag` (mEq/L); `K hızı = K / infusionHours` (mEq/sa); `K kilo hızı = K hızı / W` (mEq/kg/sa); `K günlük doz = K / W` (mEq/kg/gün). Ayrı sıvı K değerleri girildiyse birleşik IV toplamları da hesaplanır.
 - **Glukoz ve ozmolarite (yalnız mayi içi):** `Glukoz (g) = dex5 × 0,05 + dex10 × 0,10 + dex20 × 0,20 + dex30 × 0,30 + dex50 × 0,50`; `Dekstroz % = Glukoz × 100 / bag`; `İnfüzyon GİH = Glukoz × 1000 / (W × infusionHours × 60)` (mg/kg/dk); `24 sa ortalama GİH = Glukoz × 1000 / (W × 1440)` (mg/kg/dk); `Tahmini ozmolarite = [2 × (Na + K) + Glukoz × 1000 / 198,17] × 1000 / bag` (mOsm/L; dekstroz monohidrat MA `198,17 g/mol`; NaCl, KCl ve NaHCO₃ tam ayrışmış kabul edilir).
 
@@ -931,7 +961,7 @@ Yeni modül devreye alınırken mevcut `CLAUDE.md` ve `REVISION_PLAN.md §4` kab
 - `formulas/*.test.ts` & `tools/*.test.ts`: Her bir 9 araç için:
   - Bölüm 5'teki altın standart literatür doğrulama vektörleri,
   - Sert doğrulama sınırları (örn. `0`, negatif, `evalDate < birthDate`),
-  - Yumuşak ve kritik uyarı tetikleme sınırları (`serumNa > 150`, `eGFR < 15`, `pGKS ≤ 8`, `Westley ≥ 8`, düşük toplam skorlu ancak `cyanosis = 4` içeren `Westley = 4/17` olgusunda bağımsız kritik uyarı ve `[UYARI]` kopyalama satırı, `Apgar ≤ 3`),
+  - Yumuşak ve kritik uyarı tetikleme sınırları (`serumNa > 150`, `eGFR < 15`, `pGKS ≤ 8`, `Westley ≥ 6`, düşük toplam skorlu ancak `cyanosis = 4` içeren `Westley = 4/17` olgusunda bağımsız kritik uyarı ve `[UYARI]` kopyalama satırı, `Apgar ≤ 3`),
   - `steps` (canlı adım adım çözüm) dizisinin doğruluğu.
 - `registry.test.ts`: `CALCULATOR_IDS` ile `tools/` kayıt defterinin 1-1 eşleşmesi, Türkçe arama süzgeci (`"vya"`, `"şeker"` gibi aramalar, Türkçe karakter duyarsızlığı), `formatClinicalCopySummary` çıktısında kritik uyarıların yer alması.
 - Bileşen testleri (`CalculatorsWorkspace.test.tsx`): Girdi girilince anlık sonuç, girdi bozulunca eski çıktının anında temizlenmesi, araç değiştirince girdilerin sıfırlanması, 2 düzeyli kopyalama.
@@ -945,7 +975,7 @@ Yeni modül devreye alınırken mevcut `CLAUDE.md` ve `REVISION_PLAN.md §4` kab
 
 ### 7.3 Uçtan Uca (E2E) ve Erişilebilirlik Testleri
 - `e2e/calculators.spec.ts` (hem masaüstü hem telefon projelerinde):
-  - Sol listeden arama ve kategori süzgeciyle araç bulma (`VYA — Costeff` / `Schwartz eGFR`).
+  - Üst katalog çubuğundan arama ve kategori süzgeciyle araç bulma (`VYA — Costeff` / `Schwartz eGFR`).
   - Birim değiştirme (`g ↔ kg`, `µmol/L ↔ mg/dL`) ve virgüllü ondalık girişle canlı sonuç.
   - Sert sınır hatası girildiğinde eski çıktının kaybolması.
   - Aralık dışı/kritik değerde sarı/kırmızı uyarının çıkması ve kopyalama metnine yansıması.
