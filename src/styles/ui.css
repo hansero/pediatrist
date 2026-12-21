@@ -1,0 +1,2217 @@
+/* ===========================================================================
+   ORTAK ARAYÜZ PRİMİTİFLERİ (F3.1) — src/components/ui/*
+   Var olan sınıfları (btn, sec-chip, clinical-alert, surface-card, mode-switcher, clinical-table,
+   overlay-backdrop, modal-dialog) yeniden kullanır; burada yalnızca eklenen parçalar var.
+   =========================================================================== */
+
+.ui-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Buton yükleniyor göstergesi */
+.ui-spinner {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: ui-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Dönme yerine sabit yarım halka: "meşgul" bilgisi aria-busy ile zaten verilir. */
+  .ui-spinner {
+    animation: none;
+  }
+}
+
+/* Uyarı (yalnızca <Alert>/<Toast>; eski satır içi .clinical-alert kullanımları etkilenmesin) */
+.ui-alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.clinical-alert-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.clinical-alert-title {
+  font-weight: 700;
+}
+
+.ui-icon-btn {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.ui-icon-btn:hover {
+  background: rgba(15, 29, 46, 0.06);
+}
+
+/* Kart başlığı */
+.ui-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Boş durum */
+.ui-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+  padding: var(--space-7) var(--space-4);
+  color: var(--text-secondary);
+}
+
+.ui-empty-title {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* Form alanı */
+.ui-required {
+  color: var(--status-critical);
+}
+
+.ui-field-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.ui-field-error {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--status-critical);
+}
+
+/* Sekmeler */
+.ui-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ui-tabs > .mode-switcher {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+
+.mode-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-tabpanel:focus-visible {
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+/* Diyalog */
+.modal-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ui-dialog-description {
+  color: var(--text-secondary);
+}
+
+.ui-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Tablo */
+.ui-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ui-caption {
+  caption-side: top;
+  text-align: left;
+  font-weight: 600;
+  padding: var(--space-3) var(--space-4);
+  color: var(--text-primary);
+}
+
+.ui-table-state {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: var(--space-6) var(--space-4) !important;
+}
+
+.clinical-table th[scope="row"] {
+  background: transparent;
+  color: var(--text-primary);
+  white-space: normal;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ui-table .clinical-table td,
+.ui-table .clinical-table th {
+  vertical-align: middle;
+}
+
+.clinical-table tr:last-child th[scope="row"] {
+  border-bottom: none;
+}
+
+.clinical-table tbody tr.ui-row-highlight,
+.clinical-table tbody tr.ui-row-highlight th[scope="row"],
+.clinical-table tbody tr.ui-row-highlight td,
+.clinical-table td.ui-col-highlight,
+.clinical-table th[scope="row"].ui-col-highlight {
+  background: var(--bg-table-highlight);
+  color: var(--text-primary);
+}
+
+.clinical-table tbody tr.ui-row-highlight th[scope="row"],
+.clinical-table thead th.ui-col-highlight {
+  font-weight: 700;
+}
+
+.clinical-table thead th.ui-col-highlight,
+.clinical-table tbody tr.ui-row-highlight td.ui-col-highlight,
+.clinical-table tbody tr.ui-row-highlight th.ui-col-highlight {
+  background: var(--bg-table-highlight-strong);
+  color: var(--text-primary);
+}
+
+.clinical-table tbody tr.ui-row-highlight:hover,
+.clinical-table tbody tr.ui-row-highlight:hover th[scope="row"],
+.clinical-table tbody tr.ui-row-highlight:hover td {
+  background: var(--bg-table-highlight-strong);
+}
+
+.ui-align-end {
+  text-align: right;
+}
+
+/* Geri sayım */
+.ui-countdown {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+}
+
+.ui-countdown[data-state="warning"] {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+  border-color: var(--status-warning-border);
+}
+
+.ui-countdown[data-state="expired"] {
+  background: var(--status-critical-bg);
+  color: var(--status-critical);
+  border-color: var(--status-critical-border);
+}
+
+/* Bildirimler */
+.ui-toast-region {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  pointer-events: none;
+}
+
+.ui-toast-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ui-toast {
+  pointer-events: auto;
+  box-shadow: var(--shadow-md);
+}
+
+/* Çekmece (mobil menü) */
+.ui-drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+}
+
+.ui-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 23, 38, 0.6);
+}
+
+.ui-drawer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(300px, 85vw);
+  height: 100%;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+
+.ui-drawer:focus-visible {
+  outline: none;
+}
+
+.ui-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ui-drawer-header .ui-icon-btn {
+  color: var(--text-on-dark);
+}
+
+.ui-drawer-header .ui-icon-btn:hover {
+  background: var(--bg-sidebar-hover);
+}
+
+/* Durum sayfaları (404, hata, yükleniyor) */
+.status-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  max-width: 560px;
+}
+
+/* Giriş / sıfırlama / hesap güvenliği (F3.4) */
+.auth-brand {
+  border-bottom-color: var(--border-subtle);
+}
+
+.auth-title {
+  font-size: 1.2rem;
+}
+
+.auth-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.auth-hint {
+  margin-bottom: var(--space-3);
+}
+
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: 0.86rem;
+}
+
+.auth-links a,
+.user-pill-link {
+  color: var(--clinical-primary);
+  font-weight: 600;
+}
+
+.user-pill-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+  font-size: 0.78rem;
+  color: var(--focus-ring-on-dark);
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.totp-input {
+  font-size: 1.25rem;
+  letter-spacing: 0.2em;
+  text-align: center;
+  max-width: 14rem;
+}
+
+.setup-steps {
+  padding-left: var(--space-5);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.totp-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+}
+
+.totp-setup img {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.totp-key {
+  display: inline-block;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface-subtle);
+  border-radius: var(--radius-sm);
+  word-break: break-all;
+  user-select: all;
+}
+
+.factor-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.factor-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+/* KVKK aydınlatma metni ve kayıt formu (F3.5) */
+.notice-card {
+  max-width: 760px;
+}
+
+.notice-section {
+  margin-top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.notice-section h2 {
+  font-size: 1rem;
+}
+
+.notice-section ul {
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.register-card {
+  max-width: 560px;
+}
+
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+}
+
+.consent-row input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+  accent-color: var(--clinical-primary);
+}
+
+.consent-row a {
+  color: var(--clinical-primary);
+  font-weight: 600;
+}
+
+.user-pill-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Yoklama (F4.3) */
+.attendance-admin {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.lecture-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-4);
+}
+
+.lecture-stats dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.lecture-stats dd {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-top: var(--space-1);
+}
+
+/* Projektör kiosk'u: salonun arkasından okunabilir */
+.projector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  background: var(--bg-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  min-height: 70vh;
+}
+
+.projector[data-fullscreen="true"] {
+  border-radius: 0;
+  min-height: 100vh;
+  padding: var(--space-8);
+}
+
+.projector-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.projector-title {
+  font-size: clamp(1.4rem, 3vw, 2.6rem);
+}
+
+.projector-meta {
+  color: var(--text-secondary);
+  font-size: clamp(0.9rem, 1.4vw, 1.3rem);
+}
+
+.projector-count {
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  font-weight: 700;
+}
+
+.projector-body {
+  /* Yalnızca elle girilen kod (QR yok, D28): kod ortada ve olabildiğince büyük. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: var(--space-7);
+  text-align: center;
+}
+
+.projector-code-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 100%;
+}
+
+.projector-label {
+  font-size: clamp(1rem, 2vw, 1.8rem);
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.projector-code {
+  /* Tek satır: salonun arkasından okunurken kod bölünmemeli. */
+  white-space: nowrap;
+  font-size: clamp(3rem, 11vw, 12rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--clinical-primary);
+  letter-spacing: 0.18em;
+  /* Harf aralığı son harften sonra da boşluk bırakır; ortalamada denge için aynı girinti başa. */
+  text-indent: 0.18em;
+}
+
+.projector-rotation {
+  font-size: clamp(1rem, 1.8vw, 1.6rem);
+  color: var(--text-secondary);
+}
+
+.projector-progress {
+  width: min(100%, 48rem);
+  height: 10px;
+  border-radius: 999px;
+  background: var(--clinical-primary);
+  transform-origin: left center;
+  animation-name: projector-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes projector-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.projector-help {
+  font-size: clamp(0.95rem, 1.5vw, 1.4rem);
+  color: var(--text-secondary);
+}
+
+.projector-ended {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  flex: 1;
+  text-align: center;
+}
+
+.history-stats {
+  margin-bottom: var(--space-4);
+}
+
+.history-excuse {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* Yoklama raporları (F4.5) */
+.report-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.report-filter > .form-group {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.report-rate {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.report-detail {
+  scroll-margin-top: var(--space-4);
+}
+
+.report-detail:focus {
+  outline: none;
+}
+
+.report-detail:focus-visible {
+  outline: 2px solid var(--clinical-primary);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+/* Sınav stüdyosu (F5.2) */
+.ui-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.radio-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.radio-row input {
+  margin-top: 0.3rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+
+.radio-row label {
+  font-weight: 600;
+}
+
+.radio-row .ui-field-hint {
+  margin-top: var(--space-1);
+}
+
+.inline-toggle {
+  margin-left: auto;
+}
+
+.table-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.stat-text {
+  font-size: 1rem;
+}
+
+.question-preview {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.question-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.question-preview-header h3 {
+  font-size: 1rem;
+}
+
+.question-case {
+  color: var(--text-secondary);
+  white-space: pre-line;
+}
+
+.question-text {
+  font-weight: 600;
+}
+
+.question-options {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: 1.2rem;
+}
+
+.question-options .is-correct {
+  font-weight: 600;
+}
+
+.question-key {
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.quiz-figure {
+  margin: 0;
+}
+
+.quiz-figure img {
+  max-width: 100%;
+  max-height: 360px;
+  height: auto;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.quiz-figure-placeholder {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+}
+
+.quiz-thumb img,
+.quiz-thumb .quiz-figure-placeholder {
+  width: 64px;
+  height: 48px;
+  max-height: 48px;
+  object-fit: cover;
+}
+
+.quiz-thumb {
+  margin: 0;
+}
+
+/* --- Önizleme düzenleyicisi (F14) ------------------------------------------------------------- */
+
+.question-edit-card[data-invalid] {
+  border-color: var(--status-critical);
+  border-left-width: 4px;
+}
+
+.question-edit-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.question-edit-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.question-edit-issues {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 1.2rem;
+}
+
+.question-edit-form {
+  display: grid;
+  gap: var(--space-3);
+  border-top: 1px dashed var(--border-subtle);
+  padding-top: var(--space-3);
+}
+
+.option-edit-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.option-edit-row--text {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* Dar ekranda seçenek metni kendi satırında tam genişlik: "Doğru" ve "Kaldır" üstte. */
+@media (max-width: 480px) {
+  .option-edit-row:not(.option-edit-row--text) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "correct remove" "text text";
+    row-gap: var(--space-1);
+  }
+  .option-edit-row:not(.option-edit-row--text) > .option-edit-correct {
+    grid-area: correct;
+  }
+  .option-edit-row:not(.option-edit-row--text) > input {
+    grid-area: text;
+  }
+  .option-edit-row:not(.option-edit-row--text) > .btn {
+    grid-area: remove;
+  }
+}
+
+.option-edit-correct {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.option-edit-correct input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--clinical-primary);
+}
+
+.csv-preview-title {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.media-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+.media-pick-item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.media-pick-item:has(input:checked) {
+  border-color: var(--clinical-primary);
+  box-shadow: 0 0 0 1px var(--clinical-primary);
+}
+
+.media-pick-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.media-pick-choice code {
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+}
+
+.media-pick-item .quiz-thumb img,
+.media-pick-item .quiz-thumb .quiz-figure-placeholder {
+  width: 100%;
+  height: 96px;
+  max-height: 96px;
+}
+
+.upload-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+.upload-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.upload-list progress {
+  width: 100%;
+  height: 0.6rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Sınav ekranı ve karne (F5.3) */
+.exam {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.exam-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+
+.exam-bar-title {
+  min-width: 0;
+}
+
+.exam-bar-title h2 {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.exam-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.exam-countdown {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.exam-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.exam-pill {
+  min-width: var(--tap-target, 44px);
+  min-height: var(--tap-target, 44px);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Yanıtlanmış soru renge ek olarak alt çizgiyle de ayrılır (WCAG 1.4.1). */
+.exam-pill.answered {
+  background: var(--clinical-primary-soft);
+  border-color: var(--clinical-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.exam-pill[aria-current="step"] {
+  outline: 2px solid var(--clinical-primary);
+  outline-offset: 2px;
+}
+
+.exam-question {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+
+.exam-question h3:focus {
+  outline: none;
+}
+
+.exam-question h3:focus-visible {
+  outline: 2px solid var(--clinical-primary);
+  outline-offset: 2px;
+}
+
+.exam-options legend {
+  margin-bottom: var(--space-2);
+}
+
+.exam-option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  min-height: var(--tap-target, 44px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.exam-option input {
+  margin-top: 0.2rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+}
+
+.exam-option.selected {
+  border-color: var(--clinical-primary);
+  background: var(--clinical-primary-soft);
+}
+
+.exam-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.exam-submit-early {
+  justify-content: flex-end;
+}
+
+.zoom-body {
+  max-height: 70vh;
+  overflow: auto;
+}
+
+.zoom-body img {
+  max-width: none;
+  width: 100%;
+  height: auto;
+}
+
+.report-score {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--clinical-primary);
+}
+
+.report-items {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+
+/* Puan gelişimi grafiği (F5.4): tek seri, ince işaretler, geri planda ızgara */
+.trend {
+  position: relative;
+  width: 100%;
+  min-height: 200px;
+}
+
+.trend-svg {
+  display: block;
+  overflow: visible;
+}
+
+.trend-svg:focus {
+  outline: none;
+}
+
+.trend-svg:focus-visible {
+  outline: 2px solid var(--clinical-primary);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.trend-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.trend-axis {
+  fill: var(--text-secondary);
+  font-size: 11px;
+}
+
+.trend-crosshair {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.trend-line {
+  fill: none;
+  stroke: var(--clinical-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* 2px yüzey halkası: işaret çizgiyle kesiştiğinde okunur kalır */
+.trend-point {
+  fill: var(--clinical-primary);
+  stroke: var(--bg-surface);
+  stroke-width: 2;
+}
+
+.trend-end {
+  fill: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.trend-tooltip {
+  position: absolute;
+  width: 180px;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-xs);
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+/* Soru bazında doğru oranı: ad, çubuk, değer (çubuk süs; değer metinde) */
+.meter-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, auto) 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.meter-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--clinical-primary-soft);
+  overflow: hidden;
+}
+
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--clinical-primary);
+}
+
+/* Materyal yönetimi (F6.2) */
+.checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.upload-progress progress {
+  flex: 1;
+  height: 0.6rem;
+}
+
+/* Materyal görüntüleyici (F6.3) */
+.material-grid {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+}
+
+.material-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.material-title {
+  font-size: 1.05rem;
+}
+
+.material-card-footer {
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pdf-viewer {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.pdf-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pdf-page {
+  position: relative;
+  width: 100%;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  user-select: none;
+}
+
+.pdf-page:focus-visible {
+  outline: 2px solid var(--clinical-primary);
+  outline-offset: 2px;
+}
+
+.pdf-page canvas {
+  display: block;
+}
+
+.media-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  user-select: none;
+}
+
+.media-frame video,
+.media-frame img {
+  display: block;
+  width: 100%;
+  max-height: 75vh;
+  object-fit: contain;
+  background: var(--text-primary);
+}
+
+.watermark-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-4);
+  transform: rotate(-24deg);
+  color: rgba(255, 255, 255, 0.28);
+  font-size: 0.95rem;
+  font-weight: 600;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+/* --- Yönetim paneli (F7.1) --- */
+.action-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.action-list > .btn {
+  justify-content: flex-start;
+  min-height: 44px;
+}
+
+.break-all {
+  overflow-wrap: anywhere;
+}
+
+.invite-code {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+}
+
+/* --- Ana sayfa (F7.3) --- */
+.next-step {
+  border-left: 4px solid var(--clinical-primary);
+}
+
+.next-step h2 {
+  font-size: 1.35rem;
+}
+
+.kpi-grid {
+  margin: 0;
+}
+
+.kpi-grid dd {
+  margin: 0;
+}
+
+.metric-warning {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--status-warning);
+}
+
+/* --- Hesaplayıcılar (F16.3, D30) --- */
+.calc-module {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calc-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calc-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.calc-topbar-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.calc-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.calc-search-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.calc-search-input {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 420px;
+}
+
+.calc-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
+}
+
+.calc-catalog-count {
+  white-space: nowrap;
+}
+
+.calc-chevron {
+  display: inline-block;
+  margin-left: 0.35rem;
+  transition: transform var(--transition-fast);
+}
+
+.calc-chevron.open {
+  transform: rotate(180deg);
+}
+
+.calc-category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+  gap: var(--space-1);
+}
+
+.calc-chip {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.calc-chip:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.calc-chip.active {
+  background: var(--clinical-primary);
+  border-color: var(--clinical-primary);
+  color: var(--text-on-accent);
+}
+
+.calc-favorites-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.calc-favorites-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.calc-favorites-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.calc-fav-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.calc-fav-pill:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+}
+
+.calc-fav-pill.active {
+  background: var(--clinical-primary-soft);
+  border-color: var(--clinical-primary);
+  color: var(--clinical-primary);
+}
+
+.calc-catalog-panel {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+}
+
+.calc-catalog-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calc-catalog-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-catalog-heading {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.calc-tool-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.calc-tool-btn {
+  width: 100%;
+  min-height: var(--tap-target);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.calc-tool-btn:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.calc-tool-btn.active {
+  background: var(--clinical-primary-soft);
+  border-color: var(--clinical-primary);
+}
+
+.calc-tool-btn-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.calc-tool-code {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--clinical-primary);
+}
+
+.calc-tool-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.calc-tool-star {
+  color: var(--status-warning);
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+.calc-detail {
+  min-width: 0;
+}
+
+.calc-active-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calc-tool-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.calc-tool-badges {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.calc-compute-stack,
+.calc-output-stack,
+.calc-warnings-stack,
+.calc-form-stack,
+.calc-ref-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calc-form-stack {
+  gap: var(--space-3);
+}
+
+.calc-form-stack .form-group {
+  margin-bottom: 0;
+}
+
+.calc-field-group {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  min-width: 0;
+}
+
+.calc-field-group-legend {
+  padding: 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.calc-field-group-grid {
+  display: grid;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.calc-field-group-grid.cols-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.calc-field-group-grid.cols-3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+}
+
+.calc-field-group .form-label {
+  font-size: 0.78rem;
+}
+
+.calc-field-group .form-input {
+  padding: 0.45rem 0.6rem;
+}
+
+.calc-compute-stack {
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  container-name: calc-workspace;
+}
+
+.calc-note-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.calc-compute-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@container calc-workspace (min-width: 760px) {
+  .calc-compute-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .calc-search-wrap {
+    flex-basis: 100%;
+  }
+
+  .calc-search-input {
+    max-width: none;
+  }
+
+  .calc-topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+@media (pointer: coarse) {
+  .calc-chip,
+  .calc-fav-pill {
+    min-height: var(--tap-target);
+  }
+}
+
+.calc-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.calc-mono-input {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.calc-unit-switch {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.calc-unit-btn {
+  appearance: none;
+  border: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  padding: 0 0.7rem;
+  min-height: var(--tap-target);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.calc-unit-btn + .calc-unit-btn {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.calc-unit-btn.active {
+  background: var(--clinical-primary);
+  color: var(--text-on-accent);
+}
+
+.calc-unit-static {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.calc-segmented-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-segmented-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.calc-segmented-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.calc-seg-option,
+.calc-seg-btn {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-target);
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.calc-seg-option:hover,
+.calc-seg-btn:hover {
+  background: var(--bg-surface-subtle);
+}
+
+.calc-seg-option.active,
+.calc-seg-btn.active {
+  background: var(--clinical-primary-soft);
+  border-color: var(--clinical-primary);
+  font-weight: 600;
+}
+
+.calc-seg-option:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.calc-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: var(--space-3);
+}
+
+.calc-metric-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--bg-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.calc-metric-card.primary {
+  background: var(--bg-surface);
+  border-color: var(--clinical-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.calc-metric-card.tone-critical {
+  background: var(--status-critical-bg);
+  border-color: var(--status-critical-border);
+}
+
+.calc-metric-card.tone-warning {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+}
+
+.calc-metric-card.tone-success {
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+}
+
+.calc-metric-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calc-metric-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.calc-metric-value-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.calc-metric-value {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.calc-metric-unit {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.calc-metric-sub {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.calc-interpretation {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.calc-interpretation p {
+  margin: 0;
+}
+
+.calc-eval-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calc-source-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.calc-source-note-standalone {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+}
+
+.calc-interpretation.tone-critical {
+  background: var(--status-critical-bg);
+  border-color: var(--status-critical-border);
+}
+
+.calc-interpretation.tone-warning {
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+}
+
+.calc-interpretation.tone-success {
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+}
+
+.calc-interpretation.tone-info {
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+}
+
+.calc-visuals-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calc-visual-card {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-visual-title {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.calc-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.calc-visual-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.calc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.calc-legend-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 999px;
+  display: inline-block;
+}
+
+.calc-table-caption {
+  text-align: left;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+}
+
+.calc-copy-box {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: var(--bg-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-copy-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.calc-copy-header h4,
+.calc-ref-section h4,
+.calculator-note h4 {
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+.calc-summary-preview {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.calc-disclaimer {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.calc-ref-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-ref-list,
+.calc-steps-list {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-step-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.calc-step-label {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.calc-step-expr {
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.calc-step-res {
+  font-size: 0.9rem;
+  color: var(--text-primary);
+}
+
+.calc-ref-accessed {
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+}
+
+.calc-ref-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  font-size: 0.84rem;
+}
+
+.calc-ref-links a {
+  overflow-wrap: anywhere;
+}
+
+.calculator-note {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calculator-note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* --- Yapılandırma hata sayfası (F7.5) --- */
+.config-missing {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+/* Materyal etiketleri (F11.5, D25) */
+.label-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.label-input-row .form-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.label-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0.15rem 0.25rem 0.15rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 0.86rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Üye panel erişimleri (F17, D31) */
+.member-panels-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.panel-access-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.panel-access-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+  cursor: pointer;
+}
+
+.panel-access-row input[type="checkbox"] {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+}
+
+.panel-access-label {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-right: auto;
+}
+
+.panel-access-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

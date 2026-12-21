@@ -1,156 +1,102 @@
 "use client";
 
 import { httpsCallable } from "firebase/functions";
-import { initPediatristFirebase, isFirebaseConfigured } from "@/lib/firebase/client";
-import type { GradedQuestionFeedback, QuizQuestionInput } from "@/lib/quiz-parser";
+import { formatIssues } from "@shared/issues";
+import { CALLABLES, type CallableName, type CallableRequestInput, type CallableResponse } from "@shared/schemas";
+import { AppError, toAppError, notConfiguredError } from "@/lib/errors";
+import { initPediatristFirebase } from "@/lib/firebase/client";
+
+export { toUserMessage } from "@/lib/errors";
 
 /**
- * Tüm yazma işlemleri Cloud Functions üzerinden yapılır (Firestore kuralları istemci yazımını kapatır).
- * Hata mesajları kullanıcıya gösterilmeden önce `toUserMessage` ile sadeleştirilir; teknik ayrıntı,
- * proje kimliği veya stack trace ekrana basılmaz.
+ * Sunucu çağrı katmanı (F1.4). Bütün yazma işlemleri Cloud Functions üzerinden yapılır.
+ *
+ * Her çağrı:
+ *  1) isteği GÖNDERMEDEN ÖNCE ortak şemayla doğrular (anında Türkçe hata; geçersiz istek ağa çıkmaz)
+ *     ve normalize edilmiş halini gönderir (sunucu yine de yeniden doğrular),
+ *  2) yanıtı aynı sözleşmenin yanıt şemasıyla doğrular (sunucu ile istemci ayrışırsa sessizce yanlış veri
+ *     göstermek yerine `bad-response` hatası),
+ *  3) her hatayı `AppError`'a çevirir; ekranda gösterilecek metin `toUserMessage()` ile alınır.
+ *
+ * Bu katman hiçbir koşulda "sahte başarı" üretmez (CLAUDE.md kural 2).
  */
-function callable<Req, Res>(name: string) {
-  return async (data: Req): Promise<Res> => {
-    const clients = initPediatristFirebase();
-    if (!clients) throw new Error("Sunucu bağlantısı yapılandırılmamış.");
-    const res = await httpsCallable<Req, Res>(clients.functions, name)(data);
-    return res.data;
-  };
+/**
+ * `undefined` alanları ayıklar. Firebase SDK'sı `undefined`'ı `null` olarak gönderir; şemaların isteğe bağlı
+ * alanları (`.optional()`) `null` kabul etmez. Örn. boş davet kodu → şema `undefined` üretir → `null`
+ * olarak gider → sunucu "Geçersiz değer" der (F2.3'te e2e ile bulundu).
+ */
+export function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((v) => stripUndefined(v)) as T;
+  if (value !== null && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, stripUndefined(v)])
+    ) as T;
+  }
+  return value;
 }
 
-/**
- * Kişisel telefon / cihaz bağlama için yerel tarayıcıda kriptografik sır üretir ve saklar.
- * Ham sır ekranda asla gösterilmez; sunucu tarafında SHA-256 özeti (`boundDeviceHash`) alınır.
- */
-export function getOrCreateClientDeviceSecret(): string {
-  if (typeof window === "undefined") return "server_render_device_placeholder";
-  const storageKey = "pediatrist_device_secret_v1";
-  let existing = window.localStorage.getItem(storageKey);
-  if (!existing || existing.length < 16) {
-    const bytes = new Uint8Array(24);
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(bytes);
-      existing = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    } else {
-      existing = `ped_dev_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    }
-    window.localStorage.setItem(storageKey, existing);
-  }
-  return existing;
-}
+export async function callFunction<N extends CallableName>(
+  name: N,
+  data: CallableRequestInput<N>
+): Promise<CallableResponse<N>> {
+  const contract = CALLABLES[name];
 
-/**
- * Firebase yapılandırılmışsa ilgili Cloud Function'ı çağırır; çevrimdışı/lokal önizleme
- * ortamında ise hata fırlatmadan yerel geri dönüş (`fallbackFn`) değerini çalıştırır.
- */
-export async function invokeWithFallback<Res>(
-  thunkOrFn: (() => Promise<Res>) | ((data: unknown) => Promise<Res>),
-  fallbackOrData: (() => Res | Promise<Res>) | unknown,
-  maybeFallback?: () => Res | Promise<Res>
-): Promise<{ data: Res; syncedWithCloud: boolean }> {
-  const isTwoArg = typeof maybeFallback === "undefined" && typeof fallbackOrData === "function";
-  const fallbackFn = (isTwoArg ? fallbackOrData : maybeFallback) as () => Res | Promise<Res>;
-
-  if (!isFirebaseConfigured()) {
-    return { data: await fallbackFn(), syncedWithCloud: false };
+  const request = contract.request.safeParse(data);
+  if (!request.success) {
+    throw new AppError("invalid-argument", formatIssues(request.error.issues), request.error.issues);
   }
+
+  const clients = initPediatristFirebase();
+  if (!clients) throw notConfiguredError();
+
+  let raw: unknown;
   try {
-    const res = isTwoArg
-      ? await (thunkOrFn as () => Promise<Res>)()
-      : await (thunkOrFn as (d: unknown) => Promise<Res>)(fallbackOrData);
-    return { data: res, syncedWithCloud: true };
-  } catch {
-    return { data: await fallbackFn(), syncedWithCloud: false };
+    raw = (await httpsCallable(clients.functions, name)(stripUndefined(request.data))).data;
+  } catch (err) {
+    throw toAppError(err);
   }
+
+  const response = contract.response.safeParse(raw);
+  if (!response.success) {
+    console.error(`[callables] ${name}: yanıt sözleşmeye uymuyor`, response.error.issues);
+    throw new AppError("bad-response", "Sunucudan beklenmeyen bir yanıt alındı. Lütfen sayfayı yenileyin.");
+  }
+  return response.data as CallableResponse<N>;
 }
 
-export function toUserMessage(err: unknown): string {
-  const e = err as { code?: string; message?: string };
-  if (e?.code?.startsWith("functions/") && e.code !== "functions/internal" && e.message) return e.message;
-  return "İşlem şu anda tamamlanamadı. Lütfen tekrar deneyin.";
-}
+const bind =
+  <N extends CallableName>(name: N) =>
+  (data: CallableRequestInput<N>) =>
+    callFunction(name, data);
 
-// --- Modül 5: Üye, Rol (RBAC) ve Cihaz Bağı Yönetimi ---
-export const updateMemberAccess = callable<
-  {
-    targetUid: string;
-    role?: "admin" | "user";
-    status?: "active" | "pending" | "suspended";
-    residencyYear?: number;
-    resetBoundDevice?: boolean;
-    resetDeviceBinding?: boolean;
-  },
-  { ok?: boolean; success?: boolean; targetUid: string; role?: string; status?: string; residencyYear?: number }
->("updateMemberAccess");
-
-// --- Modül 3: Ders Katılım ---
-export const startLectureSession = callable<
-  { title: string; lecturer: string; category: string; durationMinutes: number },
-  { ok?: boolean; sessionId: string; status?: string; durationMinutes?: number; expiresAtMs?: number; endsAtMs?: number }
->("startLectureSession");
-
-export const endLectureSession = callable<
-  { sessionId: string },
-  { ok?: boolean; closed?: boolean; sessionId?: string; status?: string }
->("endLectureSession");
-
-export const getProjectorCode = callable<
-  { sessionId: string },
-  { code: string; msUntilRotation?: number; secondsUntilRotation?: number; endsAtMs?: number }
->("getProjectorCode");
-
-export const verifyRealTimeAttendance = callable<
-  {
-    sessionId: string;
-    dynamicCode?: string;
-    dynamicToken?: string;
-    clientDeviceSecret?: string;
-    deviceId?: string;
-    webAuthnVerified: boolean;
-  },
-  { ok?: boolean; verified?: boolean; alreadyRecorded?: boolean; status?: string; verifiedAt?: string }
->("verifyRealTimeAttendance");
-
-export const markAttendanceExcused = callable<
-  { sessionId: string; targetUid: string; excuseNote: string },
-  { ok: boolean; sessionId?: string; targetUid?: string; status?: string }
->("markAttendanceExcused");
-
-// --- Modül 4: Online Quiz ---
-export const saveQuizDraft = callable<
-  {
-    quizId?: string;
-    title: string;
-    durationMinutes: number;
-    closesAtMs?: number | null;
-    sourceFileName?: string;
-    questions: QuizQuestionInput[];
-  },
-  { ok?: boolean; quizId: string; questionCount: number; durationMinutes?: number; status?: string }
->("saveQuizDraft");
-
-export const publishQuiz = callable<
-  { quizId: string; durationMinutes?: number; closesAtMs?: number | null },
-  { ok?: boolean; published?: boolean; quizId?: string; durationMinutes?: number; archivedPreviousCount?: number }
->("publishQuiz");
-
-export const closeQuiz = callable<{ quizId: string }, { ok?: boolean; closed?: boolean }>("closeQuiz");
-
-export const startQuizAttempt = callable<
-  { quizId: string },
-  { ok?: boolean; attemptId?: string; quizId?: string; durationMinutes?: number; expiresAtMs?: number; deadlineMs?: number; resumed?: boolean }
->("startQuizAttempt");
-
-export const submitQuizAttempt = callable<
-  { attemptId?: string; quizId: string; responses: Record<string, string[]>; tabSwitchCount: number },
-  {
-    ok?: boolean;
-    attemptId?: string;
-    score: number;
-    correctCount: number;
-    totalQuestions: number;
-    isExpired?: boolean;
-    lateSubmission?: boolean;
-    gradedReport: GradedQuestionFeedback[];
-  }
->("submitQuizAttempt");
+// --- Adlandırılmış çağrılar (tipleri `functions/src/shared/schemas.ts` → CALLABLES'tan) ---
+export const updateMemberAccess = bind("updateMemberAccess");
+export const completeRegistration = bind("completeRegistration");
+export const createInvitation = bind("createInvitation");
+export const revokeInvitation = bind("revokeInvitation");
+export const startLectureSession = bind("startLectureSession");
+export const endLectureSession = bind("endLectureSession");
+export const getProjectorCode = bind("getProjectorCode");
+export const verifyRealTimeAttendance = bind("verifyRealTimeAttendance");
+export const markAttendanceExcused = bind("markAttendanceExcused");
+export const saveQuizDraft = bind("saveQuizDraft");
+export const publishQuiz = bind("publishQuiz");
+export const closeQuiz = bind("closeQuiz");
+export const startQuizAttempt = bind("startQuizAttempt");
+export const submitQuizAttempt = bind("submitQuizAttempt");
+export const updateQuizDraft = bind("updateQuizDraft");
+export const deleteQuizDraft = bind("deleteQuizDraft");
+export const saveAttemptDraft = bind("saveAttemptDraft");
+export const getAttemptReport = bind("getAttemptReport");
+export const resetMemberMfa = bind("resetMemberMfa");
+export const updateCalculatorConfig = bind("updateCalculatorConfig");
+export const updateCalculatorFavorites = bind("updateCalculatorFavorites");
+export const acceptConsent = bind("acceptConsent");
+export const deleteMember = bind("deleteMember");
+export const exportMemberData = bind("exportMemberData");
+export const createMaterial = bind("createMaterial");
+export const finalizeMaterialUpload = bind("finalizeMaterialUpload");
+export const updateMaterial = bind("updateMaterial");
+export const deleteMaterial = bind("deleteMaterial");

@@ -10,6 +10,24 @@ ui-debug.log
 .env
 .env.*
 !.env.example
+# Yalnızca emülatör değerleri, gizli değer yok (D18)
+!.env.development
+!functions/.env.demo-pediatrist
 .firebaserc
 service-account*.json
 *-firebase-adminsdk-*.json
+
+# Build çıktıları
+# pdf.js worker + standart fontlar (scripts/copy-pdfjs-assets.mjs; postinstall/prebuild üretir)
+public/pdfjs/
+functions/lib/
+next-env.d.ts
+*.tsbuildinfo
+
+# Test çıktıları
+test-results/
+playwright-report/
+coverage/
+
+# Storage CORS: yerel kopya (şablon: storage-cors.example.json, DEPLOY 1.1.7)
+cors.json

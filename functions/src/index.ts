@@ -1,8 +1,15 @@
-import * as admin from "firebase-admin";
+import { initializeApp } from "firebase-admin/app";
 
-admin.initializeApp();
+initializeApp();
 
-export { onClinicMemberCreated, updateMemberAccess } from "./authTriggers";
+export {
+  syncUserClaims,
+  updateMemberAccess,
+  completeRegistration,
+  createInvitation,
+  revokeInvitation,
+  resetMemberMfa,
+} from "./members";
 export {
   startLectureSession,
   endLectureSession,
@@ -10,10 +17,18 @@ export {
   verifyRealTimeAttendance,
   markAttendanceExcused,
 } from "./attendanceService";
+export { closeExpiredLecturesJob, closeExpiredQuizzesJob } from "./scheduled";
 export {
   saveQuizDraft,
+  updateQuizDraft,
+  deleteQuizDraft,
   publishQuiz,
   closeQuiz,
   startQuizAttempt,
+  saveAttemptDraft,
   submitQuizAttempt,
+  getAttemptReport,
 } from "./quizService";
+export { createMaterial, finalizeMaterialUpload, updateMaterial, deleteMaterial } from "./materialsService";
+export { updateCalculatorConfig, updateCalculatorFavorites } from "./calculatorsService";
+export { acceptConsent, deleteMember, exportMemberData } from "./privacyService";

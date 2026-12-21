@@ -1,402 +1,686 @@
-import { onCall, HttpsError, CallableRequest } from "firebase-functions/v2/https";
-import * as admin from "firebase-admin";
-import { writeAuditLog } from "./auditLogger";
+import { HttpsError } from "firebase-functions/v2/https";
+import {
+  FieldValue,
+  Timestamp,
+  getFirestore,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Transaction,
+  type WriteBatch,
+} from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
+import { auditIn } from "./auditLogger";
+import { defineCallable } from "./callable";
+import type { MemberContext } from "./guards";
+import { buildReport, gradeAttempt, type GradableQuestion } from "./quizGrading";
+import { DEFAULT_REVEAL_POLICY, QUIZ_SUBMIT_GRACE_MS, type RevealPolicy } from "./shared/constants";
+import type { NormalizedQuizQuestion } from "./shared/quizQuestion";
+import {
+  COLLECTIONS,
+  type QuizAnswerKeyDoc,
+  type QuizAttemptDoc,
+  type QuizAttemptDraftDoc,
+  type QuizDoc,
+  type QuizQuestionPublicDoc,
+} from "./shared/types";
 
 /**
- * MODÜL 4 — ONLINE QUIZ (Sunucu Tarafı)
+ * MODÜL 4 — ONLINE SINAV (sunucu, F5.1)
  *
- * Yaşam döngüsü:  draft ──publishQuiz──▶ published ──closeQuiz / yeni yayın──▶ closed
+ * Yaşam döngüsü:  draft ──publishQuiz──▶ published ──closeQuiz / yeni yayın / kapanış zamanı──▶ closed
  *
- *  - Admin CSV'yi tarayıcıda ayrıştırır ve önizler, ardından `saveQuizDraft` ile taslak oluşturur.
- *    Sunucu 9 alanı YENİDEN doğrular (istemci doğrulamasına güvenilmez).
- *  - `publishQuiz`: Admin süreyi (dk) belirler; varsa mevcut yayındaki sınav kapatılır ve
- *    soruları 9 alanıyla `quiz_question_archive` koleksiyonuna taşınır.
- *  - Hekim `startQuizAttempt` ile sınava girer → sunucu başlangıç zamanını ve bitiş sınırını kaydeder.
- *  - `submitQuizAttempt`: süre sınırı (+30 sn tolerans) sunucuda denetlenir, puanlama sunucuda yapılır.
- *  - 8. (Doğru Seçenek) ve 9. (Feedback_Text) alanlar `quiz_answer_keys` içinde, istemciye kapalıdır.
+ *  - Taslak: `saveQuizDraft` / `updateQuizDraft` / `deleteQuizDraft`. Sorular admin önizlemesiyle AYNI şemayla
+ *    doğrulanır (shared/quizQuestion.ts); görsellerin Storage'da var olduğu denetlenir.
+ *  - Yayın: yayındaki sınav kapatılır ve 9 alanıyla arşivlenir. O sınavda devam eden girişim varsa admin onayı
+ *    (`force`) istenir; devam edenler süreleri dolana kadar teslim edebilir (sorular girişimden gelir).
+ *  - Hekim soruları YALNIZCA `startQuizAttempt` yanıtıyla alır (kurallar `questions_public`'i kapatır, AUDIT C7).
+ *    Devam ederken aynı sorular ve süre içinde kaydedilmiş yanıtlar (`saveAttemptDraft`) döner.
+ *  - Teslim transaction'dır (`in_progress` ön koşulu): çift teslim olmaz. Puanlama sunucuda; girişime yalnızca
+ *    puan ve soru başına doğru/yanlış + yanıt yazılır, doğru cevap ve feedback YAZILMAZ.
+ *  - Süre + 30 sn tolerans aşılırsa süre içinde kaydedilmiş yanıtlar puanlanır; teslim edilmeyen girişimi
+ *    zamanlayıcı aynı şekilde teslim eder (`finalizeExpiredAttempts`).
+ *  - Karne (D7): `immediate` → teslimde tam karne; `after_close` → sınav kapanıp `revealAt` geçince
+ *    (`getAttemptReport`). `revealAt`, kapanışta devam eden girişimlerin en geç bitişidir: cevap sızmaz.
  */
 
-const REGION = "europe-west1";
-const SUBMIT_GRACE_MS = 30_000;
-const QUESTION_TYPES = ["Single Choice", "Multiple Choice", "Text Input"] as const;
-type QuestionType = (typeof QUESTION_TYPES)[number];
+const db = () => getFirestore();
+const quizzes = () => db().collection(COLLECTIONS.quizzes);
+const attempts = () => db().collection(COLLECTIONS.quizAttempts);
+const attemptDrafts = () => db().collection(COLLECTIONS.quizAttemptDrafts);
+const publicQuestions = (quizId: string) => quizzes().doc(quizId).collection(COLLECTIONS.quizQuestionsPublic);
+const answerKeyItems = (quizId: string) =>
+  db().collection(COLLECTIONS.quizAnswerKeys).doc(quizId).collection(COLLECTIONS.quizAnswerKeyItems);
 
-export interface NineFieldQuestionInput {
-  caseContent: string; // 1. Soru İçeriği
-  imageUrl?: string; // 2. Soru Görseli
-  questionText: string; // 3. Sorunun Kendi
-  questionType: QuestionType; // 4. Soru Tipi
-  maxLength?: number; // 5. Maximum Length
-  optionsRaw?: string; // 6. Seçenekler ( | ile)
-  optionsArray?: string[]; // 7. Seçenekler (JSON Array)
-  correctAnswers: string[]; // 8. Doğru Seçenek (JSON Array)
-  feedbackText: string; // 9. Feedback_Text
+export const attemptIdOf = (quizId: string, uid: string) => `${quizId}_${uid}`;
+
+/**
+ * Sınav saatinin tek kaynağı. Testler süre/kapanış senaryolarında yalnızca bunu ileri alır; `Date.now`'u
+ * genel olarak taklit etmek Firestore SDK'sının kendi zamanlayıcılarını bozuyor.
+ */
+export const quizClock = { now: (): number => Date.now() };
+const questionIdOf = (index: number) => `q_${String(index + 1).padStart(3, "0")}`;
+const SYSTEM = { actorUid: "system", actorEmail: "system" } as const;
+
+type Quiz = QuizDoc<Timestamp>;
+type Attempt = QuizAttemptDoc<Timestamp>;
+
+const policyOf = (quiz: Partial<Quiz> | undefined): RevealPolicy =>
+  quiz?.revealPolicy === "immediate" ? "immediate" : DEFAULT_REVEAL_POLICY;
+const msOf = (t: unknown): number | null =>
+  t && typeof (t as Timestamp).toMillis === "function" ? (t as Timestamp).toMillis() : null;
+
+// --- Yardımcılar -------------------------------------------------------------------------------
+
+/** Kapanış zamanı verilmişse gelecekte olmalı (şemalar saf olduğu için burada denetlenir). */
+function futureClosesAt(closesAtMs: number | null | undefined): Timestamp | null | undefined {
+  if (closesAtMs === undefined) return undefined;
+  if (closesAtMs === null) return null;
+  if (closesAtMs <= quizClock.now())
+    throw new HttpsError("invalid-argument", "Kapanış zamanı gelecekte bir an olmalıdır.");
+  return Timestamp.fromMillis(closesAtMs);
 }
 
-function assertAdmin(request: CallableRequest<unknown>) {
-  if (!request.auth || request.auth.token.role !== "admin" || request.auth.token.status !== "active") {
-    throw new HttpsError("permission-denied", "Bu işlem yalnızca aktif Admin yetkisiyle yapılabilir.");
+/** Sorulardaki `quiz_media/...` görsellerinin Storage'da var olduğunu denetler (gönderilen sıradaki soru numarasıyla). */
+async function assertMediaExists(questions: readonly NormalizedQuizQuestion[]) {
+  const bucket = getStorage().bucket();
+  const checks = questions.map((q, index) => ({ path: q.imageUrl, number: index + 1 })).filter((c) => c.path);
+  const missing: string[] = [];
+  const cache = new Map<string, Promise<boolean>>();
+  for (const c of checks) {
+    if (!cache.has(c.path))
+      cache.set(
+        c.path,
+        bucket
+          .file(c.path)
+          .exists()
+          .then(([e]) => e)
+      );
   }
-  return request.auth;
+  for (const c of checks) {
+    if (!(await cache.get(c.path))) missing.push(`Soru ${c.number}: görsel bulunamadı (${c.path}).`);
+  }
+  if (missing.length) {
+    const extra = missing.length > 3 ? ` (+${missing.length - 3} hata daha)` : "";
+    throw new HttpsError(
+      "invalid-argument",
+      `${missing.slice(0, 3).join(" ")}${extra} Görseli önce yükleyin veya yolu düzeltin.`
+    );
+  }
 }
 
-function assertActiveMember(request: CallableRequest<unknown>) {
-  if (!request.auth || request.auth.token.status !== "active") {
-    throw new HttpsError("permission-denied", "Sadece aktif üyeler sınava katılabilir.");
+/** Soru setini yazar: q_001.. kimlikleri üzerine yazılır, eski setin fazlası silinir (açık + kapalı alanlar). */
+function writeQuestions(
+  target: WriteBatch | Transaction,
+  quizRef: DocumentReference,
+  questions: readonly NormalizedQuizQuestion[],
+  previousCount = 0
+) {
+  // WriteBatch ve Transaction'ın set/delete imzaları uyumludur (bkz. auditIn).
+  const writer = target as WriteBatch;
+  questions.forEach((q, idx) => {
+    const qId = questionIdOf(idx);
+    const publicPart: QuizQuestionPublicDoc = {
+      orderIndex: idx + 1,
+      caseContent: q.caseContent,
+      imageUrl: q.imageUrl,
+      questionText: q.questionText,
+      questionType: q.questionType,
+      maxLength: q.maxLength,
+      optionsRaw: q.optionsRaw,
+      optionsArray: q.optionsArray,
+    };
+    const privatePart: QuizAnswerKeyDoc = { correctAnswers: q.correctAnswers, feedbackText: q.feedbackText };
+    writer.set(quizRef.collection(COLLECTIONS.quizQuestionsPublic).doc(qId), publicPart);
+    writer.set(answerKeyItems(quizRef.id).doc(qId), privatePart);
+  });
+  for (let idx = questions.length; idx < previousCount; idx++) {
+    writer.delete(quizRef.collection(COLLECTIONS.quizQuestionsPublic).doc(questionIdOf(idx)));
+    writer.delete(answerKeyItems(quizRef.id).doc(questionIdOf(idx)));
   }
-  return request.auth;
 }
 
-const norm = (v: string) => String(v ?? "").trim().toLocaleLowerCase("tr-TR");
-const clip = (v: unknown, max: number) => String(v ?? "").slice(0, max);
+/** Sınavın soruları ve cevap anahtarı (sıralı). Yayından sonra değişmez; transaction dışında okunabilir. */
+export async function loadQuestions(quizId: string): Promise<GradableQuestion[]> {
+  const [pubSnap, keySnap] = await Promise.all([
+    publicQuestions(quizId).orderBy("orderIndex").get(),
+    answerKeyItems(quizId).get(),
+  ]);
+  const keys = new Map(keySnap.docs.map((d) => [d.id, d.data() as QuizAnswerKeyDoc]));
+  return pubSnap.docs.map((d) => ({
+    id: d.id,
+    data: d.data() as QuizQuestionPublicDoc,
+    key: keys.get(d.id) ?? { correctAnswers: [], feedbackText: "" },
+  }));
+}
 
-/** 9 alanlı soruyu sunucuda doğrular ve normalize eder. Hata varsa satır numarasıyla fırlatır. */
-function sanitizeQuestion(q: NineFieldQuestionInput, row: number) {
-  const fail = (msg: string) => {
-    throw new HttpsError("invalid-argument", `Satır ${row}: ${msg}`);
-  };
-  if (!q || typeof q !== "object") fail("Geçersiz soru.");
-  if (!String(q.caseContent ?? "").trim()) fail("1. alan (Soru İçeriği) boş.");
-  if (!String(q.questionText ?? "").trim()) fail("3. alan (Sorunun Kendi) boş.");
-  if (!QUESTION_TYPES.includes(q.questionType)) fail("4. alan (Soru Tipi) geçersiz.");
-  if (!String(q.feedbackText ?? "").trim()) fail("9. alan (Feedback_Text) boş.");
-  if (!Array.isArray(q.correctAnswers) || q.correctAnswers.length === 0) fail("8. alan (Doğru Seçenek) boş.");
+/** Karne şu an açık mı (D7)? Admin her zaman görür. */
+function isRevealed(quiz: Partial<Quiz> | undefined, nowMs: number): boolean {
+  if (policyOf(quiz) === "immediate") return true;
+  if (quiz?.status !== "closed") return false;
+  const revealAtMs = msOf(quiz.revealAt) ?? msOf(quiz.closedAt) ?? 0;
+  return nowMs >= revealAtMs;
+}
 
-  const options =
-    Array.isArray(q.optionsArray) && q.optionsArray.length > 0
-      ? q.optionsArray.map((o) => clip(o, 500).trim()).filter(Boolean)
-      : String(q.optionsRaw ?? "")
-          .split("|")
-          .map((s) => clip(s, 500).trim())
-          .filter(Boolean);
+function revealAtMsFor(quiz: Partial<Quiz> | undefined): number | null {
+  if (policyOf(quiz) === "immediate") return null;
+  return quiz?.status === "closed" ? (msOf(quiz.revealAt) ?? msOf(quiz.closedAt)) : null;
+}
 
-  const correct = q.correctAnswers.map((c) => clip(c, 500).trim()).filter(Boolean);
-  let maxLength = 0;
+// --- Kapanış (arşiv + revealAt) ------------------------------------------------------------------
 
-  if (q.questionType === "Text Input") {
-    maxLength = Number(q.maxLength);
-    if (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > 2000) fail("5. alan (Maximum Length) 1–2000 olmalı.");
-  } else {
-    if (options.length < 2) fail("Seçenekli sorularda en az 2 seçenek gerekir.");
-    const optSet = new Set(options.map(norm));
-    if (correct.some((c) => !optSet.has(norm(c)))) fail("Doğru seçenek, seçenekler arasında yok.");
-    if (q.questionType === "Single Choice" && correct.length !== 1) fail("Single Choice tam 1 doğru seçenek içermeli.");
-  }
+interface ClosePlan {
+  inProgressCount: number;
+  revealAtMs: number;
+  apply: (tx: Transaction) => void;
+}
+
+/**
+ * Bir sınavın kapanışını hazırlar: önce bütün OKUMALAR (sorular, anahtar, devam eden girişimler), sonra
+ * `apply` ile YAZMALAR (transaction kuralı). 9 alanlı sorular kayıp önleyici arşive kopyalanır.
+ */
+async function prepareClose(
+  tx: Transaction,
+  quizSnap: DocumentSnapshot,
+  closedBy: string,
+  reason: NonNullable<Quiz["closeReason"]>,
+  nowMs: number
+): Promise<ClosePlan> {
+  const quizId = quizSnap.id;
+  const [pubSnap, keySnap, inProgress] = await Promise.all([
+    tx.get(publicQuestions(quizId)),
+    tx.get(answerKeyItems(quizId)),
+    tx.get(attempts().where("quizId", "==", quizId).where("status", "==", "in_progress")),
+  ]);
+  const latestDeadline = Math.max(0, ...inProgress.docs.map((d) => msOf(d.data().deadline) ?? 0));
+  const revealAtMs = Math.max(nowMs, latestDeadline ? latestDeadline + QUIZ_SUBMIT_GRACE_MS : 0);
+  const keys = new Map(keySnap.docs.map((d) => [d.id, d.data() as QuizAnswerKeyDoc]));
+  const title = String(quizSnap.data()?.title ?? "");
 
   return {
-    publicPart: {
-      caseContent: clip(q.caseContent, 5000),
-      imageUrl: clip(q.imageUrl, 1000),
-      questionText: clip(q.questionText, 2000),
-      questionType: q.questionType,
-      maxLength,
-      optionsRaw: options.join(" | "),
-      optionsArray: options,
+    inProgressCount: inProgress.size,
+    revealAtMs,
+    apply(writer) {
+      pubSnap.docs.forEach((qDoc) => {
+        const key = keys.get(qDoc.id) ?? { correctAnswers: [], feedbackText: "" };
+        writer.set(db().collection(COLLECTIONS.quizQuestionArchive).doc(), {
+          sourceQuizId: quizId,
+          sourceQuizTitle: title,
+          archivedAt: FieldValue.serverTimestamp(),
+          archivedBy: closedBy,
+          ...qDoc.data(),
+          correctAnswers: key.correctAnswers,
+          feedbackText: key.feedbackText,
+        });
+      });
+      writer.update(quizSnap.ref, {
+        status: "closed",
+        closedAt: Timestamp.fromMillis(nowMs),
+        closedBy,
+        closeReason: reason,
+        revealAt: Timestamp.fromMillis(revealAtMs),
+      });
     },
-    privatePart: { correctAnswers: correct, feedbackText: clip(q.feedbackText, 5000) },
   };
 }
 
+// --- Taslak --------------------------------------------------------------------------------------
+
 /** Admin: CSV'den önizlenen soruları taslak sınav olarak kaydeder (henüz hekimlere görünmez). */
-export const saveQuizDraft = onCall({ enforceAppCheck: true, region: REGION }, async (request) => {
-  const auth = assertAdmin(request);
-  const { title, durationMinutes, closesAtMs, sourceFileName, questions } = (request.data ?? {}) as {
-    title?: string;
-    durationMinutes?: number;
-    closesAtMs?: number | null;
-    sourceFileName?: string;
-    questions?: NineFieldQuestionInput[];
-  };
-
-  if (!title?.trim()) throw new HttpsError("invalid-argument", "Sınav başlığı zorunludur.");
-  if (!Array.isArray(questions) || questions.length === 0 || questions.length > 200) {
-    throw new HttpsError("invalid-argument", "Sınav 1–200 arası soru içermelidir.");
-  }
-  const duration = Number(durationMinutes);
-  if (!Number.isInteger(duration) || duration < 1 || duration > 180) {
-    throw new HttpsError("invalid-argument", "Sınav süresi 1–180 dk arasında olmalıdır.");
-  }
-
-  const sanitized = questions.map((q, i) => sanitizeQuestion(q, i + 2)); // +2: CSV başlık satırı
-
-  const db = admin.firestore();
-  const quizRef = db.collection("quizzes").doc();
-  const batch = db.batch();
+export const saveQuizDraft = defineCallable("saveQuizDraft", "admin", async (data, actor) => {
+  await assertMediaExists(data.questions);
+  const quizRef = quizzes().doc();
+  const batch = db().batch();
   batch.set(quizRef, {
-    title: clip(title, 200).trim(),
+    title: data.title,
     status: "draft",
-    durationMinutes: duration,
-    closesAt: closesAtMs ? admin.firestore.Timestamp.fromMillis(Number(closesAtMs)) : null,
-    questionCount: sanitized.length,
-    sourceFileName: clip(sourceFileName, 200),
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    createdBy: auth.uid,
+    durationMinutes: data.durationMinutes,
+    closesAt: futureClosesAt(data.closesAtMs) ?? null,
+    revealPolicy: data.revealPolicy,
+    questionCount: data.questions.length,
+    sourceFileName: data.sourceFileName,
+    createdAt: FieldValue.serverTimestamp(),
+    createdBy: actor.uid,
     attemptCount: 0,
   });
-  sanitized.forEach((s, idx) => {
-    const qId = `q_${String(idx + 1).padStart(3, "0")}`;
-    batch.set(quizRef.collection("questions_public").doc(qId), { orderIndex: idx + 1, ...s.publicPart });
-    batch.set(db.collection("quiz_answer_keys").doc(quizRef.id).collection("items").doc(qId), s.privatePart);
-  });
-  await batch.commit();
-
-  await writeAuditLog({
-    actorUid: auth.uid,
-    actorEmail: auth.token.email ?? "unknown",
+  writeQuestions(batch, quizRef, data.questions);
+  auditIn(batch, {
+    actorUid: actor.uid,
+    actorEmail: actor.email,
     action: "QUIZ_DRAFT_CREATED_FROM_CSV",
     resourceType: "quizzes",
     resourceId: quizRef.id,
-    metadata: { questionCount: sanitized.length, sourceFileName: clip(sourceFileName, 200) },
+    metadata: {
+      questionCount: data.questions.length,
+      sourceFileName: data.sourceFileName,
+      editedInPreview: data.editedInPreview,
+    },
   });
-
-  return { quizId: quizRef.id, questionCount: sanitized.length };
+  await batch.commit();
+  return { quizId: quizRef.id, questionCount: data.questions.length };
 });
 
-/** Bir sınavı kapatır ve 9 alanlı sorularını kayıp önleyici arşive taşır (batch'e ekler). */
-async function closeAndArchive(
-  db: admin.firestore.Firestore,
-  batch: admin.firestore.WriteBatch,
-  quizDoc: admin.firestore.DocumentSnapshot,
-  actorUid: string
-) {
-  const [pubSnap, keySnap] = await Promise.all([
-    quizDoc.ref.collection("questions_public").get(),
-    db.collection("quiz_answer_keys").doc(quizDoc.id).collection("items").get(),
-  ]);
-  const keys = new Map(keySnap.docs.map((d) => [d.id, d.data()]));
-  pubSnap.docs.forEach((qDoc) => {
-    const pub = qDoc.data();
-    const priv = keys.get(qDoc.id) ?? { correctAnswers: [], feedbackText: "" };
-    batch.set(db.collection("quiz_question_archive").doc(), {
-      sourceQuizId: quizDoc.id,
-      sourceQuizTitle: quizDoc.data()?.title ?? "",
-      archivedAt: admin.firestore.FieldValue.serverTimestamp(),
-      archivedBy: actorUid,
-      ...pub,
-      correctAnswers: priv.correctAnswers,
-      feedbackText: priv.feedbackText,
-    });
-  });
-  batch.update(quizDoc.ref, { status: "closed", closedAt: admin.firestore.FieldValue.serverTimestamp() });
+async function draftOrThrow(tx: Transaction, quizId: string) {
+  const snap = await tx.get(quizzes().doc(quizId));
+  if (!snap.exists) throw new HttpsError("not-found", "Sınav bulunamadı.");
+  if (snap.data()?.status !== "draft") {
+    throw new HttpsError("failed-precondition", "Yalnızca taslak durumundaki sınav değiştirilebilir veya silinebilir.");
+  }
+  return snap;
 }
 
-/** Admin: taslağı yayına alır. Süreyi son kez burada belirleyebilir. */
-export const publishQuiz = onCall({ enforceAppCheck: true, region: REGION }, async (request) => {
-  const auth = assertAdmin(request);
-  const { quizId, durationMinutes, closesAtMs } = (request.data ?? {}) as {
-    quizId?: string;
-    durationMinutes?: number;
-    closesAtMs?: number | null;
-  };
-  if (!quizId) throw new HttpsError("invalid-argument", "Sınav kimliği zorunludur.");
-
-  const db = admin.firestore();
-  const quizRef = db.collection("quizzes").doc(quizId);
-  const quizSnap = await quizRef.get();
-  if (!quizSnap.exists || quizSnap.data()?.status !== "draft") {
-    throw new HttpsError("failed-precondition", "Yalnızca taslak durumundaki sınavlar yayına alınabilir.");
-  }
-
-  const duration = durationMinutes ?? quizSnap.data()?.durationMinutes;
-  if (!Number.isInteger(duration) || duration < 1 || duration > 180) {
-    throw new HttpsError("invalid-argument", "Sınav süresi 1–180 dk arasında olmalıdır.");
-  }
-
-  const batch = db.batch();
-  const currentlyPublished = await db.collection("quizzes").where("status", "==", "published").get();
-  for (const doc of currentlyPublished.docs) {
-    await closeAndArchive(db, batch, doc, auth.uid);
-  }
-  batch.update(quizRef, {
-    status: "published",
-    durationMinutes: duration,
-    closesAt: closesAtMs ? admin.firestore.Timestamp.fromMillis(Number(closesAtMs)) : quizSnap.data()?.closesAt ?? null,
-    publishedAt: admin.firestore.FieldValue.serverTimestamp(),
-    publishedBy: auth.uid,
-  });
-  await batch.commit();
-
-  await writeAuditLog({
-    actorUid: auth.uid,
-    actorEmail: auth.token.email ?? "unknown",
-    action: "QUIZ_PUBLISHED",
-    resourceType: "quizzes",
-    resourceId: quizId,
-    metadata: { durationMinutes: duration, closedAndArchived: currentlyPublished.size },
-  });
-
-  return { published: true, archivedPreviousCount: currentlyPublished.size };
-});
-
-/** Admin: yayındaki sınavı kapatır ve arşivler. */
-export const closeQuiz = onCall({ enforceAppCheck: true, region: REGION }, async (request) => {
-  const auth = assertAdmin(request);
-  const { quizId } = (request.data ?? {}) as { quizId?: string };
-  if (!quizId) throw new HttpsError("invalid-argument", "Sınav kimliği zorunludur.");
-
-  const db = admin.firestore();
-  const quizSnap = await db.collection("quizzes").doc(quizId).get();
-  if (!quizSnap.exists || quizSnap.data()?.status !== "published") {
-    throw new HttpsError("failed-precondition", "Yalnızca yayındaki sınav kapatılabilir.");
-  }
-  const batch = db.batch();
-  await closeAndArchive(db, batch, quizSnap, auth.uid);
-  await batch.commit();
-
-  await writeAuditLog({
-    actorUid: auth.uid,
-    actorEmail: auth.token.email ?? "unknown",
-    action: "QUIZ_CLOSED_AND_ARCHIVED",
-    resourceType: "quizzes",
-    resourceId: quizId,
-  });
-  return { closed: true };
-});
-
-/** Hekim: yayındaki sınava girer. Her hekim her sınava bir kez girebilir; yarıda kalan giriş devam ettirilir. */
-export const startQuizAttempt = onCall({ enforceAppCheck: true, region: REGION }, async (request) => {
-  const auth = assertActiveMember(request);
-  const { quizId } = (request.data ?? {}) as { quizId?: string };
-  if (!quizId) throw new HttpsError("invalid-argument", "Sınav kimliği zorunludur.");
-
-  const db = admin.firestore();
-  const quizSnap = await db.collection("quizzes").doc(quizId).get();
-  const quiz = quizSnap.data();
-  if (!quiz || quiz.status !== "published") throw new HttpsError("failed-precondition", "Bu sınav şu anda aktif değil.");
-
-  const nowMs = Date.now();
-  const closesAtMs = quiz.closesAt ? (quiz.closesAt as admin.firestore.Timestamp).toMillis() : null;
-  if (closesAtMs && closesAtMs <= nowMs) throw new HttpsError("failed-precondition", "Sınavın kapanış zamanı geçti.");
-
-  const attemptRef = db.collection("quiz_attempts").doc(`${quizId}_${auth.uid}`);
-  const result = await db.runTransaction(async (tx) => {
-    const existing = await tx.get(attemptRef);
-    if (existing.exists) {
-      const data = existing.data()!;
-      if (data.status === "submitted") throw new HttpsError("already-exists", "Bu sınavı zaten tamamladınız.");
-      return { deadlineMs: (data.deadline as admin.firestore.Timestamp).toMillis(), resumed: true };
-    }
-    const userSnap = await tx.get(db.collection("users").doc(auth.uid));
-    const user = userSnap.data() ?? {};
-    let deadlineMs = nowMs + Number(quiz.durationMinutes) * 60_000;
-    if (closesAtMs) deadlineMs = Math.min(deadlineMs, closesAtMs);
-
-    tx.set(attemptRef, {
-      quizId,
-      quizTitle: quiz.title,
-      uid: auth.uid,
-      doctorName: `${user.title ?? ""} ${user.fullName ?? ""}`.trim() || (auth.token.email ?? ""),
-      residencyYear: user.residencyYear ?? 1,
-      status: "in_progress",
-      startedAt: admin.firestore.Timestamp.fromMillis(nowMs),
-      deadline: admin.firestore.Timestamp.fromMillis(deadlineMs),
-      durationMinutes: quiz.durationMinutes,
+/** Admin: taslağı günceller. `questions` verilirse soru seti tamamen değişir. */
+export const updateQuizDraft = defineCallable("updateQuizDraft", "admin", async (data, actor) => {
+  if (data.questions) await assertMediaExists(data.questions);
+  const closesAt = futureClosesAt(data.closesAtMs);
+  return db().runTransaction(async (tx) => {
+    const snap = await draftOrThrow(tx, data.quizId);
+    const previousCount = Number(snap.data()?.questionCount ?? 0);
+    const questionCount = data.questions?.length ?? previousCount;
+    tx.update(snap.ref, {
+      ...(data.title !== undefined ? { title: data.title } : {}),
+      ...(data.durationMinutes !== undefined ? { durationMinutes: data.durationMinutes } : {}),
+      ...(closesAt !== undefined ? { closesAt } : {}),
+      ...(data.revealPolicy !== undefined ? { revealPolicy: data.revealPolicy } : {}),
+      ...(data.sourceFileName !== undefined ? { sourceFileName: data.sourceFileName } : {}),
+      questionCount,
+      updatedAt: FieldValue.serverTimestamp(),
     });
-    tx.update(quizSnap.ref, { attemptCount: admin.firestore.FieldValue.increment(1) });
-    return { deadlineMs, resumed: false };
+    if (data.questions) writeQuestions(tx, snap.ref, data.questions, previousCount);
+    auditIn(tx, {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      action: "QUIZ_DRAFT_UPDATED",
+      resourceType: "quizzes",
+      resourceId: data.quizId,
+      metadata: { questionCount, questionsReplaced: Boolean(data.questions) },
+    });
+    return { quizId: data.quizId, questionCount };
   });
+});
 
-  if (!result.resumed) {
-    await writeAuditLog({
-      actorUid: auth.uid,
-      actorEmail: auth.token.email ?? "unknown",
+/** Admin: taslağı (soruları ve cevap anahtarıyla) siler. Yayınlanmış/kapanmış sınav silinmez (kayıt bütünlüğü). */
+export const deleteQuizDraft = defineCallable("deleteQuizDraft", "admin", async (data, actor) => {
+  await db().runTransaction(async (tx) => {
+    const snap = await draftOrThrow(tx, data.quizId);
+    const [pub, keys] = await Promise.all([tx.get(publicQuestions(data.quizId)), tx.get(answerKeyItems(data.quizId))]);
+    pub.docs.forEach((d) => tx.delete(d.ref));
+    keys.docs.forEach((d) => tx.delete(d.ref));
+    tx.delete(db().collection(COLLECTIONS.quizAnswerKeys).doc(data.quizId));
+    tx.delete(snap.ref);
+    auditIn(tx, {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      action: "QUIZ_DRAFT_DELETED",
+      resourceType: "quizzes",
+      resourceId: data.quizId,
+      metadata: { title: String(snap.data()?.title ?? "") },
+    });
+  });
+  return { deleted: true as const };
+});
+
+// --- Yayın / kapanış ------------------------------------------------------------------------------
+
+/** Admin: taslağı yayına alır; yayındaki sınavı kapatıp arşivler (devam eden girişim varsa önce onay ister). */
+export const publishQuiz = defineCallable("publishQuiz", "admin", async (data, actor) => {
+  const closesAtOverride = futureClosesAt(data.closesAtMs);
+  return db().runTransaction(async (tx) => {
+    const nowMs = quizClock.now();
+    const quizSnap = await tx.get(quizzes().doc(data.quizId));
+    if (!quizSnap.exists || quizSnap.data()?.status !== "draft") {
+      throw new HttpsError("failed-precondition", "Yalnızca taslak durumundaki sınavlar yayına alınabilir.");
+    }
+    const quiz = quizSnap.data() as Quiz;
+    const durationMinutes = data.durationMinutes ?? Number(quiz.durationMinutes);
+    const closesAt = closesAtOverride === undefined ? (quiz.closesAt ?? null) : closesAtOverride;
+    if (closesAt && closesAt.toMillis() <= nowMs) {
+      throw new HttpsError("invalid-argument", "Taslağın kapanış zamanı geçmiş; yayınlarken yeni bir zaman seçin.");
+    }
+
+    const current = await tx.get(quizzes().where("status", "==", "published"));
+    const plans: ClosePlan[] = [];
+    for (const doc of current.docs) plans.push(await prepareClose(tx, doc, actor.uid, "replaced", nowMs));
+    const inProgressCount = plans.reduce((n, p) => n + p.inProgressCount, 0);
+    if (inProgressCount > 0 && !data.force) {
+      return {
+        published: false as const,
+        inProgressCount,
+        currentQuizTitle: current.docs.map((d) => String(d.data().title ?? "")).join(", "),
+      };
+    }
+
+    plans.forEach((p) => p.apply(tx));
+    const revealPolicy = data.revealPolicy ?? policyOf(quiz);
+    tx.update(quizSnap.ref, {
+      status: "published",
+      durationMinutes,
+      closesAt,
+      revealPolicy,
+      publishedAt: Timestamp.fromMillis(nowMs),
+      publishedBy: actor.uid,
+    });
+    auditIn(tx, {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      action: "QUIZ_PUBLISHED",
+      resourceType: "quizzes",
+      resourceId: data.quizId,
+      metadata: {
+        durationMinutes,
+        revealPolicy,
+        closedAndArchived: current.size,
+        ...(inProgressCount ? { forcedWithInProgress: inProgressCount } : {}),
+      },
+    });
+    return { published: true as const, archivedPreviousCount: current.size };
+  });
+});
+
+/** Admin: yayındaki sınavı kapatır ve arşivler. Devam edenler süreleri dolana kadar teslim edebilir. */
+export const closeQuiz = defineCallable("closeQuiz", "admin", async (data, actor) => {
+  return db().runTransaction(async (tx) => {
+    const nowMs = quizClock.now();
+    const quizSnap = await tx.get(quizzes().doc(data.quizId));
+    if (!quizSnap.exists || quizSnap.data()?.status !== "published") {
+      throw new HttpsError("failed-precondition", "Yalnızca yayındaki sınav kapatılabilir.");
+    }
+    const plan = await prepareClose(tx, quizSnap, actor.uid, "manual", nowMs);
+    plan.apply(tx);
+    auditIn(tx, {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
+      action: "QUIZ_CLOSED_AND_ARCHIVED",
+      resourceType: "quizzes",
+      resourceId: data.quizId,
+      metadata: { inProgressCount: plan.inProgressCount },
+    });
+    return { closed: true as const, inProgressCount: plan.inProgressCount, revealAtMs: plan.revealAtMs };
+  });
+});
+
+/** Zamanlayıcı: kapanış zamanı geçen yayındaki sınavları kapatır. Kapananların kimliklerini döner. */
+export async function closeExpiredQuizzes(nowMs = quizClock.now()): Promise<string[]> {
+  const due = await quizzes()
+    .where("status", "==", "published")
+    .where("closesAt", "<=", Timestamp.fromMillis(nowMs))
+    .get();
+  const closed: string[] = [];
+  for (const doc of due.docs) {
+    const done = await db().runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      const closesAtMs = msOf(snap.data()?.closesAt);
+      if (snap.data()?.status !== "published" || closesAtMs === null || closesAtMs > nowMs) return false;
+      const plan = await prepareClose(tx, snap, "system", "expired", nowMs);
+      plan.apply(tx);
+      auditIn(tx, {
+        ...SYSTEM,
+        action: "QUIZ_CLOSED_AT_DEADLINE",
+        resourceType: "quizzes",
+        resourceId: doc.id,
+        metadata: { inProgressCount: plan.inProgressCount },
+      });
+      return true;
+    });
+    if (done) closed.push(doc.id);
+  }
+  return closed;
+}
+
+// --- Girişim ---------------------------------------------------------------------------------------
+
+function attemptQuestions(questions: readonly GradableQuestion[]) {
+  return questions.map((q) => ({
+    questionId: q.id,
+    orderIndex: q.data.orderIndex,
+    caseContent: q.data.caseContent,
+    imagePath: q.data.imageUrl ?? "",
+    questionText: q.data.questionText,
+    questionType: q.data.questionType,
+    maxLength: q.data.maxLength,
+    options: q.data.optionsArray ?? [],
+  }));
+}
+
+async function savedResponsesOf(attemptId: string): Promise<Record<string, string[]>> {
+  const draft = (await attemptDrafts().doc(attemptId).get()).data() as QuizAttemptDraftDoc<Timestamp> | undefined;
+  return draft?.responses ?? {};
+}
+
+/**
+ * Hekim: sınava girer veya yarıda kalan girişimine döner. Sorular (1–7. alanlar) ve kaydedilmiş yanıtlar bu
+ * yanıtla gelir. Kapatılmış sınavda süresi devam eden girişim de sürdürülebilir.
+ */
+export const startQuizAttempt = defineCallable("startQuizAttempt", "panel:quizzes", async (data, actor) => {
+  const attemptId = attemptIdOf(data.quizId, actor.uid);
+  const attemptRef = attempts().doc(attemptId);
+
+  const outcome = await db().runTransaction(async (tx) => {
+    const nowMs = quizClock.now();
+    const [existing, quizSnap] = await Promise.all([tx.get(attemptRef), tx.get(quizzes().doc(data.quizId))]);
+    const quiz = quizSnap.data() as Quiz | undefined;
+    if (existing.exists) {
+      const attempt = existing.data() as Attempt;
+      if (attempt.status === "submitted") throw new HttpsError("already-exists", "Bu sınavı zaten tamamladınız.");
+      return {
+        resumed: true,
+        deadlineMs: attempt.deadline.toMillis(),
+        title: attempt.quizTitle,
+        policy: attempt.revealPolicy ?? policyOf(quiz),
+      };
+    }
+    if (!quiz || quiz.status !== "published")
+      throw new HttpsError("failed-precondition", "Bu sınav şu anda aktif değil.");
+    const closesAtMs = msOf(quiz.closesAt);
+    if (closesAtMs !== null && closesAtMs <= nowMs) {
+      throw new HttpsError("failed-precondition", "Sınavın kapanış zamanı geçti.");
+    }
+    let deadlineMs = nowMs + Number(quiz.durationMinutes) * 60_000;
+    if (closesAtMs !== null) deadlineMs = Math.min(deadlineMs, closesAtMs);
+    const policy = policyOf(quiz);
+
+    const { profile } = actor;
+    tx.set(attemptRef, {
+      quizId: data.quizId,
+      quizTitle: quiz.title,
+      uid: actor.uid,
+      doctorName: `${profile.title ?? ""} ${profile.fullName ?? ""}`.trim() || actor.email,
+      residencyYear: profile.residencyYear ?? null,
+      status: "in_progress",
+      revealPolicy: policy,
+      questionCount: Number(quiz.questionCount ?? 0),
+      startedAt: Timestamp.fromMillis(nowMs),
+      deadline: Timestamp.fromMillis(deadlineMs),
+      durationMinutes: quiz.durationMinutes,
+    } satisfies Attempt);
+    tx.update(quizSnap.ref, { attemptCount: FieldValue.increment(1) });
+    auditIn(tx, {
+      actorUid: actor.uid,
+      actorEmail: actor.email,
       action: "QUIZ_ATTEMPT_STARTED",
       resourceType: "quizzes",
-      resourceId: quizId,
+      resourceId: data.quizId,
     });
-  }
-  return result;
+    return { resumed: false, deadlineMs, title: quiz.title, policy };
+  });
+
+  const [questions, savedResponses] = await Promise.all([
+    loadQuestions(data.quizId),
+    outcome.resumed ? savedResponsesOf(attemptId) : Promise.resolve({}),
+  ]);
+  return {
+    attemptId,
+    quizTitle: outcome.title,
+    deadlineMs: outcome.deadlineMs,
+    serverNowMs: quizClock.now(),
+    resumed: outcome.resumed,
+    revealPolicy: outcome.policy,
+    questions: attemptQuestions(questions),
+    savedResponses,
+  };
 });
 
-/** Hekim: yanıtları gönderir; puanlama ve Feedback_Text karnesi sunucuda üretilir. */
-export const submitQuizAttempt = onCall({ enforceAppCheck: true, region: REGION }, async (request) => {
-  const auth = assertActiveMember(request);
-  const { quizId, responses, tabSwitchCount } = (request.data ?? {}) as {
-    quizId?: string;
-    responses?: Record<string, string[]>;
-    tabSwitchCount?: number;
-  };
-  if (!quizId || typeof responses !== "object" || responses === null) {
-    throw new HttpsError("invalid-argument", "Sınav kimliği ve yanıtlar zorunludur.");
-  }
-
-  const db = admin.firestore();
-  const attemptRef = db.collection("quiz_attempts").doc(`${quizId}_${auth.uid}`);
-  const attemptSnap = await attemptRef.get();
-  const attempt = attemptSnap.data();
-  if (!attempt || attempt.status !== "in_progress") {
-    throw new HttpsError("failed-precondition", "Aktif bir sınav girişiniz bulunmuyor.");
-  }
-
-  const nowMs = Date.now();
-  const deadlineMs = (attempt.deadline as admin.firestore.Timestamp).toMillis();
-  const lateSubmission = nowMs > deadlineMs + SUBMIT_GRACE_MS;
-
-  const [pubSnap, keySnap] = await Promise.all([
-    db.collection("quizzes").doc(quizId).collection("questions_public").orderBy("orderIndex").get(),
-    db.collection("quiz_answer_keys").doc(quizId).collection("items").get(),
-  ]);
-  const keys = new Map(keySnap.docs.map((d) => [d.id, d.data() as { correctAnswers: string[]; feedbackText: string }]));
-
-  let correctCount = 0;
-  const gradedReport = pubSnap.docs.map((qDoc) => {
-    const q = qDoc.data();
-    const key = keys.get(qDoc.id) ?? { correctAnswers: [], feedbackText: "" };
-    // Süre aşımında yanıtlar değerlendirmeye alınmaz (0 puan) ama karne yine gösterilir.
-    const userRes = lateSubmission
-      ? []
-      : (Array.isArray(responses[qDoc.id]) ? responses[qDoc.id] : []).map((r) => clip(r, q.maxLength || 500));
-
-    let isCorrect = false;
-    if (q.questionType === "Text Input") {
-      const typed = norm(userRes[0] ?? "");
-      isCorrect = typed.length > 0 && key.correctAnswers.some((a) => norm(a) === typed);
-    } else {
-      const u = userRes.map(norm).sort();
-      const c = key.correctAnswers.map(norm).sort();
-      isCorrect = u.length === c.length && u.every((v, i) => v === c[i]);
+/** Hekim: yanıtları ara kaydeder (istemci debounce'lu çağırır). Süre + tolerans geçtiyse reddedilir. */
+export const saveAttemptDraft = defineCallable("saveAttemptDraft", "panel:quizzes", async (data, actor) => {
+  const attemptId = attemptIdOf(data.quizId, actor.uid);
+  return db().runTransaction(async (tx) => {
+    const nowMs = quizClock.now();
+    const attempt = (await tx.get(attempts().doc(attemptId))).data() as Attempt | undefined;
+    if (!attempt || attempt.status !== "in_progress") {
+      throw new HttpsError("failed-precondition", "Aktif bir sınav girişiniz bulunmuyor.");
     }
-    if (isCorrect) correctCount++;
-
-    return {
-      questionId: qDoc.id,
-      orderIndex: q.orderIndex,
-      caseContent: q.caseContent,
-      imageUrl: q.imageUrl ?? "",
-      questionText: q.questionText,
-      questionType: q.questionType,
-      isCorrect,
-      userResponse: userRes,
-      correctAnswers: key.correctAnswers,
-      feedbackText: key.feedbackText,
-    };
+    if (nowMs > attempt.deadline.toMillis() + QUIZ_SUBMIT_GRACE_MS) {
+      throw new HttpsError("deadline-exceeded", "Sınav süresi doldu; yanıtlar artık kaydedilemez.");
+    }
+    tx.set(attemptDrafts().doc(attemptId), {
+      uid: actor.uid,
+      quizId: data.quizId,
+      responses: data.responses,
+      updatedAt: Timestamp.fromMillis(nowMs),
+    } satisfies QuizAttemptDraftDoc<Timestamp>);
+    return { savedAtMs: nowMs };
   });
+});
 
-  const totalQuestions = pubSnap.size || 1;
-  const score = Math.round((correctCount / totalQuestions) * 100);
-  const startedMs = (attempt.startedAt as admin.firestore.Timestamp).toMillis();
+interface FinalizeInput {
+  attemptRef: DocumentReference;
+  questions: readonly GradableQuestion[];
+  /** Hekimin teslim ettiği yanıtlar; yoksa (zamanlayıcı) kaydedilmiş yanıtlar kullanılır. */
+  submitted: Record<string, string[]> | null;
+  tabSwitchCount?: number;
+  actor: { uid: string; email: string } | null;
+}
 
-  await attemptRef.update({
-    status: "submitted",
-    submittedAt: admin.firestore.Timestamp.fromMillis(nowMs),
-    durationSeconds: Math.round((Math.min(nowMs, deadlineMs) - startedMs) / 1000),
-    lateSubmission,
-    score,
-    correctCount,
-    totalQuestions,
-    gradedReport,
-    tabSwitchCount: Math.max(0, Math.min(Number(tabSwitchCount) || 0, 999)),
+/**
+ * Girişimi transaction içinde teslim eder (`in_progress` ön koşulu → çift teslim yok). Süre + tolerans
+ * geçtiyse ya da zamanlayıcı teslim ediyorsa süre içinde kaydedilmiş yanıtlar puanlanır.
+ */
+async function finalizeAttempt({ attemptRef, questions, submitted, tabSwitchCount = 0, actor }: FinalizeInput) {
+  return db().runTransaction(async (tx) => {
+    const nowMs = quizClock.now();
+    const [attemptSnap, draftSnap] = await Promise.all([
+      tx.get(attemptRef),
+      tx.get(attemptDrafts().doc(attemptRef.id)),
+    ]);
+    const attempt = attemptSnap.data() as Attempt | undefined;
+    if (!attempt) throw new HttpsError("failed-precondition", "Aktif bir sınav girişiniz bulunmuyor.");
+    if (attempt.status !== "in_progress") throw new HttpsError("failed-precondition", "Bu sınav zaten teslim edildi.");
+    const quizSnap = await tx.get(quizzes().doc(attempt.quizId));
+
+    const deadlineMs = attempt.deadline.toMillis();
+    const auto = actor === null;
+    const late = !auto && nowMs > deadlineMs + QUIZ_SUBMIT_GRACE_MS;
+    const saved = (draftSnap.data() as QuizAttemptDraftDoc<Timestamp> | undefined)?.responses ?? {};
+    const responses = auto || late ? saved : (submitted ?? {});
+    const graded = gradeAttempt(questions, responses);
+    const startedMs = attempt.startedAt.toMillis();
+
+    tx.update(attemptRef, {
+      status: "submitted",
+      submittedAt: Timestamp.fromMillis(nowMs),
+      durationSeconds: Math.max(0, Math.round((Math.min(nowMs, deadlineMs) - startedMs) / 1000)),
+      lateSubmission: late,
+      autoSubmitted: auto,
+      score: graded.score,
+      correctCount: graded.correctCount,
+      totalQuestions: graded.totalQuestions,
+      results: graded.results,
+      tabSwitchCount,
+    });
+    if (draftSnap.exists) tx.delete(draftSnap.ref);
+    auditIn(tx, {
+      ...(actor ? { actorUid: actor.uid, actorEmail: actor.email } : SYSTEM),
+      action: auto ? "QUIZ_ATTEMPT_AUTO_SUBMITTED" : "QUIZ_ATTEMPT_SUBMITTED",
+      resourceType: "quizzes",
+      resourceId: attempt.quizId,
+      severity: late || tabSwitchCount > 0 ? "WARN" : "INFO",
+      metadata: { uid: attempt.uid, score: graded.score, lateSubmission: late, tabSwitchCount },
+    });
+    const quiz = quizSnap.data() as Quiz | undefined;
+    const revealed = isRevealed({ ...quiz, revealPolicy: attempt.revealPolicy ?? policyOf(quiz) }, nowMs);
+    return { graded, late, revealed, revealAtMs: revealed ? null : revealAtMsFor(quiz) };
   });
+}
 
-  await writeAuditLog({
-    actorUid: auth.uid,
-    actorEmail: auth.token.email ?? "unknown",
-    action: "QUIZ_ATTEMPT_SUBMITTED",
-    resourceType: "quizzes",
-    resourceId: quizId,
-    severity: lateSubmission || Number(tabSwitchCount) > 0 ? "WARN" : "INFO",
-    metadata: { score, lateSubmission, tabSwitchCount: Number(tabSwitchCount) || 0 },
+/** Hekim: yanıtları teslim eder; puanlama sunucuda. Karne politikası açıksa doğru cevaplar ve feedback döner. */
+export const submitQuizAttempt = defineCallable("submitQuizAttempt", "panel:quizzes", async (data, actor) => {
+  const attemptRef = attempts().doc(attemptIdOf(data.quizId, actor.uid));
+  const questions = await loadQuestions(data.quizId);
+  const { graded, late, revealed, revealAtMs } = await finalizeAttempt({
+    attemptRef,
+    questions,
+    submitted: data.responses,
+    tabSwitchCount: data.tabSwitchCount,
+    actor: { uid: actor.uid, email: actor.email },
   });
+  return {
+    attemptId: attemptRef.id,
+    score: graded.score,
+    correctCount: graded.correctCount,
+    totalQuestions: graded.totalQuestions,
+    lateSubmission: late,
+    revealed,
+    revealAtMs,
+    items: buildReport(questions, graded.results, revealed),
+  };
+});
 
-  return { score, correctCount, totalQuestions, gradedReport, lateSubmission };
+/** Zamanlayıcı: süresi (+ tolerans) dolmuş, teslim edilmemiş girişimleri kaydedilmiş yanıtlarla teslim eder. */
+export async function finalizeExpiredAttempts(nowMs = quizClock.now()): Promise<string[]> {
+  const due = await attempts()
+    .where("status", "==", "in_progress")
+    .where("deadline", "<", Timestamp.fromMillis(nowMs - QUIZ_SUBMIT_GRACE_MS))
+    .get();
+  const cache = new Map<string, Promise<GradableQuestion[]>>();
+  const done: string[] = [];
+  for (const doc of due.docs) {
+    const quizId = String(doc.data().quizId);
+    if (!cache.has(quizId)) cache.set(quizId, loadQuestions(quizId));
+    try {
+      await finalizeAttempt({ attemptRef: doc.ref, questions: await cache.get(quizId)!, submitted: null, actor: null });
+      done.push(doc.id);
+    } catch (err) {
+      // Arada hekim teslim ettiyse ön koşul tutmaz; atlanır.
+      if (!(err instanceof HttpsError && err.code === "failed-precondition")) throw err;
+    }
+  }
+  return done;
+}
+
+// --- Karne -----------------------------------------------------------------------------------------
+
+const isAdminActor = (actor: MemberContext) => actor.profile.role === "admin";
+
+/** Girişim sahibi veya admin: karne. Doğru cevap ve feedback yalnızca karne açıksa (D7) ya da admin'e. */
+export const getAttemptReport = defineCallable("getAttemptReport", "panel:quizzes", async (data, actor) => {
+  const snap = await attempts().doc(data.attemptId).get();
+  const attempt = snap.data() as Attempt | undefined;
+  // Başkasının girişiminin varlığı da sızmasın: sahibi/admin değilse "bulunamadı".
+  if (!attempt || (attempt.uid !== actor.uid && !isAdminActor(actor))) {
+    throw new HttpsError("not-found", "Sınav girişimi bulunamadı.");
+  }
+  if (attempt.status !== "submitted") {
+    throw new HttpsError("failed-precondition", "Karne sınav teslim edildikten sonra görüntülenebilir.");
+  }
+  const [quizSnap, questions] = await Promise.all([quizzes().doc(attempt.quizId).get(), loadQuestions(attempt.quizId)]);
+  const quiz = {
+    ...(quizSnap.data() as Quiz | undefined),
+    revealPolicy: attempt.revealPolicy ?? policyOf(quizSnap.data()),
+  };
+  const revealed = isAdminActor(actor) || isRevealed(quiz, quizClock.now());
+  return {
+    attemptId: snap.id,
+    quizId: attempt.quizId,
+    quizTitle: attempt.quizTitle,
+    uid: attempt.uid,
+    doctorName: attempt.doctorName,
+    submittedAtMs: msOf(attempt.submittedAt) ?? 0,
+    autoSubmitted: Boolean(attempt.autoSubmitted),
+    score: attempt.score ?? 0,
+    correctCount: attempt.correctCount ?? 0,
+    totalQuestions: attempt.totalQuestions ?? questions.length,
+    lateSubmission: Boolean(attempt.lateSubmission),
+    revealed,
+    revealAtMs: revealed ? null : revealAtMsFor(quiz),
+    items: buildReport(questions, attempt.results ?? [], revealed),
+  };
 });
