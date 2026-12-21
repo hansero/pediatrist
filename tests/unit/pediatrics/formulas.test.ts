@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { AAP_BP_2017_FEMALE, AAP_BP_2017_MALE, BP_HEIGHT_PERCENTILES } from "@/lib/pediatrics/data/aapBp2017";
 import { costeffBsa, haycockBsa, mostellerBsa } from "@/lib/pediatrics/formulas/bsa";
+import { evaluatePediatricBp, matchHeightColumn, roundBpTableAge } from "@/lib/pediatrics/formulas/bloodPressure";
+import {
+  calculateCalendarAge,
+  evaluatePediatricVitalLimits,
+  palsHypotensionSbp,
+  resolveDirectAge,
+  selectPalsAgeGroup,
+} from "@/lib/pediatrics/formulas/vitalSigns";
 import {
   MAINTENANCE_SOLUTIONS,
   MAINTENANCE_SOLUTIONS_BY_ID,
@@ -504,5 +513,355 @@ describe("Mayi kontrolü formülleri (fluidCheck.ts)", () => {
     expect(combinedExceeded.kLimits.daily.status).toBe("exceeded");
     expect(combinedExceeded.kLimits.weightRate.status).toBe("exceeded");
     expect(combinedExceeded.kLimits.absRate.status).toBe("within");
+  });
+
+  it("Kaliphos (KPO₄): birleşik potasyum, teorik 1,6 mOsm/mL ozmolarite ve fosfat limitleri", () => {
+    // 10 kg, 10 mL KCl + 10 mL KPO₄ → 20 mEq K⁺, 6 mmol PO₄ (0,6 mmol/kg/gün)
+    const mixed = evaluateFluidCheck({
+      ...baseFluid,
+      kVolumeMl: 10,
+      kpo4Ml: 10,
+    });
+    expect(mixed.bagVolumeMl).toBe(1000);
+    expect(mixed.kclKMeq).toBe(10);
+    expect(mixed.kpo4KMeq).toBe(10);
+    expect(mixed.bagKMeq).toBe(20);
+    expect(mixed.kConcMeqL).toBeCloseTo(20, 4);
+    expect(mixed.po4Mmol).toBeCloseTo(6, 4);
+    expect(mixed.po4ConcMmolL).toBeCloseTo(6, 4);
+    expect(mixed.po4DailyPerKgMmolKgDay).toBeCloseTo(0.6, 4);
+    expect(mixed.po4RatePerKgMmolKgH).toBeCloseTo(0.025, 4);
+    expect(mixed.hasAnyPo4).toBe(true);
+    expect(mixed.po4Limits.dailyPerKg.exceeded).toBe(false);
+    expect(mixed.po4Limits.dailyAbs.exceeded).toBe(false);
+    expect(mixed.po4Limits.weightRate.exceeded).toBe(false);
+
+    // 20 mL KPO₄ vs 20 mL KCl: KPO₄ = 1,6 mOsm/mL (32 mOsm), KCl = 2,0 mOsm/mL (40 mOsm) → 1.000 mL'de 8 mOsm/L fark
+    const kclOnly = evaluateFluidCheck(baseFluid);
+    const kpo4Only = evaluateFluidCheck({ ...baseFluid, kVolumeMl: 0, kpo4Ml: 20 });
+    expect(kpo4Only.bagKMeq).toBe(20);
+    expect(kpo4Only.po4Mmol).toBeCloseTo(12, 4);
+    expect(kclOnly.osmolarityMosmL - kpo4Only.osmolarityMosmL).toBeCloseTo(8, 4);
+
+    // Fosfat günlük limit aşımı: 10 kg, 35 mL KPO₄ → K 3,5 mEq/kg/gün (sınır içinde), PO₄ 2,1 mmol/kg/gün (aşıyor)
+    const po4DailyHigh = evaluateFluidCheck({ ...baseFluid, dex10Ml: 485, kVolumeMl: 0, kpo4Ml: 35 });
+    expect(po4DailyHigh.kLimits.daily.status).toBe("within");
+    expect(po4DailyHigh.po4Limits.dailyPerKg.exceeded).toBe(true);
+    expect(po4DailyHigh.po4Limits.dailyAbs.exceeded).toBe(false);
+
+    // Mutlak günlük fosfat limit aşımı: 60 kg, 120 mL KPO₄ → 72 mmol/gün (> 70 mmol/gün)
+    const po4AbsHigh = evaluateFluidCheck({
+      ...baseFluid,
+      weightKg: 60,
+      na09Ml: 1000,
+      dex10Ml: 880,
+      kVolumeMl: 0,
+      kpo4Ml: 120,
+    });
+    expect(po4AbsHigh.po4Limits.dailyPerKg.exceeded).toBe(false);
+    expect(po4AbsHigh.po4Limits.dailyAbs.exceeded).toBe(true);
+  });
+});
+
+describe("Pediatrik Kan Basıncı — AAP 2017", () => {
+  it("Tablo 4 (erkek) ve Tablo 5 (kız) yapısal bütünlüğü: 1–17 yaş, 7 sütun, artan boy ve p50 < p90 < p95", () => {
+    for (const table of [AAP_BP_2017_MALE, AAP_BP_2017_FEMALE]) {
+      for (let age = 1; age <= 17; age += 1) {
+        const row = table[age];
+        expect(row).toBeDefined();
+        expect(row.age).toBe(age);
+        expect(row.heightCm).toHaveLength(BP_HEIGHT_PERCENTILES.length);
+        expect(row.sbp50).toHaveLength(7);
+        expect(row.sbp90).toHaveLength(7);
+        expect(row.sbp95).toHaveLength(7);
+        expect(row.dbp50).toHaveLength(7);
+        expect(row.dbp90).toHaveLength(7);
+        expect(row.dbp95).toHaveLength(7);
+        for (let i = 0; i < 7; i += 1) {
+          if (i > 0) {
+            expect(row.heightCm[i]).toBeGreaterThan(row.heightCm[i - 1]);
+          }
+          expect(row.sbp50[i]).toBeLessThan(row.sbp90[i]);
+          expect(row.sbp90[i]).toBeLessThan(row.sbp95[i]);
+          expect(row.dbp50[i]).toBeLessThan(row.dbp90[i]);
+          expect(row.dbp90[i]).toBeLessThan(row.dbp95[i]);
+        }
+      }
+    }
+  });
+
+  it("UpToDate/AAP 2017 PDF nokta kontrolleri (erkek ve kız)", () => {
+    // Erkek 1y P5 (77.2 cm)
+    const m1 = evaluatePediatricBp({ sex: "male", ageYears: 1, heightCm: 77.2 });
+    expect(m1.heightPercentile).toBe(5);
+    expect(m1.percentiles).toEqual({
+      sbp50: 85,
+      sbp90: 98,
+      sbp95: 102,
+      sbp95Plus12: 114,
+      dbp50: 40,
+      dbp90: 52,
+      dbp95: 54,
+      dbp95Plus12: 66,
+    });
+
+    // Erkek 8y P50 (131.0 cm)
+    const m8 = evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131.0 });
+    expect(m8.heightPercentile).toBe(50);
+    expect(m8.percentiles).toEqual({
+      sbp50: 98,
+      sbp90: 110,
+      sbp95: 114,
+      sbp95Plus12: 126,
+      dbp50: 59,
+      dbp90: 71,
+      dbp95: 74,
+      dbp95Plus12: 86,
+    });
+
+    // Erkek 12y P95 (165.5 cm): "whichever is lower" kuralı devreye girer
+    const m12 = evaluatePediatricBp({ sex: "male", ageYears: 12, heightCm: 165.5 });
+    expect(m12.isAdolescent).toBe(false);
+    expect(m12.percentiles.sbp90).toBe(122);
+    expect(m12.percentiles.sbp95).toBe(128);
+    expect(m12.percentiles.sbp95Plus12).toBe(140);
+    expect(m12.percentiles.dbp90).toBe(76);
+    expect(m12.percentiles.dbp95).toBe(79);
+    expect(m12.percentiles.dbp95Plus12).toBe(91);
+    expect(m12.sbpThresholds).toEqual({ elevatedMin: 120, stage1Min: 128, stage2Min: 140, emergencyAbove: 158 });
+    expect(m12.dbpThresholds).toEqual({ elevatedMin: 76, stage1Min: 79, stage2Min: 90, emergencyAbove: 109 });
+
+    // Erkek 13y P10 (150.0 cm): bilgi tablosu + sabit ≥13 yaş eşikleri
+    const m13 = evaluatePediatricBp({ sex: "male", ageYears: 13, heightCm: 150.0 });
+    expect(m13.isAdolescent).toBe(true);
+    expect(m13.percentiles.dbp50).toBe(60);
+    expect(m13.percentiles.sbp95).toBe(120);
+    expect(m13.percentiles.dbp95).toBe(78);
+    expect(m13.sbpThresholds).toEqual({ elevatedMin: 120, stage1Min: 130, stage2Min: 140, emergencyAbove: 180 });
+    expect(m13.dbpThresholds).toEqual({ elevatedMin: 80, stage1Min: 80, stage2Min: 90, emergencyAbove: 120 });
+
+    // Erkek 17y P95 (187.5 cm)
+    const m17 = evaluatePediatricBp({ sex: "male", ageYears: 17, heightCm: 187.5 });
+    expect(m17.percentiles.sbp50).toBe(118);
+    expect(m17.percentiles.sbp90).toBe(134);
+    expect(m17.percentiles.sbp95).toBe(138);
+    expect(m17.percentiles.dbp50).toBe(70);
+    expect(m17.percentiles.dbp90).toBe(83);
+    expect(m17.percentiles.dbp95).toBe(87);
+
+    // Kız 1y P50 (80.8 cm)
+    const f1 = evaluatePediatricBp({ sex: "female", ageYears: 1, heightCm: 80.8 });
+    expect(f1.percentiles.sbp50).toBe(86);
+    expect(f1.percentiles.sbp90).toBe(100);
+    expect(f1.percentiles.sbp95).toBe(103);
+    expect(f1.percentiles.dbp50).toBe(43);
+    expect(f1.percentiles.dbp90).toBe(56);
+    expect(f1.percentiles.dbp95).toBe(60);
+
+    // Kız 7y P25 (121.1 cm)
+    const f7 = evaluatePediatricBp({ sex: "female", ageYears: 7, heightCm: 121.1 });
+    expect(f7.percentiles.sbp50).toBe(94);
+    expect(f7.percentiles.sbp90).toBe(107);
+    expect(f7.percentiles.sbp95).toBe(111);
+    expect(f7.percentiles.dbp50).toBe(56);
+    expect(f7.percentiles.dbp90).toBe(69);
+    expect(f7.percentiles.dbp95).toBe(73);
+
+    // Kız 14y P75 (165.7 cm): bilgi tablosu + sabit ≥13 yaş eşikleri
+    const f14 = evaluatePediatricBp({ sex: "female", ageYears: 14, heightCm: 165.7 });
+    expect(f14.isAdolescent).toBe(true);
+    expect(f14.percentiles.sbp50).toBe(109);
+    expect(f14.percentiles.sbp90).toBe(123);
+    expect(f14.percentiles.sbp95).toBe(126);
+    expect(f14.percentiles.dbp50).toBe(66);
+    expect(f14.percentiles.dbp90).toBe(77);
+    expect(f14.percentiles.dbp95).toBe(81);
+    expect(f14.sbpThresholds.stage1Min).toBe(130);
+    expect(f14.dbpThresholds.stage1Min).toBe(80);
+  });
+
+  it("yaş yuvarlama (0,5 ve üstü bir üst yaşa) ve 12,5–<13 sınır kuralı", () => {
+    expect(roundBpTableAge(8.49)).toBe(8);
+    expect(roundBpTableAge(8.5)).toBe(9);
+    expect(roundBpTableAge(8.6)).toBe(9);
+
+    const b126 = evaluatePediatricBp({ sex: "male", ageYears: 12.6, heightCm: 160.3 });
+    expect(b126.tableAge).toBe(13);
+    expect(b126.isAdolescent).toBe(false);
+    expect(b126.sbpThresholds.stage1Min).toBe(125); // P95 (125) < 130
+
+    const b130 = evaluatePediatricBp({ sex: "male", ageYears: 13.0, heightCm: 160.3 });
+    expect(b130.tableAge).toBe(13);
+    expect(b130.isAdolescent).toBe(true);
+    expect(b130.sbpThresholds.stage1Min).toBe(130);
+  });
+
+  it("boy sütunu eşleme, uç değer sabitleme ve eşit mesafede koruyucu düşük sütun", () => {
+    const row = AAP_BP_2017_MALE[8];
+    expect(matchHeightColumn(row, 110)).toEqual({ index: 0, status: "below_p5" });
+    expect(matchHeightColumn(row, 150)).toEqual({ index: 6, status: "above_p95" });
+    // P25 = 127.0, P50 = 131.0 → tam orta nokta 129.0 → koruyucu düşük sütun (index 2 = P25)
+    expect(matchHeightColumn(row, 129.0)).toEqual({ index: 2, status: "matched" });
+    expect(matchHeightColumn(row, 129.1)).toEqual({ index: 3, status: "matched" });
+    // Boy girilmediyse medyan P50 (indeks 3) varsayılır
+    expect(matchHeightColumn(row, null)).toEqual({ index: 3, status: "assumed_p50" });
+    expect(matchHeightColumn(row, undefined)).toEqual({ index: 3, status: "assumed_p50" });
+    const assumed = evaluatePediatricBp({ sex: "male", ageYears: 8 });
+    expect(assumed.heightMatchStatus).toBe("assumed_p50");
+    expect(assumed.heightColIndex).toBe(3);
+    expect(assumed.heightPercentile).toBe(50);
+    expect(assumed.heightColCm).toBe(131.0);
+    expect(assumed.sbpThresholds.stage1Min).toBe(114);
+    expect(assumed.dbpThresholds.stage1Min).toBe(74);
+  });
+
+  it("1–<13 ve ≥13 yaş sınıflama, DKB baskınlığı ve acil eşik sınırları", () => {
+    // Erkek 8y P50: Normal <110/<71, Yüksek 110–113/71–73, Evre 1 ≥114/74, Evre 2 ≥126/86, Acil >144/104
+    expect(
+      evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 109, dbp: 70 }).overallCategory?.id
+    ).toBe("normal");
+    expect(
+      evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 110, dbp: 70 }).overallCategory?.id
+    ).toBe("elevated");
+    // DKB baskınlığı: SKB normal ama DKB Evre 1 → genel Evre 1 HT
+    const dbpDriven = evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 100, dbp: 74 });
+    expect(dbpDriven.sbpCategory?.id).toBe("normal");
+    expect(dbpDriven.dbpCategory?.id).toBe("stage1");
+    expect(dbpDriven.overallCategory?.id).toBe("stage1");
+
+    expect(
+      evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 126, dbp: 70 }).overallCategory?.id
+    ).toBe("stage2");
+
+    // Acil eşik (<13y): tam P95+30 = 144/104 → false; 145 veya 105 → true
+    expect(
+      evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 144, dbp: 104 }).isEmergencyThreshold
+    ).toBe(false);
+    const emSbp = evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 145, dbp: 90 });
+    expect(emSbp.isEmergencyThreshold).toBe(true);
+    expect(emSbp.emergencyTriggeredBy).toEqual(["sbp"]);
+    const emDbp = evaluatePediatricBp({ sex: "male", ageYears: 8, heightCm: 131, sbp: 130, dbp: 105 });
+    expect(emDbp.isEmergencyThreshold).toBe(true);
+    expect(emDbp.emergencyTriggeredBy).toEqual(["dbp"]);
+
+    // ≥13 yaş sabit kurallar
+    expect(
+      evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 125, dbp: 78 }).overallCategory?.id
+    ).toBe("elevated");
+    // DKB ≥ 80 doğrudan Evre 1 HT
+    const adolDbp = evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 118, dbp: 80 });
+    expect(adolDbp.sbpCategory?.id).toBe("normal");
+    expect(adolDbp.dbpCategory?.id).toBe("stage1");
+    expect(adolDbp.overallCategory?.id).toBe("stage1");
+
+    expect(
+      evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 140, dbp: 85 }).overallCategory?.id
+    ).toBe("stage2");
+    expect(
+      evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 180, dbp: 120 }).isEmergencyThreshold
+    ).toBe(false);
+    expect(
+      evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 181, dbp: 100 }).isEmergencyThreshold
+    ).toBe(true);
+    expect(
+      evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 150, dbp: 121 }).isEmergencyThreshold
+    ).toBe(true);
+  });
+});
+
+describe("Vital Bulgu Sınırları — PALS 2025 & AAP 2017", () => {
+  it("6 PALS yaş grubu ve hipotansiyon SKB sınırları (≥10 yaş sabit < 90 dahil)", () => {
+    // Yenidoğan (<28 gün)
+    expect(selectPalsAgeGroup(0, 0).id).toBe("neonate");
+    expect(palsHypotensionSbp(0, 0)).toBe(60);
+    expect(selectPalsAgeGroup(27, 0).id).toBe("neonate");
+    expect(palsHypotensionSbp(27, 0)).toBe(60);
+
+    // Süt Çocuğu (28 gün–<1 yaş)
+    expect(selectPalsAgeGroup(28, 0).id).toBe("infant");
+    expect(palsHypotensionSbp(28, 0)).toBe(70);
+    const m11 = resolveDirectAge(11 / 12);
+    expect(selectPalsAgeGroup(m11.totalDays, m11.completedYears).id).toBe("infant");
+    expect(palsHypotensionSbp(m11.totalDays, m11.completedYears)).toBe(70);
+
+    // Oyun Çocuğu (1–<3 yaş)
+    const y1 = resolveDirectAge(1);
+    expect(selectPalsAgeGroup(y1.totalDays, y1.completedYears).id).toBe("toddler");
+    expect(palsHypotensionSbp(y1.totalDays, y1.completedYears)).toBe(72);
+    const y29 = resolveDirectAge(2.9);
+    expect(selectPalsAgeGroup(y29.totalDays, y29.completedYears).id).toBe("toddler");
+    expect(palsHypotensionSbp(y29.totalDays, y29.completedYears)).toBe(74);
+
+    // Okul Öncesi (3–<6 yaş)
+    const y3 = resolveDirectAge(3);
+    expect(selectPalsAgeGroup(y3.totalDays, y3.completedYears).id).toBe("preschool");
+    expect(palsHypotensionSbp(y3.totalDays, y3.completedYears)).toBe(76);
+    const y59 = resolveDirectAge(5.9);
+    expect(selectPalsAgeGroup(y59.totalDays, y59.completedYears).id).toBe("preschool");
+    expect(palsHypotensionSbp(y59.totalDays, y59.completedYears)).toBe(80);
+
+    // Okul Çağı (6–<12 yaş): 6–9 yaş 70+2×yaş, 10–11 yaş sabit 90
+    const y6 = resolveDirectAge(6);
+    expect(selectPalsAgeGroup(y6.totalDays, y6.completedYears).id).toBe("school_age");
+    expect(palsHypotensionSbp(y6.totalDays, y6.completedYears)).toBe(82);
+    const y9 = resolveDirectAge(9);
+    expect(palsHypotensionSbp(y9.totalDays, y9.completedYears)).toBe(88);
+    const y10 = resolveDirectAge(10);
+    expect(selectPalsAgeGroup(y10.totalDays, y10.completedYears).id).toBe("school_age");
+    expect(palsHypotensionSbp(y10.totalDays, y10.completedYears)).toBe(90);
+    const y11 = resolveDirectAge(11);
+    expect(selectPalsAgeGroup(y11.totalDays, y11.completedYears).id).toBe("school_age");
+    expect(palsHypotensionSbp(y11.totalDays, y11.completedYears)).toBe(90);
+
+    // Adolesan (12–<18 yaş)
+    for (const age of [12, 15, 17]) {
+      const r = evaluatePediatricVitalLimits({ sex: "male", ...resolveDirectAge(age) });
+      expect(r.group.id).toBe("adolescent");
+      expect(r.hypotensionSbp).toBe(90);
+      expect(r.isOverPalsTableAge).toBe(age >= 16);
+    }
+  });
+
+  it("calculateCalendarAge: tam doğum günü, ay borçlanması, 27 vs 28 gün ve ters tarih reddi", () => {
+    // Tam 1. yaş günü → completedYears = 1, ageYearsDecimal = 1
+    expect(calculateCalendarAge("2025-12-20", "2026-12-20")).toEqual({
+      totalDays: 365,
+      completedYears: 1,
+      remainingMonths: 0,
+      remainingDays: 0,
+      ageYearsDecimal: 1,
+    });
+
+    // Artık yıl / ay borçlanması (31 Ocak → 1 Mart 2024: 29 Şubat dahil)
+    const leap = calculateCalendarAge("2024-01-31", "2024-03-01")!;
+    expect(leap.completedYears).toBe(0);
+    expect(leap.remainingMonths).toBe(1);
+    expect(leap.remainingDays).toBe(1);
+    expect(leap.totalDays).toBe(30);
+
+    // 27 gün vs 28 gün sınırları
+    expect(calculateCalendarAge("2026-11-23", "2026-12-20")?.totalDays).toBe(27);
+    expect(calculateCalendarAge("2026-11-22", "2026-12-20")?.totalDays).toBe(28);
+
+    // Ters tarih → null
+    expect(calculateCalendarAge("2026-12-21", "2026-12-20")).toBeNull();
+  });
+
+  it("çift yuvarlama (PALS aşağı, KB P95 NEF-03), <1 yaş null ve ≥13 yaş bilgi tablosu", () => {
+    // Erkek 8,5 yaş → PALS tamamlanan 8 (SKB < 86), KB P95 yuvarlanmış 9 yaş P50 (115/76)
+    const y85 = evaluatePediatricVitalLimits({ sex: "male", ...resolveDirectAge(8.5) });
+    expect(y85.completedYears).toBe(8);
+    expect(y85.hypotensionSbp).toBe(86);
+    expect(y85.bpP95).toEqual({ tableAge: 9, heightP50Cm: 136.3, sbp95: 115, dbp95: 76 });
+    expect(y85.isAdolescentBpRule).toBe(false);
+
+    // < 1 yaş → KB P95 yok (null)
+    const infant = evaluatePediatricVitalLimits({ sex: "female", ...resolveDirectAge(0.5) });
+    expect(infant.bpP95).toBeNull();
+
+    // Kız 15 yaş → isAdolescentBpRule: true, tablo P95 (126/81)
+    const f15 = evaluatePediatricVitalLimits({ sex: "female", ...resolveDirectAge(15) });
+    expect(f15.isAdolescentBpRule).toBe(true);
+    expect(f15.bpP95).toEqual({ tableAge: 15, heightP50Cm: 162.3, sbp95: 126, dbp95: 81 });
   });
 });

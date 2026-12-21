@@ -22,11 +22,11 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const bsaCosteffTool: CalculatorDefinition = {
   id: "bsa_costeff",
-  code: "ANT-01",
+  code: "GEN-01",
   title: "Vücut Yüzey Alanı (VYA) — Costeff",
   shortTitle: "VYA — Costeff",
   category: "anthropometry",
-  categoryLabel: "Antropometri",
+  categoryLabel: "Genel",
   summary: "Boy ölçümü olmadan yalnızca vücut ağırlığından pediatrik vücut yüzey alanı tahmini.",
   keywords: ["vya", "bsa", "costeff", "vücut yüzey alanı", "kilo", "ağırlık", "kemoterapi", "doz"],
   inputs,
@@ -42,10 +42,23 @@ export const bsaCosteffTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Costeff H. A simple empirical formula for calculating approximate surface area in children. Arch Dis Child. 1966;41(220):681–683.",
+        "Costeff, H. (1966). A simple empirical formula for calculating approximate surface area in children. Archives of Disease in Childhood, 41(220), 681–683.",
       year: 1966,
       doi: "10.1136/adc.41.220.681",
-      pmid: "5927926",
+      pmid: "5927924",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2019700/",
+      urlLabel: "PMC Tam Metin (Ücretsiz PDF)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Wu, Q., Zhou, Y., Fan, X., Ma, H., Gu, W., & Sun, F. (2022). Evaluation of nine formulas for estimating the body surface area of children with hematological malignancies. Frontiers in Pediatrics, 10, Article 989049.",
+      year: 2022,
+      doi: "10.3389/fped.2022.989049",
+      pmid: "36160791",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9489993/",
+      urlLabel: "PMC Açık Erişim",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -77,16 +90,15 @@ export const bsaCosteffTool: CalculatorDefinition = {
           sublabel: `Hassas değer: ${bsa3} m²`,
           primary: true,
           tone: "info",
-          copyText: `${bsa2} m²`,
         },
         {
           id: "weight",
           label: "Kanonik Ağırlık",
           valueText: weightText,
           unit: "kg",
-          copyText: `${weightText} kg`,
         },
       ],
+      sourceNote: "Kaynak: Costeff (1966)",
       warnings,
       steps: [
         {

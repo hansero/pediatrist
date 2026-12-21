@@ -23,6 +23,8 @@ describe("Firebase yapılandırma denetimi (F7.5)", () => {
     ]);
     // Gönderen kimliği (messaging) zorunlu değil.
     expect(isFirebaseConfigured({ ...full, messagingSenderId: "" })).toBe(true);
+    // Analitik ölçüm kimliği (measurementId) zorunlu değil.
+    expect(isFirebaseConfigured({ ...full, measurementId: "" })).toBe(true);
   });
 
   it("hata sayfası eksik adları listeler, hiçbir değer göstermez, demo yolu sunmaz", () => {

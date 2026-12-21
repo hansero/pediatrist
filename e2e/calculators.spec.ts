@@ -45,8 +45,11 @@ test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 11 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
   await expectNoHorizontalOverflow(doctor);
+  await expect(
+    doctor.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Neonatoloji" })
+  ).toHaveCount(0);
   await openCatalogIfClosed(doctor);
-  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
+  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
   await expectNoHorizontalOverflow(doctor);
 
   // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
@@ -154,14 +157,16 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await searchBox.fill("olmayan_terim");
   await expect(catalog.getByText("Eşleşen araç bulunamadı")).toBeVisible();
   await catalog.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
 
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(2);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(3);
   await expect(catalog.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
   await expect(catalog.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
+  await expect(catalog.getByRole("button", { name: /Kan Basıncı \(AAP 2017\)/ })).toBeVisible();
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(11);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
+  await expect(catalog.getByRole("button", { name: /Vital Sınırlar/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
   // 2) Westley Krup Skoru: düşük toplam skorda siyanoz bağımsız kırmızı bayrağı (K-E3) ve RangeGauge SVG
@@ -216,17 +221,9 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expect(page.getByText("Mayi bileşenlerini girin.")).toBeVisible();
   await expect(page.locator(".calc-form-stack").getByRole("alert")).toHaveCount(0);
 
-  await page
-    .getByRole("group", { name: /Hedef sıvı yöntemi/ })
-    .locator("label")
-    .filter({ hasText: "VYA tabanlı" })
-    .click();
+  await page.getByRole("combobox", { name: /Hedef sıvı yöntemi/ }).selectOption("bsa");
   await expect(page.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toHaveValue("1500");
-  await page
-    .getByRole("group", { name: /Hedef sıvı yöntemi/ })
-    .locator("label")
-    .filter({ hasText: "Holliday-Segar" })
-    .click();
+  await page.getByRole("combobox", { name: /Hedef sıvı yöntemi/ }).selectOption("holliday_segar");
 
   await page.getByRole("textbox", { name: /%0,9 NaCl/ }).fill("480");
   await page.getByRole("textbox", { name: /%10 Dekstroz/ }).fill("500");
@@ -240,7 +237,7 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expect(page.locator(".calc-form-stack").getByRole("alert").filter({ hasText: "4.000 mL" })).toBeVisible();
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
 
-  // 6) VYA — Haycock (ANT-03) ve CKiD U25 eGFR (NEF-02)
+  // 6) VYA — Haycock (GEN-03) ve CKiD U25 eGFR (NEF-02)
   await selectTool(page, "VYA — Haycock");
   await page.getByRole("textbox", { name: /Boy/ }).fill("100");
   await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("16");
@@ -265,11 +262,7 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await selectTool(page, "İdame Mayi");
   await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("15");
   await expect(page.locator(".calc-summary-preview")).toContainText("1.250 mL/24 sa (52,1 mL/sa)");
-  await page
-    .getByRole("group", { name: /Eklenen potasyum/ })
-    .locator("label")
-    .filter({ hasText: "mEq/L" })
-    .click();
+  await page.getByRole("combobox", { name: /Eklenen potasyum/ }).selectOption("meq_l");
   await page.getByRole("textbox", { name: /Eklenen KCl konsantrasyonu/ }).fill("20");
   await expect(page.locator(".calc-summary-preview")).toContainText("+ %7,5 KCl 25,0 mL");
   await expect(page.locator(".calc-summary-preview")).toContainText("Hazırlama (500 mL şişe):");

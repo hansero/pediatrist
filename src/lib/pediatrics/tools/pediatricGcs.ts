@@ -45,7 +45,7 @@ const MOTOR_GE2_OPTIONS: SelectOption[] = [
 
 const inputs: CalculatorDefinition["inputs"] = [
   {
-    kind: "segmented",
+    kind: "select",
     id: "ageGroup",
     label: "Yaş grubu",
     required: true,
@@ -102,16 +102,47 @@ export const pediatricGcsTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Teasdale G, Jennett B. Assessment of coma and impaired consciousness. A practical scale. Lancet. 1974;2(7872):81–84.",
+        "Teasdale, G., & Jennett, B. (1974). Assessment of coma and impaired consciousness. A practical scale. The Lancet, 304(7872), 81–84.",
       year: 1974,
       doi: "10.1016/S0140-6736(74)91639-0",
+      pmid: "4136544",
     },
     {
       citation:
-        "Borgialli DA, Mahajan P, Hoyle JD Jr, et al.; Pediatric Emergency Care Applied Research Network (PECARN). Performance of the Pediatric Glasgow Coma Scale Score in the Evaluation of Children With Blunt Head Trauma. Acad Emerg Med. 2016;23(8):878–884.",
+        "Borgialli, D. A., Mahajan, P., Hoyle, J. D., Jr., Powell, E. C., Nadel, F. M., Tunik, M. G., Foerster, A., Dong, L., Miskin, M., Dayan, P. S., Holmes, J. F., Kuppermann, N., & Pediatric Emergency Care Applied Research Network (PECARN). (2016). Performance of the Pediatric Glasgow Coma Scale score in the evaluation of children with blunt head trauma. Academic Emergency Medicine, 23(8), 878–884.",
       year: 2016,
       doi: "10.1111/acem.13014",
       pmid: "27197686",
+    },
+    {
+      citation:
+        "Smith, E. B., Lee, J. K., Vavilala, M. S., & Lee, S. A. (2019). Pediatric traumatic brain injury and associated topics: An overview of abusive head trauma, nonaccidental trauma, and sports concussions. Anesthesiology Clinics, 37(1), 119–134.",
+      year: 2019,
+      doi: "10.1016/j.anclin.2018.10.002",
+      pmid: "30711225",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC6996251/",
+      urlLabel: "PMC Tam Metin — pGKS Tablosu",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Rosenbloom, A. L. (2010). The management of diabetic ketoacidosis in children. Diabetes Therapy, 1(2), 103–120.",
+      year: 2010,
+      doi: "10.1007/s13300-010-0008-2",
+      pmid: "22127748",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3138479/",
+      urlLabel: "PMC Tam Metin — Tablo 2 (<2 yaş sözel)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Wani, A. A., Sarmast, A. H., Ahangar, M., Malik, N. K., Chhibber, S. S., Arif, S. H., Ramzan, A. U., Dar, B. A., & Ali, Z. (2017). Pediatric head injury: A study of 403 cases in a tertiary care hospital in a developing country. Journal of Pediatric Neurosciences, 12(4), 332–337.",
+      year: 2017,
+      doi: "10.4103/jpn.JPN_80_17",
+      pmid: "29675071",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5890552/",
+      urlLabel: "PMC Tam Metin — Şiddet Sınıflaması",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -152,7 +183,6 @@ export const pediatricGcsTool: CalculatorDefinition = {
           sublabel: res.notation,
           primary: true,
           tone: res.tone,
-          copyText: `${res.total}/15 (${res.notation})`,
         },
         {
           id: "pgcsSeverity",
@@ -160,9 +190,9 @@ export const pediatricGcsTool: CalculatorDefinition = {
           valueText: res.label,
           sublabel: `Yaş uyarlaması: ${ageLabel}`,
           tone: res.tone,
-          copyText: res.label,
         },
       ],
+      sourceNote: "Kaynak: Teasdale & Jennett (1974) · PECARN (2016)",
       visuals: [
         {
           kind: "gauge",

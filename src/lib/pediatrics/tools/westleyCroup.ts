@@ -72,7 +72,7 @@ export const westleyCroupTool: CalculatorDefinition = {
   inputs,
   formulaSummary: [
     "Westley Skoru = Stridor (0–2) + Çekilme (0–3) + Hava girişi (0–2) + Siyanoz (0/4/5) + Bilinç (0/5) ∈ [0, 17]",
-    "Şiddet aralıkları (Bjornson & Johnson, 2013): 0–2 Hafif · 3–5 Orta · 6–11 Ağır · 12–17 Solunum yetmezliği tehdidi",
+    "Şiddet aralıkları (Johnson, 2014): 0–2 Hafif · 3–5 Orta · 6–11 Ağır · 12–17 Solunum yetmezliği tehdidi",
     "Güvenlik kuralı: Toplam skordan bağımsız olarak siyanoz (> 0) veya bilinç değişikliği (> 0) varlığı doğrudan kritik kırmızı uyarı tetikler.",
   ],
   validityAndLimits: [
@@ -83,16 +83,28 @@ export const westleyCroupTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Westley CR, Cotton EK, Brooks JG. Nebulized racemic epinephrine by IPPB for the treatment of croup: a double-blind study. Am J Dis Child. 1978;132(5):484–487.",
+        "Westley, C. R., Cotton, E. K., & Brooks, J. G. (1978). Nebulized racemic epinephrine by IPPB for the treatment of croup: A double-blind study. American Journal of Diseases of Children, 132(5), 484–487.",
       year: 1978,
       doi: "10.1001/archpedi.1978.02120300044008",
       pmid: "347921",
     },
     {
-      citation: "Bjornson CL, Johnson DW. Croup in children. CMAJ. 2013;185(15):1317–1323.",
+      citation:
+        "Bjornson, C. L., & Johnson, D. W. (2013). Croup in children. Canadian Medical Association Journal, 185(15), 1317–1323.",
       year: 2013,
       doi: "10.1503/cmaj.121645",
       pmid: "23939212",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC3796596/",
+      urlLabel: "PMC Tam Metin (Açık Erişim)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation: "Johnson, D. W. (2014). Croup. BMJ Clinical Evidence, 2014, Article 0321.",
+      year: 2014,
+      pmid: "25263284",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC4178284/",
+      urlLabel: "PMC Tam Metin — Westley Tablosu",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -154,16 +166,15 @@ export const westleyCroupTool: CalculatorDefinition = {
           sublabel: res.label,
           primary: true,
           tone: res.tone,
-          copyText: `${res.total}/17 (${res.label})`,
         },
         {
           id: "westleySeverity",
           label: "Klinik Şiddet",
           valueText: res.hasRedFlag && res.total < 6 ? `${res.label} (Kırmızı bayrak)` : res.label,
           tone: res.tone,
-          copyText: res.label,
         },
       ],
+      sourceNote: "Kaynak: Westley ve ark. (1978) · Johnson (2014)",
       tables: [
         {
           caption: "Westley bileşen puanları",

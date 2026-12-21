@@ -11,6 +11,8 @@ export interface Column<T> {
   align?: "start" | "end";
   /** Satırı tanımlayan sütun (ör. ad): `<th scope="row">` olarak çizilir. */
   rowHeader?: boolean;
+  /** Sütunu hafif koyu tonla vurgular. */
+  highlight?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -20,6 +22,8 @@ export interface DataTableProps<T> {
   columns: Column<T>[];
   rows: T[];
   rowKey: (row: T) => string;
+  /** Verilen satırı hafif koyu tonla vurgular. */
+  isRowHighlighted?: (row: T, index: number) => boolean;
   loading?: boolean;
   /** Kullanıcıya gösterilecek Türkçe hata (ör. `toUserMessage(err)`). */
   error?: string;
@@ -59,6 +63,7 @@ export function DataTable<T>({
   columns,
   rows,
   rowKey,
+  isRowHighlighted,
   loading = false,
   error,
   empty,
@@ -84,21 +89,30 @@ export function DataTable<T>({
       </tr>
     );
   } else {
-    body = rows.map((row) => (
-      <tr key={rowKey(row)}>
-        {columns.map((c) =>
-          c.rowHeader ? (
-            <th key={c.key} scope="row" className={alignClass(c)}>
-              {c.cell(row)}
-            </th>
-          ) : (
-            <td key={c.key} className={alignClass(c)}>
-              {c.cell(row)}
-            </td>
-          )
-        )}
-      </tr>
-    ));
+    body = rows.map((row, rowIdx) => {
+      const rowHighlighted = Boolean(isRowHighlighted?.(row, rowIdx));
+      return (
+        <tr
+          key={rowKey(row)}
+          className={rowHighlighted ? "ui-row-highlight" : undefined}
+          data-highlighted={rowHighlighted ? "true" : undefined}
+        >
+          {columns.map((c) => {
+            const cellClass = cx(alignClass(c), c.highlight && "ui-col-highlight") || undefined;
+            const cellHighlight = c.highlight ? "true" : undefined;
+            return c.rowHeader ? (
+              <th key={c.key} scope="row" className={cellClass} data-highlighted={cellHighlight}>
+                {c.cell(row)}
+              </th>
+            ) : (
+              <td key={c.key} className={cellClass} data-highlighted={cellHighlight}>
+                {c.cell(row)}
+              </td>
+            );
+          })}
+        </tr>
+      );
+    });
   }
 
   return (
@@ -117,7 +131,12 @@ export function DataTable<T>({
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={alignClass(c)}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  className={cx(alignClass(c), c.highlight && "ui-col-highlight") || undefined}
+                  data-highlighted={c.highlight ? "true" : undefined}
+                >
                   {c.header}
                 </th>
               ))}

@@ -54,6 +54,51 @@ describe("üretim CSP'si", () => {
     expect(all.some((s) => /fonts\.(googleapis|gstatic)\.com/.test(s))).toBe(false);
     expect(prod["font-src"]).toEqual(["'self'"]);
     expect(all).not.toContain("*");
+    // GA4 varsayılan olarak kapalıyken hiçbir analitik / installations host'u açılmaz.
+    expect(all.some((s) => /googletagmanager\.com|google-analytics\.com|analytics\.google\.com/.test(s))).toBe(false);
+    expect(all).not.toContain("https://firebaseinstallations.googleapis.com");
+  });
+
+  it("analyticsEnabled açıkken yalnızca minimum GA4/Installations host'ları eklenir; emülatörde kapalı kalır", () => {
+    const withAnalytics = buildCspDirectives({
+      isDev: false,
+      useEmulators: false,
+      projectId: "pediatrist-prod",
+      analyticsEnabled: true,
+    });
+    expect(withAnalytics["script-src"]).toContain("https://www.googletagmanager.com");
+    expect(withAnalytics["connect-src"]).toEqual(
+      expect.arrayContaining([
+        "https://*.google-analytics.com",
+        "https://analytics.google.com",
+        "https://*.analytics.google.com",
+        "https://www.googletagmanager.com",
+        "https://firebase.googleapis.com",
+        "https://firebaseinstallations.googleapis.com",
+      ])
+    );
+    expect(withAnalytics["img-src"]).toEqual(
+      expect.arrayContaining([
+        "https://*.google-analytics.com",
+        "https://analytics.google.com",
+        "https://*.analytics.google.com",
+      ])
+    );
+    const allAnalytics = Object.values(withAnalytics).flat();
+    expect(allAnalytics.some((s) => s.includes("doubleclick.net"))).toBe(false);
+    expect(allAnalytics).not.toContain("https://*.googleapis.com");
+
+    const emuWithFlag = buildCspDirectives({
+      isDev: false,
+      useEmulators: true,
+      projectId: "demo-pediatrist",
+      analyticsEnabled: true,
+    });
+    const allEmu = Object.values(emuWithFlag).flat();
+    expect(allEmu.some((s) => /googletagmanager\.com|google-analytics\.com|analytics\.google\.com/.test(s))).toBe(
+      false
+    );
+    expect(allEmu).not.toContain("https://firebaseinstallations.googleapis.com");
   });
 
   it("sertleştirme direktifleri mevcut", () => {

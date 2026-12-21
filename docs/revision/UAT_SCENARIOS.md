@@ -406,7 +406,7 @@ Sonuç: ☐ G ☐ K ☐ A — Not:
 5. `Referans` sekmesinde canlı adım adım çözümü ve bilimsel kaynakları inceleyin; bir aracı favoriye ekleyip sayfayı yenileyin.
 6. Eğitim sorumlusu `İdame Mayi Planlayıcı` › `Referans` sekmesinden protokol notu eklesin; hekim açık ekranda `Hesapla` şeridini ve `Notu gör` bağlantısını izlesin.
 
-**Beklenen:** Katalogda 11 çalışan araç var ("Yakında" yer tutucusu yok); mobilde önce liste açılıyor ve yana kayma yok. `0` girilince eski sonuç anında siliniyor ve Türkçe hata çıkıyor. Kritik uyarılarda kırmızı şerit ve kopyalanan özette `[UYARI: ...]` satırı yer alıyor. `Mayi Kontrolü` eksik girdide kırmızı hata vermiyor, 4.000 mL üzerinde engelliyor ve arayüzde `GİH` kullanıyor. Başka araca geçip dönünce girdiler sıfırlanıyor. Favori yıldızı yenilemeden sonra korunuyor; protokol notu hekimin ekranında yenilemeden beliriyor.
+**Beklenen:** Katalogda 9 çalışan araç var ("Yakında" yer tutucusu yok; `Neonatoloji` kategorisi görünmez); mobilde önce liste açılıyor ve yana kayma yok. `0` girilince eski sonuç anında siliniyor ve Türkçe hata çıkıyor. Kritik uyarılarda kırmızı şerit ve kopyalanan özette `[UYARI: ...]` satırı yer alıyor. `Mayi Kontrolü` eksik girdide kırmızı hata vermiyor, 4.000 mL üzerinde engelliyor ve arayüzde `GİH` kullanıyor. Başka araca geçip dönünce girdiler sıfırlanıyor. Favori yıldızı yenilemeden sonra korunuyor; protokol notu hekimin ekranında yenilemeden beliriyor.
 
 Sonuç: ☐ G ☐ K ☐ A — Not:
 

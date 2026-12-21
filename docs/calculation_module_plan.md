@@ -4,7 +4,8 @@
 > **Kapsam:** `/calculators` modülünün "Yakında" yer tutucu yapısından, doğrulanmış saf fonksiyon motorlu ve şeffaf 3 ekranlı (`Girdi → Çıktı` + `Referans`) çalışan klinik hesaplayıcı mimarisine geçişi.
 > **Kapsam Optimizasyonu (2026-12-19):** Yenidoğan hesaplamaları (**`Yenidoğan Hesaplamaları`** paneli), tüm persentiller ve LMS bağımlı bağıl fonksiyonlar (**`Persentiller`** paneli — yeni Faz 2) ile tüm ilaç hesaplamaları (**`Pediatrik İlaçlar`** paneli) ayrı panellere ayrılmıştır. Mevcut `/calculators` ekranında ilaç, yenidoğan ve persentil/LMS hesaplamaları yer almaz; Faz 2 (`Persentiller`) ve diğer ayrı paneller şu an kodlanmayacaktır.
 > **Ek araç (2026-12-19, F16.5):** `fluid_check` (Mayi Kontrolü; `SIVI-03` → `SIVI-02` olarak yeniden numaralandı) spesifikasyonu §5A uyarınca kodlanmıştır.
-> **Güncelleme (2026-12-19 — SIVI-01 majör revizyonu & SIVI-02 arşivleme):** `holliday_segar` aracı **`iv_maintenance_fluid` (`İdame Mayi Planlayıcı`)** olarak yeniden tasarlandı. `dehydration_fluid` (`SIVI-02` — Dehidratasyon Defisit ve İdame Sıvı Planı) üzerinde yeniden çalışılmak üzere `archive/pediatrics/dehydrationFluid.ts` konumuna arşivlendi ve `fluid_check` yeni **`SIVI-02`** kodunu aldı. Aktif katalogda **11 araç** bulunmaktadır.
+> **Güncelleme (2026-12-19 — SIVI-01 majör revizyonu & SIVI-02 arşivleme):** `holliday_segar` aracı **`iv_maintenance_fluid` (`İdame Mayi Planlayıcı`)** olarak yeniden tasarlandı. `dehydration_fluid` (`SIVI-02` — Dehidratasyon Defisit ve İdame Sıvı Planı) üzerinde yeniden çalışılmak üzere `archive/pediatrics/dehydrationFluid.ts` konumuna arşivlendi ve `fluid_check` yeni **`SIVI-02`** kodunu aldı.
+> **Güncelleme (2026-12-20 — Yenidoğan araçlarının arşivlenmesi):** `corrected_age` (`YD-01` — Prematüre Düzeltilmiş Yaş) ve `apgar_score` (`YD-02` — Apgar Skoru) ileride organize edilecek **`Yenidoğan Hesaplamaları`** paneline taşınmak üzere `archive/pediatrics/` altına arşivlendi (`calculateCorrectedAge` ve `calculateApgarTotal` formülleri `src/lib/pediatrics/formulas/neonatal.ts` içinde korunmaktadır). Boş kalan `Neonatoloji` kategorisi aktif katalogdan kaldırıldı; aktif katalogda **9 araç** ve **4 kategori** bulunmaktadır.
 > **Revizyon kaydı:** [`docs/revision/REVISION_PLAN.md`](./revision/REVISION_PLAN.md) §3 **D8 → D30** olarak güncellenmiş ve §1 İlerleme Tablosu'na **F16.1–F16.4** işlenmiştir.
 
 ---
@@ -28,12 +29,12 @@ Katalogda **yalnızca gerçekten çalışan, doğrulanmış aktif araçlar** yer
 **Panel Ayrımı ve Kapsam Sınırları:**
 | Panel | Kapsam | Durum |
 |---|---|---|
-| **Mevcut Hesaplayıcılar (`/calculators`)** | Genel pediatri hesaplamaları: Antropometri (VYA), Sıvı ve Elektrolit, Nefroloji, Acil ve Skorlar. **İlaç hesaplamaları, yenidoğan hesaplamaları ve persentil / LMS bağımlı bağıl fonksiyonlar bu ekranda yer almaz.** | Aktif (Faz 1) |
+| **Mevcut Hesaplayıcılar (`/calculators`)** | Genel pediatri hesaplamaları: Genel (VYA, Vital Bulgu Sınırları), Sıvı ve Elektrolit, Nefroloji, Acil ve Skorlar. **İlaç hesaplamaları, yenidoğan hesaplamaları ve persentil / LMS bağımlı bağıl fonksiyonlar bu ekranda yer almaz.** | Aktif (Faz 1) |
 | **`Yenidoğan Hesaplamaları` Paneli** | Tüm yenidoğan hesaplamaları (`corrected_age` ve `apgar_score` dahil, AAP 2022 Bilirubin fototerapi/kan değişimi eşikleri vb.). | İleride organize edilecek (şu an kodlanmayacak) |
 | **`Persentiller` Paneli (Faz 2)** | Tüm persentiller ve LMS bağımlı her bağıl fonksiyon (WHO 0–5 / 5–19 yaş, Neyzi Türk çocukları boy/kilo/baş çevresi/VKİ, yaş/cinsiyet/boy bağımlı diğer bağıl persentil araçları). | Faz 2 olarak güncellendi (şu an kodlanmayacak) |
 | **`Pediatrik İlaçlar` Paneli** | Tüm ilaç hesaplamaları (PALS resüsitasyon dozları dahil tüm pediatrik ilaç dozlamaları). Mevcut `/calculators` ekranında ilaç hesaplaması bulunmayacağı açıkça kayıt altındadır. | İleride organize edilecek (şu an kodlanmayacak) |
 
-> **Geçiş notu:** Faz 1 kapsamında koda alınmış olan 2 yenidoğan aracı (`corrected_age`, `apgar_score`) şimdilik kod tabanında korunmaktadır; `Yenidoğan Hesaplamaları` paneli organize edildiğinde bu panele taşınarak `/calculators` ekranından çıkarılacaktır.
+> **Geçiş notu (2026-12-20):** Faz 1 kapsamında koda alınmış olan 2 yenidoğan aracı (`corrected_age`, `apgar_score`) `archive/pediatrics/` altına arşivlenmiş ve `/calculators` aktif kataloğundan (boş kalan `Neonatoloji` kategorisiyle birlikte) çıkarılmıştır. Yardımcı formülleri `src/lib/pediatrics/formulas/neonatal.ts` içinde korunmaktadır; `Yenidoğan Hesaplamaları` paneli organize edildiğinde bu panele taşınacaktır.
 
 > **İstisna — Mayi bileşim kontrolü:** IV mayiye eklenen elektrolit ve dekstroz katkıları (NaCl, NaHCO₃, KCl, dekstroz) ilaç hesaplaması sayılmaz. `fluid_check` (`SIVI-02`) bir mayi bileşim kontrolüdür ve `/calculators` ekranında kalır; doz önerisi veya reçete üretmez (bkz. §5A).
 
@@ -46,7 +47,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 | # | Karar Alanı | Kararlaştırılan Yaklaşım | Gerekçe ve Klinik Fayda |
 |---|---|---|---|
 | **1** | **Katalog Granülaritesi** | **Atomik ve modüler katalog.** Her klinik formül/hesaplama ayrı, odaklı bir araçtır (ör. VYA Costeff ayrı, Schwartz eGFR ayrı). | Karmaşıklığı azaltır; yeni araç eklemek yalnızca yeni bir tanım dosyası + test eklemek kadar sadeleşir. |
-| **2** | **Sayfa Yerleşimi ve Gezinme** | **Üst yatay katalog çubuğu + açılır araç ızgarası (`/calculators`, Seçenek A).** Üstte arama, kategori çipleri, hızlı Favoriler şeridi ve `Tüm araçlar (11)` düğmesi; seçili araç `?tool=<id>` URL sorgu parametresinde tutulur ve aktif araç tam genişlikte açılır. Masaüstünde (`≥ 960px`) katalog kapalı başlar, mobilde (`< 960px`) liste-önce açık gelir. | İkinci sol kenar çubuğu kaldırılarak klinik monitörlerde `Girdi | Çıktı` alanına tam genişlik sağlanır; URL paylaşılabilir/yenilenebilir olur (**hasta girdisi asla URL'ye yazılmaz**). |
+| **2** | **Sayfa Yerleşimi ve Gezinme** | **Üst yatay katalog çubuğu + açılır araç ızgarası (`/calculators`, Seçenek A).** Üstte arama, kategori çipleri, hızlı Favoriler şeridi ve `Tüm araçlar (9)` düğmesi; seçili araç `?tool=<id>` URL sorgu parametresinde tutulur ve aktif araç tam genişlikte açılır. Masaüstünde (`≥ 960px`) katalog kapalı başlar, mobilde (`< 960px`) liste-önce açık gelir. | İkinci sol kenar çubuğu kaldırılarak klinik monitörlerde `Girdi | Çıktı` alanına tam genişlik sağlanır; URL paylaşılabilir/yenilenebilir olur (**hasta girdisi asla URL'ye yazılmaz**). |
 | **3** | **Çalışma Alanı ve Hesaplama Tetiklemesi** | Çalışma alanında 2 sekme: **`Hesapla`** ve **`Referans`**. `Hesapla` sekmesinde Girdi ve Çıktı ekranları kullanılabilir alan **`≥ 760px`** olduğunda (`@container calc-workspace (min-width: 760px)`) yan yana, daha dar alanlarda üst-alt yer alır. Geçerli zorunlu girdiler tamamlandığında çıktı **anlık** hesaplanır; girdi eksik veya geçersiz olduğunda eski çıktı **anında temizlenir**. | Hızlı poliklinik/nöbet kullanımı sağlarken, girdi değiştirildiğinde ekranda bayat (yanlış hastaya ait) eski sonucun kalmasını engeller. |
 | **4** | **Çok Formüllü Kavramlar** | **Tek araç = tek sabit formül veya sabit zincir.** Aynı kavramın farklı formülleri katalogda ayrı araçlardır (örn. `VYA — Costeff (Ağırlıktan)` ve `VYA — Mosteller (Boy ve Ağırlıktan)`). Çok adımlı araçlar (Defisit+İdame) sabit bir fonksiyon zinciri çalıştırır; ortak alt formüller paylaşılır. | Hangi formülün çalıştığı her an nettir; gizli formül değişimi kaynaklı yanlış yorumlama riski ortadan kalkar. |
 | **5** | **Hasta Verisi İzolasyonu ve KVKK** | **Tam sıfırlama ve yalnızca RAM.** Her araç boş girdilerle başlar; araçlar arası otomatik kilo/boy/yaş taşınmaz. Hiçbir hasta ölçümü Firestore'a, `localStorage`/`sessionStorage`'a, URL'ye veya denetim loglarına yazılmaz. | Yanlış hastaya ait eski kilo/yaşla hesaplama yapma (hasta güvenliği) riskini sıfırlar ve KVKK uyumluluğunu korur. |
@@ -67,14 +68,14 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 │ PageHeader: Pediatri hesaplayıcıları                                            │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │ ÜST KATALOG ÇUBUĞU (Arama + Kategori Çipleri + Hızlı Favoriler + Tüm araçlar)   │
-│  Ara [ VYA, eGFR, sıvı, krup… ]                 11 aktif araç  [Tüm araçlar ▾]  │
-│  [Tümü][Antropometri][Sıvı ve Elektrolit][Nefroloji][Neonatoloji][Acil/Skorlar] │
+│  Ara [ VYA, eGFR, sıvı, krup… ]                  9 aktif araç  [Tüm araçlar ▾]  │
+│  [Tümü][Genel][Sıvı ve Elektrolit][Nefroloji][Acil ve Skorlar]                    │
 │  FAVORİLER: [★ İdame Mayi]  [★ Bedside Schwartz eGFR]                           │
 │  (Açıldığında altında çok sütunlu araç ızgarası açılır; seçimde kapanır)        │
 ├─────────────────────────────────────────────────────────────────────────────────┤
 │ AKTİF ARAÇ ÇALIŞMA ALANI (%100 genişlik)                                        │
 │ ┌─────────────────────────────────────────────────────────────────────────────┐ │
-│ │ VYA — Costeff (Ağırlıktan)   [Antropometri]  ANT-01          [☆ Favoriye]  │ │
+│ │ VYA — Costeff (Ağırlıktan)   [Genel]         GEN-01          [☆ Favoriye]  │ │
 │ ├─────────────────────────────────────────────────────────────────────────────┤ │
 │ │ [ Hesapla ]  [ Referans ]                                                   │ │
 │ ├─────────────────────────────────────────────────────────────────────────────┤ │
@@ -89,13 +90,13 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 ```
 
 **Duyarlı ve Kapsayıcı-Temelli (Container Query) Kırılma Noktaları:**
-- **Mobil (`< 960px`):** İlk açılışta `?tool=` yoksa katalog ızgarası açık gelir; bir araca dokunulunca `?tool=<id>` ayarlanır, katalog otomatik kapanır ve aktif araç tam genişlikte açılır. Yeniden seçim için üst çubuktaki `Tüm araçlar (11)` düğmesi, arama kutusu veya kategori çipleri kullanılır.
+- **Mobil (`< 960px`):** İlk açılışta `?tool=` yoksa katalog ızgarası açık gelir; bir araca dokunulunca `?tool=<id>` ayarlanır, katalog otomatik kapanır ve aktif araç tam genişlikte açılır. Yeniden seçim için üst çubuktaki `Tüm araçlar (9)` düğmesi, arama kutusu veya kategori çipleri kullanılır.
 - **Masaüstü (`≥ 960px`):** İlk açılışta `?tool=` yoksa ilk favori (veya ilk araç) seçilir ve katalog daraltılmış başlar; böylece `AppShell` sol menüsü açıkken bile aktif araç %100 genişlikte açılır.
 - **Kapsayıcı Sorgusu (`@container calc-workspace (min-width: 760px)`):** `Hesapla` sekmesindeki **Girdi Ekranı** ve **Çıktı Ekranı**, çalışma alanının gerçek kullanılabilir genişliği `≥ 760px` olduğunda yan yana yerleşir (1280px monitörde ana sol menü açıkken de, 960–1199px aralığında ana menü daraltıldığında da çalışır); daha dar genişliklerde dikey sıralanır.
 
 ### 3.2 Üst Katalog Çubuğu — Arama, Kategoriler, Favoriler ve Açılır Araç Izgarası
 - **Türkçe-duyarsız arama:** `toLocaleLowerCase("tr-TR")` + aksan/şapka normalizasyonu ile araç adı, formül adı, kategori ve gizli anahtar kelimelerde (örn. `"vya"`, `"bsa"`, `"egfr"`, `"kreatinin"`, `"krup"`, `"preterm"`, `"gks"`) anlık süzme. Metin yazıldığında katalog ızgarası otomatik açılır; `Enter` tek eşleşmede aracı doğrudan seçer; `Escape` önce aramayı temizler, boşsa kataloğu kapatır ve odağı `Tüm araçlar` düğmesine döndürür.
-- **Kategori çipleri:** `Tümü`, `Antropometri`, `Sıvı ve Elektrolit`, `Nefroloji`, `Neonatoloji` *(geçici — ileride `Yenidoğan Hesaplamaları` paneline taşınacaktır)*, `Acil ve Skorlar`. *(Hedef `/calculators` kategorileri yenidoğan, persentil/LMS ve ilaç hesaplamalarını içermez.)* Bir çipe tıklandığında katalog ızgarası otomatik açılır.
+- **Kategori çipleri:** `Tümü`, `Genel`, `Sıvı ve Elektrolit`, `Nefroloji`, `Acil ve Skorlar`. *(Yenidoğan, persentil/LMS ve ilaç hesaplamaları bu ekranda yer almaz.)* Bir çipe tıklandığında katalog ızgarası otomatik açılır.
 - **Hızlı Favoriler şeridi:** Kullanıcının yıldızladığı araçlar katalog kapalıyken bile üst çubukta tek tık erişimli hap düğmeler (`aria-label="Favori hesaplayıcılar"`) olarak görünür.
 - **Açılır araç ızgarası:** İç kaydırma (`max-height`/`overflow-y`) kullanmadan `repeat(auto-fill, minmax(min(220px, 100%), 1fr))` çok sütunlu ızgara olarak açılır; herhangi bir araç seçildiğinde otomatik kapanır ve arama/kategori süzgeci temizlenir.
 
@@ -139,7 +140,7 @@ Görüşme (`/grill-me`) sürecinde netleştirilen 10 temel mimari ve klinik kar
 ```
 functions/src/
 ├── shared/
-│   ├── constants.ts            # CALCULATOR_IDS (11 aktif atomik ID — dehydration_fluid arşivde), LIMITS.maxFavoriteCalculators
+│   ├── constants.ts            # CALCULATOR_IDS (9 aktif atomik ID — dehydration_fluid, corrected_age, apgar_score arşivde), LIMITS.maxFavoriteCalculators
 │   ├── types.ts                # MemberDoc.favoriteCalculators?: CalculatorId[], CalculatorConfigDoc (korunur)
 │   └── schemas.ts              # UpdateCalculatorFavoritesRequest/Response, ExportMemberDataResponse.profile.favoriteCalculators, CALLABLES
 ├── calculatorsService.ts       # updateCalculatorConfig (admin, mevcut) + updateCalculatorFavorites (member, yeni)
@@ -168,14 +169,12 @@ src/
 │       │   ├── bsaCosteff.ts
 │       │   ├── bsaMosteller.ts
 │       │   ├── bsaHaycock.ts
-│       │   ├── correctedAge.ts
 │       │   ├── ivMaintenanceFluid.ts
-│       │   ├── fluidCheck.ts       # (dehydrationFluid.ts → archive/pediatrics/dehydrationFluid.ts)
+│       │   ├── fluidCheck.ts       # (dehydrationFluid.ts, correctedAge.ts, apgarScore.ts → archive/pediatrics/)
 │       │   ├── schwartzEgfr.ts
 │       │   ├── ckidU25Egfr.ts
 │       │   ├── pediatricGcs.ts
-│       │   ├── westleyCroup.ts
-│       │   └── apgarScore.ts
+│       │   └── westleyCroup.ts
 │       ├── registry.ts         # Katalog, Türkçe arama, klinik özet formatlayıcı (F16.3'te CALCULATOR_IDS ile 1-1 bağlanır)
 │       └── index.ts            # Tek giriş noktası export'ları
 ├── components/calculators/
@@ -202,7 +201,6 @@ export type CalculatorCategory =
   | "anthropometry"
   | "fluids"
   | "nephrology"
-  | "neonatology"
   | "emergency_scores";
 
 export interface UnitOption {
@@ -360,7 +358,7 @@ export interface ScientificReference {
 
 export interface CalculatorDefinition {
   id: CalculatorId;
-  code: string;                 // ör. "ANT-01"
+  code: string;                 // ör. "GEN-01"
   title: string;                // ör. "Vücut Yüzey Alanı (VYA) — Costeff"
   shortTitle: string;           // ör. "VYA — Costeff"
   category: CalculatorCategory;
@@ -444,7 +442,7 @@ export interface CalculatorDefinition {
 ---
 
 ### Araç 1: `bsa_costeff` — Vücut Yüzey Alanı (VYA) — Costeff
-- **Kategori:** Antropometri (`ANT-01`)
+- **Kategori:** Genel (`GEN-01`)
 - **Arama etiketleri:** `vya`, `bsa`, `costeff`, `vücut yüzey alanı`, `kilo`, `ağırlık`, `kemoterapi`, `doz`
 - **Girdiler:**
   - `weight` (zorunlu): Vücut ağırlığı — birim anahtarı **`kg`** (varsayılan) / **`g`** (`÷ 1000`).
@@ -468,7 +466,7 @@ export interface CalculatorDefinition {
 ---
 
 ### Araç 2: `bsa_mosteller` — Vücut Yüzey Alanı (VYA) — Mosteller
-- **Kategori:** Antropometri (`ANT-02`)
+- **Kategori:** Genel (`GEN-02`)
 - **Arama etiketleri:** `vya`, `bsa`, `mosteller`, `boy`, `ağırlık`, `yüzey alanı`, `karekök`
 - **Girdiler:**
   - `heightCm` (zorunlu): Boy (`cm`) — Sert sınırlar: `20 ≤ Boy ≤ 230 cm`.
@@ -893,10 +891,10 @@ Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, ku
 
 ---
 
-## 5B. Ek Araçlar — `bsa_haycock` (ANT-03) ve `ckid_u25_egfr` (NEF-02) (Uygulandı, 2026-12-19)
+## 5B. Ek Araçlar — `bsa_haycock` (GEN-03) ve `ckid_u25_egfr` (NEF-02) (Uygulandı, 2026-12-19)
 
-### 5B.1 `bsa_haycock` — Vücut Yüzey Alanı (VYA) — Haycock (`ANT-03`)
-- **Kategori:** Antropometri (`ANT-03`)
+### 5B.1 `bsa_haycock` — Vücut Yüzey Alanı (VYA) — Haycock (`GEN-03`)
+- **Kategori:** Genel (`GEN-03`)
 - **Girdiler:** `heightCm` (`20–230 cm`), `weight` (`kg` / `g`, `> 0` ve `≤ 250 kg`).
 - **Formül (`formulas/bsa.ts › haycockBsa`):** $\text{VYA (m}^2\text{)} = 0,024265 \times W_{\text{kg}}^{0,5378} \times \text{Boy}_{\text{cm}}^{0,3964}$ ve referans VKİ ($\text{kg/m}^2$).
 - **Guardrails:** `W < 2 kg` veya `Boy < 40 cm` → sarı uyarı (`haycock_preterm`); `W > 120 kg` veya `Boy > 200 cm` → bilgi uyarısı (`haycock_adult_range`).
@@ -917,6 +915,12 @@ Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, ku
 - **Guardrails:** `eGFR < 15` → kırmızı kritik (`ckid_u25_g5`, `includeInCopy: true`); `15 ≤ eGFR < 60` → sarı uyarı (`ckid_u25_reduced_gfr`, `includeInCopy: true`); `age < 2 yıl` → sarı uyarı (`ckid_u25_age_under_2`).
 - **Bilimsel Referanslar:** Pierce CB, Muñoz A, Ng DK, Warady BA, Furth SL, Schwartz GJ. *Kidney Int.* 2021;99(4):948–956. `doi:10.1016/j.kint.2020.10.047` · `PMID:33301749`; KDIGO 2024 CKD Guideline (`doi:10.1016/j.kint.2023.10.018`).
 
+### 5B.3 `vital_signs` — Vital Bulgu Sınırları (PALS 2025) (`GEN-04`) (Uygulandı, 2026-12-20)
+- **Kategori:** Genel (`GEN-04`; eski `Antropometri` etiketi `Genel` olarak güncellendi, VYA kodları `GEN-01/02/03`)
+- **Kapsam:** 0 gün–`<18` yaş için AHA/AAP PALS 2025 uyanık kalp hızı, solunum hızı ve hipotansiyon SKB eşikleri (`<28 gün`: `<60`, `28 gün–<1y`: `<70`, `1–9y`: `<70+2×yaş`, `≥10y`: `<90`); 1–17 yaş için `NEF-03` (AAP 2017 Tablo 4/5) medyan boy (P50) KB 95. persentil üst sınırı.
+- **Girdi:** Cinsiyet (`male`/`female`) + `Yaş gir` (gün/ay/yıl) veya `Yaş hesapla (Tarih)` (Doğum Tarihi / Muayene Tarihi).
+- **Bilimsel Referanslar:** Lasa JJ ve ark. *Circulation.* 2025;152(16_suppl_2):S479–S537 (`doi:10.1161/CIR.0000000000001368`); Flynn JT ve ark. *Pediatrics.* 2017;140(3):e20171904 (`doi:10.1542/peds.2017-1904`).
+
 ---
 
 ## 6. Faz 2 — "Persentiller" Paneli ve Ayrı Panel Yol Haritası (Şu An Kodlanmayacak)
@@ -926,7 +930,7 @@ Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, ku
 ### 6.1 Faz 2: "Persentiller" Paneli (Şu An Kodlanmayacak)
 Mevcut Faz 2 kapsamı **`Persentiller`** paneli olarak yeniden tanımlanmıştır. Tüm persentiller ve **LMS (Lambda-Mu-Sigma) bağımlı her bağıl fonksiyon** bu ayrı panelde toplanır:
 - **Büyüme Persentilleri ve Z-Skorları (WHO & Neyzi):** WHO (0–5 ve 5–19 yaş) ve Neyzi Türk çocukları (boy, kilo, baş çevresi, VKİ) LMS veri tabloları ve persentil/Z-skoru hesaplamaları.
-- **Diğer LMS / Persentil Bağımlı Bağıl Fonksiyonlar:** Yaş, cinsiyet veya boya bağımlı tüm diğer bağıl persentil araçları (ör. pediatrik kan basıncı persentilleri).
+- **Diğer LMS / Persentil Bağımlı Bağıl Fonksiyonlar:** LMS eğrisi gerektiren diğer bağıl persentil araçları. *(Güncelleme 20.12.2026: Pediatrik kan basıncı persentilleri [AAP 2017 Tablo 3–5] LMS eğrisi değil sabit yaş-cinsiyet-boy tablo araması olduğu için **`/calculators` → Nefroloji (`NEF-03` / `pediatric_bp`)** altında yer alır.)*
 - **Görsel Çıktı:** 2B SVG grafik (`OutputVisual` `kind: "chart2d"`) üzerinde persentil eğrileri ve hasta noktası.
 
 **Veri ve Klinik Doğrulama Koşulları:**

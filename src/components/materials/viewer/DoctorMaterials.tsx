@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Field } from "@/components/ui/Field";
 import { StatusChip } from "@/components/ui/StatusChip";
 import type { ClinicMemberSession } from "@/lib/auth/types";
+import { trackPageView } from "@/lib/firebase/analytics";
 import { FILE_TYPE_LABEL, type MaterialView } from "@/lib/materials/admin";
 import {
   AUDIENCE_OPTIONS,
@@ -207,6 +208,9 @@ function OpenMaterial({
   onClose: () => void;
 }) {
   const progress = useMyProgress(material.id, session.uid);
+  useEffect(() => {
+    trackPageView("/materials/viewer", { content_type: material.fileType });
+  }, [material.id, material.fileType]);
   if (progress.status === "loading") return <p className="page-header-subtitle">Materyal açılıyor…</p>;
   if (progress.status === "error") return <Alert tone="critical">{progress.error}</Alert>;
   // Kaydedilmiş ilerleme yalnızca açılışta okunur (kendi yazdıklarımız görüntüleyiciyi yeniden başlatmasın).

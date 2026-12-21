@@ -164,4 +164,47 @@ describe("updateCalculatorFavorites (F16.1)", () => {
     );
     expect(fav).toEqual({ favoriteIds: ["bsa_haycock", "ckid_u25_egfr"] });
   });
+
+  it("pediatric_bp kimliği protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("pediatric_bp");
+    const saved = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "pediatric_bp", protocolNote: "AAP 2017 KB protokolü." }, asAdmin())
+    );
+    expect(saved).toEqual({ saved: true, cleared: false });
+    expect((await config("pediatric_bp"))?.protocolNote).toBe("AAP 2017 KB protokolü.");
+
+    const fav = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["pediatric_bp"] }, asMember("r1")));
+    expect(fav).toEqual({ favoriteIds: ["pediatric_bp"] });
+  });
+
+  it("vital_signs kimliği protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("vital_signs");
+    const saved = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "vital_signs", protocolNote: "PALS 2025 vital protokolü." }, asAdmin())
+    );
+    expect(saved).toEqual({ saved: true, cleared: false });
+    expect((await config("vital_signs"))?.protocolNote).toBe("PALS 2025 vital protokolü.");
+
+    const fav = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["vital_signs"] }, asMember("r1")));
+    expect(fav).toEqual({ favoriteIds: ["vital_signs"] });
+  });
+
+  it("arşivlenmiş yenidoğan kimlikleri (corrected_age, apgar_score) katalogdan çıkarılmıştır ve reddedilir", async () => {
+    expect(CALCULATOR_IDS).not.toContain("corrected_age");
+    expect(CALCULATOR_IDS).not.toContain("apgar_score");
+
+    for (const archivedId of ["corrected_age", "apgar_score"]) {
+      expect(
+        (
+          await errorOf(
+            updateCalculatorConfig.run(callableRequest({ calculatorId: archivedId, protocolNote: "not" }, asAdmin()))
+          )
+        ).code
+      ).toBe("invalid-argument");
+      expect(
+        (await errorOf(updateCalculatorFavorites.run(callableRequest({ favoriteIds: [archivedId] }, asMember("r1")))))
+          .code
+      ).toBe("invalid-argument");
+    }
+  });
 });

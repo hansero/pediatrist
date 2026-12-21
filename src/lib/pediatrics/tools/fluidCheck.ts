@@ -1,12 +1,13 @@
 import {
   FLUID_CHECK_MAX_DAILY_ML,
+  PHOSPHATE_LIMITS,
   POTASSIUM_LIMITS,
   evaluateFluidCheck,
   type FluidTargetMethod,
   type PotassiumLimitStatus,
   type VascularAccessClass,
 } from "../formulas/fluidCheck";
-import type { CalculatorDefinition, ClinicalWarning, OutputTable, RawInputValues } from "../types";
+import type { CalculatorDefinition, ClinicalWarning, InputFieldGroup, OutputTable, RawInputValues } from "../types";
 import { WEIGHT_UNITS, formatTrClean, formatTrFixed, parseDecimalInput } from "../units";
 import { validateInputs } from "../validate";
 
@@ -16,12 +17,18 @@ const BAG_FIELD_IDS = [
   "bicarb42",
   "bicarb84",
   "kVolume",
+  "kpo4Volume",
   "dex5",
   "dex10",
   "dex20",
   "dex30",
   "dex50",
 ] as const;
+
+const NA_GROUP: InputFieldGroup = { id: "na", label: "Sodyum (NaCl)", sharedUnit: "mL", columns: 2 };
+const BICARB_GROUP: InputFieldGroup = { id: "bicarb", label: "Bikarbonat (NaHCO₃)", sharedUnit: "mL", columns: 2 };
+const POTASSIUM_GROUP: InputFieldGroup = { id: "potassium", label: "Potasyum", sharedUnit: "mL", columns: 2 };
+const DEXTROSE_GROUP: InputFieldGroup = { id: "dextrose", label: "Dekstroz", sharedUnit: "mL", columns: 3 };
 
 const hasPositiveOtherFluids = (raw: RawInputValues): boolean => {
   const parsed = parseDecimalInput(raw.otherFluids?.raw ?? "");
@@ -44,13 +51,13 @@ const inputs: CalculatorDefinition["inputs"] = [
     hardMax: 250,
   },
   {
-    kind: "segmented",
+    kind: "select",
     id: "fluidMethod",
     label: "Hedef sıvı yöntemi",
     required: true,
     defaultValue: "holliday_segar",
     options: [
-      { value: "holliday_segar", label: "Holliday-Segar" },
+      { value: "holliday_segar", label: "Holliday-Segar (önerilen)" },
       { value: "bsa", label: "VYA tabanlı" },
       { value: "kg", label: "Kilo tabanlı" },
     ],
@@ -112,6 +119,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: NA_GROUP,
   },
   {
     kind: "number",
@@ -121,6 +129,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: NA_GROUP,
   },
   {
     kind: "number",
@@ -130,6 +139,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: BICARB_GROUP,
   },
   {
     kind: "number",
@@ -139,6 +149,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: BICARB_GROUP,
   },
   {
     kind: "number",
@@ -149,6 +160,18 @@ const inputs: CalculatorDefinition["inputs"] = [
     hint: "Kullanılan gerçek ampul gücü doğrulanmalıdır (≥ 0 mL)",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: POTASSIUM_GROUP,
+  },
+  {
+    kind: "number",
+    id: "kpo4Volume",
+    label: "KPO₄ — Kaliphos (1 mEq K⁺ · 0,6 mmol PO₄/mL)",
+    required: false,
+    placeholder: "0",
+    hint: "20 mL ampul = 20 mEq K⁺ + 12 mmol PO₄; gerçek ürün KÜB konsantrasyonu doğrulanmalıdır (≥ 0 mL)",
+    canonicalUnit: "mL",
+    hardMin: 0,
+    group: POTASSIUM_GROUP,
   },
   {
     kind: "number",
@@ -158,6 +181,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: DEXTROSE_GROUP,
   },
   {
     kind: "number",
@@ -167,6 +191,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: DEXTROSE_GROUP,
   },
   {
     kind: "number",
@@ -176,6 +201,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: DEXTROSE_GROUP,
   },
   {
     kind: "number",
@@ -185,6 +211,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: DEXTROSE_GROUP,
   },
   {
     kind: "number",
@@ -194,6 +221,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     placeholder: "0",
     canonicalUnit: "mL",
     hardMin: 0,
+    group: DEXTROSE_GROUP,
   },
   {
     kind: "number",
@@ -270,6 +298,11 @@ export const fluidCheckTool: CalculatorDefinition = {
     "sodyum",
     "potasyum",
     "kcl",
+    "kpo4",
+    "kaliphos",
+    "fosfat",
+    "potasyum fosfat",
+    "po4",
     "dekstroz",
     "glukoz",
     "gih",
@@ -282,41 +315,121 @@ export const fluidCheckTool: CalculatorDefinition = {
   inputs,
   formulaSummary: [
     "Hedef sıvı: Holliday-Segar (100-50-20), VYA tabanlı (Costeff VYA en fazla 2 m² × mL/m²/gün) veya kilo tabanlı (W × mL/kg/gün); günlük hedef üst sınırı 4.000 mL.",
-    "Mayi hacmi = girilen 10 solüsyonun toplamı (mL); toplam günlük sıvı = mayi + ayrı sıvı (≤ 4.000 mL sert sınır).",
+    "Mayi hacmi = girilen 11 solüsyonun toplamı (mL); toplam günlük sıvı = mayi + ayrı sıvı (≤ 4.000 mL sert sınır).",
     "Na (mEq) = (%0,9 NaCl × 0,154) + (%3 NaCl × 0,513) + (%4,2 NaHCO₃ × 0,5) + (%8,4 NaHCO₃ × 1); HCO₃ (mEq) = (%4,2 NaHCO₃ × 0,5) + (%8,4 NaHCO₃ × 1).",
-    "K (mEq) = KCl %7,5 × 1; hız = K ÷ infüzyon süresi; kilo hızı = hız ÷ W; günlük doz = K ÷ W. Sabit limitler: 4 mEq/kg/gün, 0,2 mEq/kg/sa, 10 mEq/sa.",
+    "K (mEq) = (KCl %7,5 × 1) + (KPO₄ Kaliphos × 1); hız = K ÷ infüzyon süresi; kilo hızı = hız ÷ W; günlük doz = K ÷ W. Sabit limitler: 4 mEq/kg/gün, 0,2 mEq/kg/sa, 10 mEq/sa.",
+    "PO₄ (mmol) = KPO₄ Kaliphos × 0,6 (20 mL ampul = 20 mEq K⁺ + 12 mmol PO₄). Pediatrik referans üst sınırlar (RCH): 2 mmol/kg/gün, 70 mmol/gün, 0,2 mmol/kg/sa.",
     "Glukoz (g) = %5×0,05 + %10×0,10 + %20×0,20 + %30×0,30 + %50×0,50; Dekstroz % = Glukoz × 100 ÷ mayi; İnfüzyon GİH (mg/kg/dk) = Glukoz × 1.000 ÷ (W × süre × 60); 24 sa ortalama GİH = Glukoz × 1.000 ÷ (W × 1.440).",
-    "Tahmini ozmolarite (mOsm/L) = [2 × (Na + K) + (Glukoz × 1.000 ÷ 198,17)] × 1.000 ÷ mayi (dekstroz monohidrat MA 198,17 g/mol; elektrolitler tam ayrışmış kabul edilir).",
+    "Tahmini ozmolarite (mOsm/L) = [2 × (Na + KCl_K) + KPO₄_K + PO₄ + (Glukoz × 1.000 ÷ 198,17)] × 1.000 ÷ mayi (Kaliphos: 1,6 mOsm/mL; dekstroz monohidrat MA 198,17 g/mol).",
   ],
   validityAndLimits: [
     "Bu araç yalnızca hazırlanan mayinin bileşim ve referans limit kontrolüdür; reçete üreteci, doz önerisi veya klinik onay aracı değildir.",
     "28 gün altı yenidoğanlarda yenidoğan sıvı protokolü esas alınmalıdır.",
-    "KCl ampul gücü varsayılan olarak %7,5 (1 mEq/mL) kabul edilmiştir; hazırlık öncesi kullanılan gerçek ampul konsantrasyonu doğrulanmalıdır.",
-    "Sodyum, glukoz ve tahmini ozmolarite yalnızca girilen mayi içi bileşenlerden hesaplanır; ayrı verilen sıvılar bu değerlere dahil değildir.",
-    "NaHCO₃ eklendiğinde kimyasal geçimsizlik, pH ve çökelme riski değerlendirilmemiştir; serum elektrolitleri, böbrek fonksiyonu, idrar çıkışı ve damar yolu geçimliliği ayrıca doğrulanmalıdır.",
+    "KCl ampul gücü varsayılan olarak %7,5 (1 mEq/mL), Enjeksiyonluk Potasyum Fosfat (Kaliphos) gücü 1 mEq K⁺ ve 0,6 mmol PO₄/mL kabul edilmiştir; yurtdışı yüksek konsantrasyonlu (ör. 3 mmol/mL) fosfat preparatlarıyla karıştırılmamalı ve hazırlık öncesi gerçek ampul etiketi doğrulanmalıdır.",
+    "Potasyum fosfat kalsiyum ve magnezyum içeren çözeltilerle geçimsizdir (çökelme riski); ayrı damar yolundan uygulanmalıdır.",
+    "Sodyum, fosfat, glukoz ve tahmini ozmolarite yalnızca girilen mayi içi bileşenlerden hesaplanır; ayrı verilen sıvılar bu değerlere dahil değildir.",
+    "NaHCO₃ eklendiğinde kimyasal geçimsizlik, pH ve çökelme riski değerlendirilmemiştir; serum elektrolitleri (K, Ca, P dahil), böbrek fonksiyonu, idrar çıkışı ve damar yolu geçimliliği ayrıca doğrulanmalıdır.",
     "Damar yolu uyum sınıflaması (Periferik / Santral / Uyumsuz) klasik eşiklere dayanan karar destek göstergesidir; tek başına damar yolu önerisi değildir.",
   ],
   references: [
     {
-      citation: "Royal Children's Hospital (RCH) Melbourne. Clinical Practice Guidelines: Hypokalaemia.",
+      citation:
+        "Holliday, M. A., & Segar, W. E. (1957). The maintenance need for water in parenteral fluid therapy. Pediatrics, 19(5), 823–832.",
+      year: 1957,
+      doi: "10.1542/peds.19.5.823",
+      pmid: "13431307",
+    },
+    {
+      citation:
+        "Costeff, H. (1966). A simple empirical formula for calculating approximate surface area in children. Archives of Disease in Childhood, 41(220), 681–683.",
+      year: 1966,
+      doi: "10.1136/adc.41.220.681",
+      pmid: "5927924",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2019700/",
+      urlLabel: "PMC2019700 (Tam Metin)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Royal Children's Hospital Melbourne. (2026, January). Intravenous fluids [Clinical practice guideline]. (Holliday-Segar 100-50-20 / 4-2-1 kuralı ve idame sıvı üst sınırları için açık erişimli yardımcı kaynak).",
+      year: 2026,
+      url: "https://www.rch.org.au/clinicalguide/guideline_index/Intravenous_Fluids/",
+      urlLabel: "RCH IV Sıvı",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Royal Children's Hospital Melbourne. (2024, October). Hypokalaemia [Clinical practice guideline]. (IV potasyum sınırları: 2–4 mmol/kg/gün, 0,2 mmol/kg/sa, en fazla 10 mmol/sa, periferik en fazla 40 mmol/L; K⁺ için 1 mmol = 1 mEq).",
+      year: 2024,
       url: "https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/",
       urlLabel: "RCH Kılavuzu",
+      accessedDate: "20.12.2026",
     },
     {
-      citation: "Royal Children's Hospital (RCH) Melbourne. Paediatric Injectable Guidelines: Potassium Chloride.",
+      citation:
+        "Royal Children's Hospital Melbourne. (n.d.). Paediatric injectable guidelines: Potassium chloride [Monograph; abonelik gerektirir].",
+      url: "https://pig.rch.org.au/",
+      urlLabel: "RCH PIG (Abonelik)",
+      accessedDate: "20.12.2026",
     },
     {
-      citation: "DailyMed (U.S. National Library of Medicine). Sodium Bicarbonate Injection.",
+      citation:
+        "Boullata, J. I., Gilbert, K., Sacks, G., Labossiere, R. J., Crill, C., Goday, P., Kumpf, V. J., Mattox, T. W., Plogsted, S., Holcombe, B., & American Society for Parenteral and Enteral Nutrition. (2014). A.S.P.E.N. clinical guidelines: Parenteral nutrition ordering, order review, compounding, labeling, and dispensing. JPEN: Journal of Parenteral and Enteral Nutrition, 38(3), 334–377.",
+      year: 2014,
+      doi: "10.1177/0148607114521833",
+      pmid: "24531708",
     },
     {
-      citation: "USP–NF Monograph: Dextrose (dekstroz monohidrat MA: 198,17 g/mol).",
+      citation:
+        "Kolaček, S., Puntis, J. W. L., Hojsak, I., & ESPGHAN/ESPEN/ESPR/CSPEN Working Group on Pediatric Parenteral Nutrition. (2018). ESPGHAN/ESPEN/ESPR/CSPEN guidelines on pediatric parenteral nutrition: Venous access. Clinical Nutrition, 37(6 Pt B), 2379–2391.",
+      year: 2018,
+      doi: "10.1016/j.clnu.2018.06.952",
+      pmid: "30055869",
+    },
+    {
+      citation:
+        "Mesotten, D., Joosten, K., van Kempen, A., Verbruggen, S., & ESPGHAN/ESPEN/ESPR/CSPEN Working Group on Pediatric Parenteral Nutrition. (2018). ESPGHAN/ESPEN/ESPR/CSPEN guidelines on pediatric parenteral nutrition: Carbohydrates. Clinical Nutrition, 37(6 Pt B), 2337–2343.",
+      year: 2018,
+      doi: "10.1016/j.clnu.2018.06.947",
+      pmid: "30037708",
+    },
+    {
+      citation:
+        "Nickel, B., Gorski, L., Kleidon, T., Kyes, A., DeVries, M., Keogh, S., Meyer, B., Sarver, M. J., Crickman, R., Ong, J., Clare, S., & Hagle, M. E. (2024). Infusion therapy standards of practice, 9th edition. Journal of Infusion Nursing, 47(1S, Suppl. 1), S1–S285.",
+      year: 2024,
+      doi: "10.1097/NAN.0000000000000532",
+      pmid: "38211609",
+    },
+    {
+      citation:
+        "Anderson, C. C., Kapoor, S., & Mark, T. E. (Eds.). (2024). The Harriet Lane handbook: A manual for pediatric house officers (23rd ed.). Elsevier.",
+      year: 2024,
+    },
+    {
+      citation:
+        "Exela Pharma Sciences, LLC. (2026, August 26). Sodium bicarbonate injection, solution [Prescribing information; 4,2%, 7,5% ve 8,4% konsantrasyonları; 84 mg NaHCO₃ = 1 mEq Na⁺ ve 1 mEq HCO₃⁻]. DailyMed, U.S. National Library of Medicine.",
+      year: 2026,
+      url: "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=f8806ec3-a1c0-47a9-9660-2628dca4623e",
+      urlLabel: "DailyMed (FDA Etiket)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "United States Pharmacopeia. (n.d.). Dextrose [USP–NF monograph; dekstroz monohidrat MA 198,17 g/mol, susuz MA 180,16 g/mol].",
       url: "https://doi.usp.org/USPNF/USPNF_M24180_06_01.html",
       urlLabel: "USP–NF",
       accessedDate: "19.12.2026",
     },
     {
       citation:
-        "TİTCK KÜB — POTASYUM KLORÜR 75 mg/1 ml enjeksiyonluk çözelti (Drogsan, Ruhsat 161/87, onay: 06.12.2019; 10 mL = 10 mEq K⁺, 1 mEq/mL).",
+        "National Center for Biotechnology Information. (n.d.). PubChem compound summary for CID 22814120, glucose monohydrate (C₆H₁₄O₇; MA 198,17 g/mol). U.S. National Library of Medicine.",
+      url: "https://pubchem.ncbi.nlm.nih.gov/compound/22814120",
+      urlLabel: "PubChem (MW 198,17)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2019). POTASYUM KLORÜR 75 mg/1 mL enjeksiyonluk çözelti [Kısa ürün bilgisi (KÜB)]. Drogsan, Ruhsat 161/87, onay: 06.12.2019 (10 mL = 10 mEq K⁺; 1 mEq/mL).",
       year: 2019,
       url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/Potasyum%20Klor%C3%BCr%2075%20mg1%20ml%20enjeksiyonluk%20%C3%A7%C3%B6zelti%20-k%C3%BCb.pdf_bab43ee6-8b24-4632-99c5-4b308b9aefb5.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -324,7 +437,7 @@ export const fluidCheckTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti (Polifarma, Ruhsat 200/44, onay: 04.10.2019; Na 154 mEq/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2019). POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti [Kısa ürün bilgisi (KÜB)]. Polifarma, Ruhsat 200/44, onay: 04.10.2019 (Na 154 mEq/L).",
       year: 2019,
       url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/uygun-k%C3%BCb.pdf_8ee59987-3d27-4fbe-9681-391a744e0c5e.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -332,16 +445,25 @@ export const fluidCheckTool: CalculatorDefinition = {
     },
     {
       citation:
-        "Holliday MA, Segar WE. The maintenance need for water in parenteral fluid therapy. Pediatrics. 1957;19(5):823–832.",
-      year: 1957,
-      pmid: "13431307",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2024). PRO-FLEKS %5 DEKSTROZ ÇÖZELTİSİ [Kısa ürün bilgisi (KÜB)]. Çetinkaya, Ruhsat 2014/571, onay: 20.02.2024 (susuz dekstroz 50 g/L).",
+      year: 2024,
+      url: "https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/Ek5TemizProFleks5DekstrozzeltisiKB_ad2cf6a8-d268-4c30-b23c-2afed20b4795.pdf",
+      urlLabel: "TİTCK KÜB (PDF)",
+      accessedDate: "19.12.2026",
     },
     {
       citation:
-        "Costeff H. A simple empirical formula for calculating approximate surface area in children. Arch Dis Child. 1966;41(220):681–683.",
-      year: 1966,
-      doi: "10.1136/adc.41.220.681",
-      pmid: "5927926",
+        "B. Braun Medikal Dış Ticaret A.Ş. Enjeksiyonluk Potasyum Fosfat (Kaliphos, 20 mL ampul) [Kullanma talimatı / KÜB özeti]. (1,394 g K₂HPO₄ + 0,544 g KH₂PO₄ / 20 mL; 1 mL = 1 mmol K⁺ ve 0,6 mmol PO₄; teorik 1.600 mOsm/L).",
+      url: "https://pdf.ilacprospektusu.com/1309-enjeksiyonluk-potasyum-fosfat-20ml-kt.pdf",
+      urlLabel: "Kaliphos KT (PDF)",
+      accessedDate: "21.12.2026",
+    },
+    {
+      citation:
+        "Royal Children's Hospital Melbourne. Hypophosphataemia [Clinical practice guideline]. (Pediatrik IV fosfat sınırları: en fazla 2 mmol/kg/gün, en fazla 70 mmol/gün, en fazla 0,2 mmol/kg/sa).",
+      url: "https://www.rch.org.au/clinicalguide/guideline_index/Hypophosphataemia/",
+      urlLabel: "RCH Fosfat Kılavuzu",
+      accessedDate: "21.12.2026",
     },
   ],
   validate: (raw) =>
@@ -387,6 +509,7 @@ export const fluidCheckTool: CalculatorDefinition = {
     const bicarb42Ml = (canonical.bicarb42 as number | null) ?? 0;
     const bicarb84Ml = (canonical.bicarb84 as number | null) ?? 0;
     const kVolumeMl = (canonical.kVolume as number | null) ?? 0;
+    const kpo4Ml = (canonical.kpo4Volume as number | null) ?? 0;
     const dex5Ml = (canonical.dex5 as number | null) ?? 0;
     const dex10Ml = (canonical.dex10 as number | null) ?? 0;
     const dex20Ml = (canonical.dex20 as number | null) ?? 0;
@@ -407,6 +530,7 @@ export const fluidCheckTool: CalculatorDefinition = {
       bicarb42Ml,
       bicarb84Ml,
       kVolumeMl,
+      kpo4Ml,
       dex5Ml,
       dex10Ml,
       dex20Ml,
@@ -480,6 +604,33 @@ export const fluidCheckTool: CalculatorDefinition = {
         includeInCopy: true,
       });
     }
+    if (res.po4Limits.dailyPerKg.exceeded) {
+      warnings.push({
+        id: "po4_daily_limit_exceeded",
+        severity: "critical",
+        title: "Günlük fosfat limiti aşıldı (> 2 mmol/kg/gün)",
+        message: `Hesaplanan günlük PO₄ dozu ${formatTrFixed(res.po4DailyPerKgMmolKgDay, 2)} mmol/kg/gün (referans üst sınır: ${formatTrClean(PHOSPHATE_LIMITS.maxDailyMmolPerKg, 1)} mmol/kg/gün).`,
+        includeInCopy: true,
+      });
+    }
+    if (res.po4Limits.dailyAbs.exceeded) {
+      warnings.push({
+        id: "po4_abs_daily_limit_exceeded",
+        severity: "critical",
+        title: "Mutlak günlük fosfat limiti aşıldı (> 70 mmol/gün)",
+        message: `Hesaplanan toplam PO₄ ${formatTrClean(res.po4Mmol, 1)} mmol (referans üst sınır: ${formatTrClean(PHOSPHATE_LIMITS.maxDailyAbsMmol, 0)} mmol/gün).`,
+        includeInCopy: true,
+      });
+    }
+    if (res.po4Limits.weightRate.exceeded) {
+      warnings.push({
+        id: "po4_weight_rate_exceeded",
+        severity: "critical",
+        title: "Fosfat infüzyon hız limiti aşıldı (> 0,2 mmol/kg/sa)",
+        message: `Hesaplanan PO₄ infüzyon hızı ${formatTrFixed(res.po4RatePerKgMmolKgH, 2)} mmol/kg/sa (referans üst sınır: ${formatTrClean(PHOSPHATE_LIMITS.maxWeightRateMmolPerKgH, 2)} mmol/kg/sa).`,
+        includeInCopy: true,
+      });
+    }
 
     if (res.hasVolumeMismatch) {
       warnings.push({
@@ -508,6 +659,11 @@ export const fluidCheckTool: CalculatorDefinition = {
     if (res.hco3Meq > 0) {
       interpretationNotes.push(
         "NaHCO₃ girilmiştir; kimyasal geçimsizlik, pH değişimi ve çökelme riski değerlendirilmemiştir."
+      );
+    }
+    if (res.hasAnyPo4) {
+      interpretationNotes.push(
+        "Potasyum fosfat (Kaliphos) girilmiştir; kalsiyum ve magnezyum içeren çözeltilerle çökelme riski nedeniyle aynı hattan verilmemelidir ve serum fosfor, kalsiyum ile potasyum düzeyleri yakından izlenmelidir."
       );
     }
     if (otherFluidsMl > 0) {
@@ -581,6 +737,33 @@ export const fluidCheckTool: CalculatorDefinition = {
       });
     }
 
+    if (res.hasAnyPo4) {
+      tables.push({
+        caption: "Fosfat özeti ve referans limitleri (yalnız mayi içi)",
+        columns: ["Ölçüt", "Referans üst sınır", "Hesaplanan", "Durum"],
+        rows: [
+          [
+            "Toplam fosfat (günlük sınır)",
+            `≤ ${formatTrClean(PHOSPHATE_LIMITS.maxDailyAbsMmol, 0)} mmol/gün`,
+            `${formatTrClean(res.po4Mmol, 1)} mmol (${formatTrFixed(res.po4ConcMmolL, 1)} mmol/L)`,
+            res.po4Limits.dailyAbs.exceeded ? "Aşıyor" : "Sınır içinde",
+          ],
+          [
+            "Günlük fosfat dozu",
+            `≤ ${formatTrClean(PHOSPHATE_LIMITS.maxDailyMmolPerKg, 1)} mmol/kg/gün`,
+            `${formatTrFixed(res.po4DailyPerKgMmolKgDay, 2)} mmol/kg/gün`,
+            res.po4Limits.dailyPerKg.exceeded ? "Aşıyor" : "Sınır içinde",
+          ],
+          [
+            "Fosfat infüzyon hızı",
+            `≤ ${formatTrClean(PHOSPHATE_LIMITS.maxWeightRateMmolPerKgH, 2)} mmol/kg/sa`,
+            `${formatTrFixed(res.po4RatePerKgMmolKgH, 2)} mmol/kg/sa`,
+            res.po4Limits.weightRate.exceeded ? "Aşıyor" : "Sınır içinde",
+          ],
+        ],
+      });
+    }
+
     tables.push({
       caption: "Damar yolu uyumu",
       columns: ["Ölçüt", "Değer", "Sınıf"],
@@ -617,8 +800,15 @@ export const fluidCheckTool: CalculatorDefinition = {
       summaryLines.push(`NaHCO₃: ${bicarbParts.join(" + ")} (${formatTrClean(res.hco3Meq, 1)} mEq)`);
     }
 
-    if (kVolumeMl > 0) {
-      summaryLines.push(`K: KCl %7,5 (1 mEq/mL) ${formatTrClean(kVolumeMl, 1)} mL (${kConcText} mEq/L)`);
+    const kParts: string[] = [];
+    if (kVolumeMl > 0) kParts.push(`KCl %7,5 (1 mEq/mL) ${formatTrClean(kVolumeMl, 1)} mL`);
+    if (kpo4Ml > 0)
+      kParts.push(`Potasyum Fosfat / Kaliphos (1 mEq K⁺, 0,6 mmol PO₄/mL) ${formatTrClean(kpo4Ml, 1)} mL`);
+    if (kParts.length > 0) {
+      const po4Tag = res.hasAnyPo4
+        ? `, PO₄ ${formatTrClean(res.po4Mmol, 1)} mmol (${formatTrFixed(res.po4DailyPerKgMmolKgDay, 2)} mmol/kg/gün)`
+        : "";
+      summaryLines.push(`K: ${kParts.join(" + ")} (${kConcText} mEq/L${po4Tag})`);
     }
 
     const dexParts: string[] = [];
@@ -643,13 +833,13 @@ export const fluidCheckTool: CalculatorDefinition = {
           : `${weightText} kg × ${formatTrClean(fluidPerKg ?? 100, 0)} mL/kg/gün`;
 
     return {
-      layout: "summary_first",
       metrics: [],
       interpretation: {
         title: `Damar yolu uyumu: ${vascularAccessLabel(res.vascularAccess.overall)}`,
         text: interpretationNotes.join(" "),
         tone: vascularAccessTone(res.vascularAccess.overall),
       },
+      sourceNote: "Kaynak: Holliday-Segar (1957) · RCH · ESPGHAN/ASPEN (2014–2018) · INS (2024)",
       tables,
       warnings,
       steps: [
@@ -669,13 +859,19 @@ export const fluidCheckTool: CalculatorDefinition = {
           resultText: `${naConcText} mEq/L`,
         },
         {
-          label: "Adım 4 — Potasyum ve Hızlar",
-          expression: `K = ${formatTrClean(res.bagKMeq, 1)} mEq ÷ ${hoursText} sa ÷ ${weightText} kg`,
-          resultText: `${kConcText} mEq/L · ${kRateKgText} mEq/kg/sa · ${kDailyKgText} mEq/kg/gün`,
+          label: "Adım 4 — Potasyum, Fosfat ve Hızlar",
+          expression: res.hasAnyPo4
+            ? `K = ${formatTrClean(res.kclKMeq, 1)} (KCl) + ${formatTrClean(res.kpo4KMeq, 1)} (KPO₄) = ${formatTrClean(res.bagKMeq, 1)} mEq ÷ ${hoursText} sa ÷ ${weightText} kg · PO₄ = ${formatTrClean(res.po4Mmol, 1)} mmol`
+            : `K = ${formatTrClean(res.bagKMeq, 1)} mEq ÷ ${hoursText} sa ÷ ${weightText} kg`,
+          resultText: res.hasAnyPo4
+            ? `${kConcText} mEq/L · ${kRateKgText} mEq/kg/sa · ${kDailyKgText} mEq/kg/gün · PO₄ ${formatTrFixed(res.po4DailyPerKgMmolKgDay, 2)} mmol/kg/gün`
+            : `${kConcText} mEq/L · ${kRateKgText} mEq/kg/sa · ${kDailyKgText} mEq/kg/gün`,
         },
         {
           label: "Adım 5 — Glukoz, GİH ve Ozmolarite",
-          expression: `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.bagKMeq, 1)}) + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 198,17)] × 1.000 ÷ ${bagText}`,
+          expression: res.hasAnyPo4
+            ? `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.kclKMeq, 1)}) + ${formatTrClean(res.kpo4KMeq, 1)} + ${formatTrClean(res.po4Mmol, 1)} + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 198,17)] × 1.000 ÷ ${bagText}`
+            : `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.bagKMeq, 1)}) + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 198,17)] × 1.000 ÷ ${bagText}`,
           resultText: isShortInfusion
             ? `%${dexPctText} · GİH ${gihInfText} (24 sa ort. ${gihAvgText}) mg/kg/dk · ~${osmText} mOsm/L`
             : `%${dexPctText} · GİH ${gihInfText} mg/kg/dk · ~${osmText} mOsm/L`,

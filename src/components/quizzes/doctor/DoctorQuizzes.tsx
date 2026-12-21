@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { StatusChip } from "@/components/ui/StatusChip";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import type { ClinicMemberSession } from "@/lib/auth/types";
+import { trackPageView } from "@/lib/firebase/analytics";
 import { getAttemptReport, startQuizAttempt, submitQuizAttempt } from "@/lib/firebase/callables";
 import { REVEAL_POLICY_LABEL } from "@/lib/quiz/admin";
 import { resumableAttempt, useMyAttempts, usePublishedQuiz, type MyAttempt } from "@/lib/quiz/doctor";
@@ -77,6 +78,11 @@ export function DoctorQuizzes({ session }: { session: ClinicMemberSession }) {
     autoResumed.current = true;
     void begin.run(active.quizId);
   }, [active, view.kind, begin]);
+
+  useEffect(() => {
+    if (view.kind === "exam") trackPageView("/quizzes/exam");
+    else if (view.kind === "report") trackPageView("/quizzes/report");
+  }, [view.kind]);
 
   const onSubmitted = useCallback(
     (result: SubmitResponse, timedOut: boolean) => {

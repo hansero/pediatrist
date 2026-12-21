@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   updateCalculatorFavorites: vi.fn(),
   updateCalculatorConfig: vi.fn(),
   writeText: vi.fn(),
+  trackPageView: vi.fn(),
 }));
 
 vi.mock("@/lib/pediatrics/config", () => ({
@@ -19,6 +20,14 @@ vi.mock("@/lib/firebase/callables", () => ({
   updateCalculatorFavorites: (...args: unknown[]) => h.updateCalculatorFavorites(...args),
   updateCalculatorConfig: (...args: unknown[]) => h.updateCalculatorConfig(...args),
 }));
+
+vi.mock("@/lib/firebase/analytics", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/firebase/analytics")>("@/lib/firebase/analytics");
+  return {
+    ...actual,
+    trackPageView: (...args: unknown[]) => h.trackPageView(...args),
+  };
+});
 
 const { CalculatorsWorkspace } = await import("@/components/calculators/CalculatorsWorkspace");
 
@@ -37,6 +46,7 @@ beforeEach(() => {
   h.updateCalculatorFavorites.mockReset();
   h.updateCalculatorConfig.mockReset();
   h.writeText.mockReset().mockResolvedValue(undefined);
+  h.trackPageView.mockReset();
   window.history.replaceState(null, "", "/calculators");
   Object.defineProperty(window, "matchMedia", {
     writable: true,
@@ -96,7 +106,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(screen.queryByText("0,54")).toBeNull();
   });
 
-  it("2 düzeyli kopyalama: Westley kritik uyarısını klinik özete ekler ve tekil metrik kopyalar", async () => {
+  it("kopyalama: Westley kritik uyarısını HBYS özetine ekler ve tekil metrik kopyala düğmesi göstermez", async () => {
     renderWorkspace();
     selectTool(/Westley Krup Skoru/);
 
@@ -117,6 +127,11 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     );
 
     expect(screen.getByText("4 / 17")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Kopyala/ })).toBeNull();
+
+    const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    const evalSection = document.querySelector(".calc-eval-section") as HTMLElement;
+    expect(copyBox.compareDocumentPosition(evalSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Klinik özeti kopyala" }));
@@ -124,12 +139,6 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(h.writeText).toHaveBeenCalledTimes(1);
     expect(h.writeText.mock.calls[0][0]).toContain("Westley Krup Skoru: 4/17");
     expect(h.writeText.mock.calls[0][0]).toContain("[UYARI: Siyanoz veya bilinç değişikliği mevcut!");
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Kopyala \(Westley Krup Skoru\)/ }));
-    });
-    expect(h.writeText).toHaveBeenCalledTimes(2);
-    expect(h.writeText.mock.calls[1][0]).toBe("4/17 (Orta krup)");
   });
 
   it("favori düğmesi pending süresince çift tıklamayı engeller ve sunucu yanıtını bekler", async () => {
@@ -167,16 +176,14 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
     // visibleWhen: yöntem değiştikçe ilgili alan görünür; "Girdileri temizle" varsayılanlara döner
     expect(screen.queryByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toBeNull();
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "VYA tabanlı" })
-    );
+    const methodSelect = screen.getByRole("combobox", { name: /Hedef sıvı yöntemi/ }) as HTMLSelectElement;
+    expect(within(methodSelect).queryByRole("option", { name: "Seçiniz…" })).toBeNull();
+    fireEvent.change(methodSelect, { target: { value: "bsa" } });
     const bsaField = screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ }) as HTMLInputElement;
     expect(bsaField.value).toBe("1500");
     fireEvent.change(bsaField, { target: { value: "1800" } });
 
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "Kilo tabanlı" })
-    );
+    fireEvent.change(methodSelect, { target: { value: "kg" } });
     expect(screen.queryByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ })).toBeNull();
     expect((screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(kilo\)/ }) as HTMLInputElement).value).toBe(
       "100"
@@ -184,34 +191,43 @@ describe("CalculatorsWorkspace (F16.3)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Girdileri temizle" }));
     expect((screen.getByRole("textbox", { name: /Mayi infüzyon süresi/ }) as HTMLInputElement).value).toBe("24");
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "VYA tabanlı" })
-    );
+    fireEvent.change(screen.getByRole("combobox", { name: /Hedef sıvı yöntemi/ }), { target: { value: "bsa" } });
     expect((screen.getByRole("textbox", { name: /Günlük sıvı hedefi \(VYA\)/ }) as HTMLInputElement).value).toBe(
       "1500"
     );
 
+    // Kompakt bileşen grupları (ortak birim başlıkta)
+    const naGroup = screen.getByRole("group", { name: "Sodyum (NaCl) (mL)" });
+    expect(within(naGroup).getByRole("textbox", { name: /%0,9 NaCl/ })).toBeTruthy();
+    expect(within(naGroup).getByRole("textbox", { name: /%3 NaCl/ })).toBeTruthy();
+    const bicarbGroup = screen.getByRole("group", { name: "Bikarbonat (NaHCO₃) (mL)" });
+    expect(within(bicarbGroup).getByRole("textbox", { name: /%4,2 NaHCO₃/ })).toBeTruthy();
+    expect(within(bicarbGroup).getByRole("textbox", { name: /%8,4 NaHCO₃/ })).toBeTruthy();
+    const kGroup = screen.getByRole("group", { name: "Potasyum (mL)" });
+    expect(within(kGroup).getByRole("textbox", { name: /KCl %7,5/ })).toBeTruthy();
+    expect(within(kGroup).getByRole("textbox", { name: /KPO₄ — Kaliphos/ })).toBeTruthy();
+    const dexGroup = screen.getByRole("group", { name: "Dekstroz (mL)" });
+    expect(within(dexGroup).getAllByRole("textbox")).toHaveLength(5);
+
     // Temel olgu çıktısı
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Hedef sıvı yöntemi/ })).getByRole("radio", { name: "Holliday-Segar" })
-    );
+    fireEvent.change(screen.getByRole("combobox", { name: /Hedef sıvı yöntemi/ }), {
+      target: { value: "holliday_segar" },
+    });
     fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "10" } });
     fireEvent.change(screen.getByRole("textbox", { name: /%0,9 NaCl/ }), { target: { value: "480" } });
     fireEvent.change(screen.getByRole("textbox", { name: /%10 Dekstroz/ }), { target: { value: "500" } });
     fireEvent.change(screen.getByRole("textbox", { name: /KCl %7,5/ }), { target: { value: "20" } });
 
-    // Sadeleştirilmiş çıktı düzeni: metrik kartları yok, HBYS özeti tabloların üstünde, Mayi infüzyon hızı tabloda,
-    // Damar yolu uyumu açıklaması en alttaki tablonun hemen altında.
+    // Birleşik çıktı düzeni: HBYS özeti -> Değerlendirme özeti ve kaynak notu -> Referans tablolar
     expect(document.querySelector(".calc-metrics-grid")).toBeNull();
     const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    const interpretation = document.querySelector(".calc-interpretation") as HTMLElement;
     const tables = Array.from(document.querySelectorAll(".calc-output-stack table"));
     expect(tables).toHaveLength(4);
-    expect(copyBox.compareDocumentPosition(tables[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(copyBox.compareDocumentPosition(interpretation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(interpretation.compareDocumentPosition(tables[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(tables[0] as HTMLElement).getByText("Mayi infüzyon hızı")).toBeTruthy();
     expect(within(tables[0] as HTMLElement).getByText("41,7 mL/sa (24 sa)")).toBeTruthy();
-
-    const interpretation = document.querySelector(".calc-interpretation") as HTMLElement;
-    expect(tables[3].compareDocumentPosition(interpretation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(interpretation).getByText("Damar yolu uyumu: Periferik")).toBeTruthy();
     expect(within(copyBox).getByText(/Mayi Kontrolü \(10 kg, 1\.000 mL \/ 24 sa/)).toBeTruthy();
 
@@ -224,7 +240,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(document.querySelector(".calc-copy-box")).toBeNull();
   });
 
-  it("VYA — Haycock (ANT-03) ve CKiD U25 eGFR (NEF-02): canlı hesaplama ve sistatin C birleşik güncelleme", () => {
+  it("VYA — Haycock (GEN-03) ve CKiD U25 eGFR (NEF-02): canlı hesaplama ve sistatin C birleşik güncelleme", () => {
     renderWorkspace();
 
     selectTool(/VYA — Haycock/);
@@ -255,18 +271,14 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(within(copyBox).getByText(/1\.250 mL\/24 sa \(52,1 mL\/sa\)/)).toBeTruthy();
     expect(screen.getByText("İdrar çıkışı ve potasyum kontrolü")).toBeTruthy();
 
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Eklenen potasyum/ })).getByRole("radio", { name: "mEq/L" })
-    );
+    fireEvent.change(screen.getByRole("combobox", { name: /Eklenen potasyum/ }), { target: { value: "meq_l" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Eklenen KCl konsantrasyonu/ }), { target: { value: "20" } });
     expect(screen.getByText("İdrar çıkışı doğrulaması zorunludur (potasyumlu mayi)")).toBeTruthy();
     expect(
       within(document.querySelector(".calc-copy-box") as HTMLElement).getByText(/\+ %7,5 KCl 25,0 mL/)
     ).toBeTruthy();
 
-    fireEvent.click(
-      within(screen.getByRole("group", { name: /Eklenen potasyum/ })).getByRole("radio", { name: "cc/kg/gün" })
-    );
+    fireEvent.change(screen.getByRole("combobox", { name: /Eklenen potasyum/ }), { target: { value: "cc_kg" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Eklenen KCl dozu/ }), { target: { value: "2" } });
     expect(
       within(document.querySelector(".calc-copy-box") as HTMLElement).getByText(/\+ %7,5 KCl 30,0 mL/)
@@ -314,7 +326,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     );
     const panelAfterCategory = document.querySelector(".calc-catalog-panel") as HTMLElement;
     expect(panelAfterCategory).toBeTruthy();
-    expect(panelAfterCategory.querySelectorAll(".calc-tool-btn")).toHaveLength(2);
+    expect(panelAfterCategory.querySelectorAll(".calc-tool-btn")).toHaveLength(3);
   });
 
   it("mobil görünümde (< 960px) katalog açık başlar, araç seçilince kapanır", () => {
@@ -354,5 +366,174 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     const rchLink = within(refPanel).getByRole("link", { name: "RCH Kılavuzu" });
     expect(rchLink.getAttribute("href")).toBe("https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/");
     expect(within(refPanel).getAllByText(/\(Erişim: 19\.12\.2026\)/).length).toBeGreaterThanOrEqual(11);
+  });
+
+  it("yenidoğan araçları arşivlendikten sonra katalog 13 araç ve 5 kategori gösterir; eski ?tool= URL'si temizlenir", () => {
+    window.history.replaceState(null, "", "/calculators?tool=corrected_age");
+    renderWorkspace({
+      favoriteIds: ["corrected_age" as unknown as "bsa_costeff"],
+    });
+
+    // Masaüstünde arşivlenmiş ?tool= parametresi ilk aktif araca yönlenir ve URL temizlenir
+    expect(screen.getByRole("heading", { level: 2, name: /Vücut Yüzey Alanı \(VYA\) — Costeff/ })).toBeTruthy();
+    expect(window.location.search).toBe("?tool=bsa_costeff");
+
+    // Katalog sayısı ve kategori çipleri yenidoğan araçları/kategorisi olmadan güncellenir
+    expect(screen.getByText("13 aktif araç")).toBeTruthy();
+    const categoryGroup = screen.getByRole("group", { name: "Kategori süzgeci" });
+    expect(
+      within(categoryGroup)
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+    ).toEqual(["Tümü", "Genel", "Sıvı ve Elektrolit", "Nefroloji", "İmmünoloji", "Acil ve Skorlar"]);
+    expect(within(categoryGroup).queryByRole("button", { name: "Neonatoloji" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Tüm araçlar \(13\)/ }));
+    const panel = document.querySelector(".calc-catalog-panel") as HTMLElement;
+    expect(panel.querySelectorAll(".calc-catalog-group")).toHaveLength(5);
+    expect(panel.querySelectorAll(".calc-tool-btn")).toHaveLength(13);
+  });
+
+  it("mobilde (< 960px) arşivlenmiş ?tool= URL'si kataloğu açar ve eski parametreyi kaldırır", () => {
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockImplementation(() => ({
+        matches: false,
+        media: "",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+    window.history.replaceState(null, "", "/calculators?tool=apgar_score");
+
+    renderWorkspace();
+    expect(document.querySelector(".calc-catalog-panel")).toBeTruthy();
+    expect(window.location.search).toBe("");
+  });
+
+  it("Kan Basıncı (AAP 2017): eşik modundan sınıflama moduna ve Evre 2 uyarısına canlı geçiş", () => {
+    renderWorkspace();
+    selectTool(/Kan Basıncı \(AAP 2017\)/);
+
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "8" } });
+
+    // Boy boş bırakıldığında P50 varsayılır ve şeffaf bilgilendirme gösterilir
+    expect(screen.getByText("114/74")).toBeTruthy();
+    expect(screen.getByText("Boy girilmedi — 50. persentil varsayıldı")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "131" } });
+    expect(screen.queryByText("Boy girilmedi — 50. persentil varsayıldı")).toBeNull();
+    expect(screen.getByText("114/74")).toBeTruthy();
+    expect(screen.getByText("126/86")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Sistolik KB/ }), { target: { value: "128" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Diyastolik KB/ }), { target: { value: "82" } });
+
+    expect(screen.getAllByText("Evre 2 HT").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Evre 2 HT — Ekstremite Ölçümü, İzlem ve Acil Sevk/).length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelectorAll("th.ui-col-highlight").length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelectorAll("td.ui-col-highlight").length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelectorAll('tr.ui-row-highlight[data-highlighted="true"]').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("Vital Sınırlar (GEN-04): Yaş gir ve Yaş hesapla (Tarih) modları arasında canlı geçiş", () => {
+    renderWorkspace();
+    selectTool(/Vital Sınırlar/);
+
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "8" } });
+
+    expect(screen.getByText("Okul Çağı")).toBeTruthy();
+    expect(screen.getByText("SKB < 86")).toBeTruthy();
+    expect(screen.getByText("114/74")).toBeTruthy();
+    expect(document.querySelectorAll('tr.ui-row-highlight[data-highlighted="true"]').length).toBe(1);
+
+    fireEvent.change(screen.getByRole("combobox", { name: /Yaş girişi/ }), { target: { value: "dates" } });
+    fireEvent.change(screen.getByLabelText(/Doğum tarihi/), { target: { value: "2026-12-06" } });
+    fireEvent.change(screen.getByLabelText(/Muayene tarihi/), { target: { value: "2026-12-20" } });
+
+    expect(screen.getByText("Yenidoğan")).toBeTruthy();
+    expect(screen.getByText("1 yaş altı KB 95. persentil kapsam dışı")).toBeTruthy();
+  });
+
+  it("İmmünoloji araçları (İMM-01 ve İMM-02): seçilen makaleye göre değerlendirme, ★ işaretli tablo ve kaynak geçişi", () => {
+    renderWorkspace();
+    selectTool(/İmmünoglobulinler/);
+
+    // Varsayılanlı dropdown'larda "Seçiniz…" yok ve varsayılan seçenek etiketli
+    const sourceSelect = screen.getByRole("combobox", { name: /Değerlendirme kaynağı/ }) as HTMLSelectElement;
+    expect(within(sourceSelect).queryByRole("option", { name: "Seçiniz…" })).toBeNull();
+    expect(within(sourceSelect).getByRole("option", { name: "Bayram 2019 (TR) (önerilen)" })).toBeTruthy();
+    const ageModeSelect = screen.getByRole("combobox", { name: /Yaş girişi/ }) as HTMLSelectElement;
+    expect(within(ageModeSelect).getByRole("option", { name: "Yaş gir (varsayılan)" })).toBeTruthy();
+
+    // Panel "basic" seçilse bile tüm 7 Ig laboratuvar hücresi daima açık kalır
+    fireEvent.change(screen.getByRole("combobox", { name: /Değerlendirilecek panel/ }), { target: { value: "basic" } });
+    for (const marker of ["IgG", "IgA", "IgM", "IgG1", "IgG2", "IgG3", "IgG4"]) {
+      expect(screen.getByRole("textbox", { name: new RegExp(`Hasta ${marker}$`) })).toBeTruthy();
+    }
+    fireEvent.change(screen.getByRole("combobox", { name: /Değerlendirilecek panel/ }), { target: { value: "all" } });
+
+    // Yalnızca yaş girilince sessiz incomplete gösterilir
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "4" } });
+    expect(screen.getByText(/en az bir hasta immünoglobulin/i)).toBeTruthy();
+
+    // Hasta IgG değeri girilince Bayram 2019 (3–5 yaş) üzerinden değerlendirilir; hem temel Ig hem IgG1–4 tam tablosu ★ ile işaretlidir ve vurgulanır
+    fireEvent.change(screen.getByRole("textbox", { name: /Hasta IgG$/ }), { target: { value: "850" } });
+    expect(screen.getByText("IgG — Normal")).toBeTruthy();
+    expect(screen.getAllByText("3–5 yaş ★")).toHaveLength(2);
+    expect(document.querySelectorAll('tr.ui-row-highlight[data-highlighted="true"]').length).toBe(3);
+    expect(document.querySelectorAll("th.ui-col-highlight").length).toBe(1);
+    expect(document.querySelectorAll("td.ui-col-highlight").length).toBeGreaterThanOrEqual(1);
+
+    // Çıktı sırası: HBYS özeti -> Değerlendirme özeti ve kaynak notu -> Referans tablolar
+    const igCopyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    const igInterp = document.querySelector(".calc-interpretation") as HTMLElement;
+    const igFirstTable = document.querySelector(".calc-output-stack table") as HTMLElement;
+    expect(igCopyBox.compareDocumentPosition(igInterp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(igInterp.compareDocumentPosition(igFirstTable) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Kaynak Tezcan 1996'ya çevrilince aynı 4 yaş (48 ay) hasta 37–48 ay grubunda değerlendirilir
+    fireEvent.change(sourceSelect, { target: { value: "tezcan_1996" } });
+    expect(screen.getAllByText("37–48 ay ★")).toHaveLength(2);
+
+    // İMM-02 Lenfosit Alt Grupları: Besci 2021 → Shearer 2003 geçişi
+    selectTool(/Lenfosit Alt Grupları/);
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "3" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /T hücresi \(CD3\+\)/ }), { target: { value: "70" } });
+    expect(screen.getByText("CD3+ (%) — Normal")).toBeTruthy();
+    expect(screen.getByText("2–≤5 yaş ★")).toBeTruthy();
+    expect(document.querySelectorAll('tr.ui-row-highlight[data-highlighted="true"]').length).toBe(2);
+
+    fireEvent.change(screen.getByRole("combobox", { name: /Değerlendirme kaynağı/ }), {
+      target: { value: "shearer_2003" },
+    });
+    fireEvent.change(screen.getByRole("textbox", { name: /T hücresi \(CD3\+\)/ }), { target: { value: "40" } });
+    expect(screen.getByText("CD3+ (%) — Düşük")).toBeTruthy();
+    expect(screen.getByText("2–6 yaş ★")).toBeTruthy();
+  });
+
+  it("varsayılan ilk aracı çift saymaz; araç seçimi ve Referans sekmesini PII sızdırmadan izler", () => {
+    renderWorkspace();
+    expect(h.trackPageView).not.toHaveBeenCalled();
+
+    selectTool(/İdame Mayi/);
+    expect(h.trackPageView).toHaveBeenCalledTimes(1);
+    expect(h.trackPageView).toHaveBeenLastCalledWith("/calculators/iv_maintenance_fluid");
+
+    // Aynı araca tekrar tıklamak çift sayım üretmez.
+    selectTool(/İdame Mayi/);
+    expect(h.trackPageView).toHaveBeenCalledTimes(1);
+
+    // Hasta girdisi hiçbir analitik çağrısına sızmaz.
+    const weightInput = screen.getByRole("textbox", { name: /Vücut ağırlığı/ });
+    fireEvent.change(weightInput, { target: { value: "12,5" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Referans" }));
+
+    expect(h.trackPageView).toHaveBeenCalledTimes(2);
+    expect(h.trackPageView).toHaveBeenLastCalledWith("/calculators/iv_maintenance_fluid/tab/reference");
+    expect(JSON.stringify(h.trackPageView.mock.calls)).not.toContain("12,5");
+    expect(JSON.stringify(h.trackPageView.mock.calls)).not.toContain("12.5");
   });
 });

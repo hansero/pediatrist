@@ -14,6 +14,7 @@ test("üretim derlemesi güvenlik başlıklarını gönderir", async ({ page }) 
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain(`https://${REGION}-demo-pediatrist.cloudfunctions.net`);
   expect(csp).not.toContain("'unsafe-eval'");
+  expect(csp).not.toContain("googletagmanager.com");
   expect(headers["x-frame-options"]).toBe("DENY");
   expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
   expect(headers["permissions-policy"]).toContain("microphone=()");

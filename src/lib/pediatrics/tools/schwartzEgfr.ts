@@ -67,16 +67,23 @@ export const schwartzEgfrTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Schwartz GJ, Muñoz A, Schneider MF, et al. New equations to estimate GFR in children with CKD. J Am Soc Nephrol. 2009;20(3):629–637.",
+        "Schwartz, G. J., Muñoz, A., Schneider, M. F., Mak, R. H., Kaskel, F., Warady, B. A., & Furth, S. L. (2009). New equations to estimate GFR in children with CKD. Journal of the American Society of Nephrology, 20(3), 629–637.",
       year: 2009,
       doi: "10.1681/ASN.2008030287",
       pmid: "19158356",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2653687/",
+      urlLabel: "PMC Tam Metin (Açık Erişim)",
+      accessedDate: "20.12.2026",
     },
     {
       citation:
-        "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int. 2024;105(4S):S117–S314.",
+        "Kidney Disease: Improving Global Outcomes (KDIGO) CKD Work Group. (2024). KDIGO 2024 clinical practice guideline for the evaluation and management of chronic kidney disease. Kidney International, 105(4S), S117–S314.",
       year: 2024,
       doi: "10.1016/j.kint.2023.10.018",
+      pmid: "38490803",
+      url: "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf",
+      urlLabel: "KDIGO Kılavuz PDF (Açık Erişim)",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -151,7 +158,6 @@ export const schwartzEgfrTool: CalculatorDefinition = {
           sublabel: `KDIGO Evre ${kdigo.stage} (${kdigo.label})`,
           primary: true,
           tone: kdigo.tone,
-          copyText: `${egfrText} mL/dk/1,73 m²`,
         },
         {
           id: "kdigoStage",
@@ -159,7 +165,6 @@ export const schwartzEgfrTool: CalculatorDefinition = {
           valueText: kdigo.stage,
           sublabel: kdigo.label,
           tone: kdigo.tone,
-          copyText: `KDIGO ${kdigo.stage} (${kdigo.label})`,
         },
         {
           id: "creatinine",
@@ -167,7 +172,6 @@ export const schwartzEgfrTool: CalculatorDefinition = {
           valueText: crText,
           unit: "mg/dL",
           sublabel: `${formatTrFixed(creatinineMgDl * CREATININE_UMOL_PER_MG_DL, 1)} µmol/L`,
-          copyText: `${crText} mg/dL`,
         },
       ],
       interpretation: {
@@ -175,6 +179,7 @@ export const schwartzEgfrTool: CalculatorDefinition = {
         text: kdigo.description,
         tone: kdigo.tone,
       },
+      sourceNote: "Kaynak: Bedside Schwartz (2009) · KDIGO (2024)",
       visuals: [
         {
           kind: "gauge",

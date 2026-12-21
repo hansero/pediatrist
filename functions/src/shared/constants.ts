@@ -175,14 +175,16 @@ export const CALCULATOR_IDS = [
   "bsa_costeff",
   "bsa_mosteller",
   "bsa_haycock",
-  "corrected_age",
+  "vital_signs",
   "iv_maintenance_fluid",
   "fluid_check",
   "schwartz_egfr",
   "ckid_u25_egfr",
+  "pediatric_bp",
   "pediatric_gcs",
   "westley_croup",
-  "apgar_score",
+  "immunoglobulins",
+  "lymphocyte_subsets",
 ] as const;
 export type CalculatorId = (typeof CALCULATOR_IDS)[number];
 

@@ -1,8 +1,26 @@
 // @vitest-environment jsdom
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Tabs } from "@/components/ui/Tabs";
+
+const trackPageView = vi.fn();
+vi.mock("@/lib/firebase/analytics", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/firebase/analytics")>("@/lib/firebase/analytics");
+  return {
+    ...actual,
+    trackPageView: (...args: unknown[]) => trackPageView(...args),
+  };
+});
+
+beforeEach(() => {
+  trackPageView.mockReset();
+  window.history.replaceState(null, "", "/admin");
+});
+
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
 
 const items = [
   { id: "a", label: "Canlı", content: <p>Canlı içerik</p> },
@@ -84,5 +102,38 @@ describe("Tabs", () => {
     );
     fireEvent.click(screen.getByRole("tab", { name: "Yeni" }));
     expect(screen.getByRole("button", { name: "Sayaç 1" })).toBeTruthy();
+  });
+
+  it("ilk mount'ta değil gerçek sekme değişiminde trackPageView çağırır; trackGroup ve controlled davranışı", () => {
+    const { rerender } = render(<Tabs label="Yönetim" items={items} />);
+    expect(trackPageView).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Geçmiş" }));
+    expect(trackPageView).toHaveBeenCalledTimes(1);
+    expect(trackPageView).toHaveBeenLastCalledWith("/admin/tab/b");
+
+    // Kontrollü modda value değişmezse tıklama izlenmez.
+    trackPageView.mockClear();
+    const onChange = vi.fn();
+    rerender(
+      <Tabs label="Yönetim" items={items} value="b" onChange={onChange} trackGroup="/calculators/bsa_costeff" />
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Rapor" }));
+    expect(onChange).toHaveBeenCalledWith("d");
+    expect(trackPageView).not.toHaveBeenCalled();
+
+    // value gerçekten değiştiğinde trackGroup kullanılır.
+    rerender(
+      <Tabs label="Yönetim" items={items} value="d" onChange={onChange} trackGroup="/calculators/bsa_costeff" />
+    );
+    expect(trackPageView).toHaveBeenCalledTimes(1);
+    expect(trackPageView).toHaveBeenLastCalledWith("/calculators/bsa_costeff/tab/d");
+  });
+
+  it("trackTabs={false} iken sekme değişiminde hiç çağrılmaz", () => {
+    render(<Tabs label="Modal" items={items} trackTabs={false} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Geçmiş" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Rapor" }));
+    expect(trackPageView).not.toHaveBeenCalled();
   });
 });

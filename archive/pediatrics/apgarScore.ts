@@ -1,3 +1,7 @@
+/**
+ * ARŞİV (2026-12-20): İleride organize edilecek Yenidoğan Hesaplamaları paneline taşınmak üzere aktif katalogdan çıkarıldı.
+ * Yardımcı formül (calculateApgarTotal) src/lib/pediatrics/formulas/neonatal.ts içinde korunmaktadır.
+ */
 import { calculateApgarTotal } from "../formulas/neonatal";
 import type { CalculatorDefinition, ClinicalWarning } from "../types";
 import { validateInputs } from "../validate";

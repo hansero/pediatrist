@@ -18,6 +18,9 @@ import { REGION } from "../functions/src/shared/constants";
  *    çerçeve www.google.com/recaptcha + recaptcha.google.com/recaptcha, bağlantı www.google.com/recaptcha
  *    (Google reCAPTCHA SSS'sindeki CSP listesi; F13.1), token takası content-firebaseappcheck.googleapis.com.
  *    Emülatör debug sağlayıcıyı kullandığı için bu izinler yalnızca staging/canlıda denenebilir.
+ *  - Analytics (opsiyonel GA4 + Firebase Installations): yalnızca `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID`
+ *    tanımlı ve emülatör kapalıyken (`analyticsEnabled && !useEmulators`) eklenir. W3C CSP3'te
+ *    `*.analytics.google.com` çıplak `analytics.google.com` host'uyla eşleşmediği için ikisi de açıkça yazılır.
  *  - Yazı tipleri: `next/font` ile kendi sunucumuzdan (F3.1); çalışma zamanında Google Fonts'a istek yok.
  *
  * Bilinçli açık kalanlar:
@@ -33,6 +36,8 @@ export interface SecurityHeaderOptions {
   useEmulators: boolean;
   /** `NEXT_PUBLIC_FIREBASE_PROJECT_ID`; callable uç noktasını daraltmak için. */
   projectId?: string;
+  /** Opsiyonel GA4 ölçümü açık mı (`NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` tanımlı). Varsayılan `false`. */
+  analyticsEnabled?: boolean;
 }
 
 export type CspDirectives = Record<string, string[]>;
@@ -44,6 +49,20 @@ const RECAPTCHA_CONNECT = ["https://www.google.com/recaptcha/"];
 const STORAGE = "https://firebasestorage.googleapis.com";
 const LOCAL_HTTP = ["http://127.0.0.1:*", "http://localhost:*"];
 const LOCAL_WS = ["ws://127.0.0.1:*", "ws://localhost:*"];
+const ANALYTICS_SCRIPT = "https://www.googletagmanager.com";
+const ANALYTICS_CONNECT = [
+  "https://*.google-analytics.com",
+  "https://analytics.google.com",
+  "https://*.analytics.google.com",
+  "https://www.googletagmanager.com",
+  "https://firebase.googleapis.com",
+  "https://firebaseinstallations.googleapis.com",
+];
+const ANALYTICS_IMG = [
+  "https://*.google-analytics.com",
+  "https://analytics.google.com",
+  "https://*.analytics.google.com",
+];
 
 /** Callable uç noktası. Proje kimliği bilinmiyorsa bölge-bağımsız joker (CSP yalnızca en soldaki etikette joker kabul eder). */
 export function functionsOrigin(projectId?: string): string {
@@ -51,7 +70,12 @@ export function functionsOrigin(projectId?: string): string {
   return id && /^[a-z0-9-]+$/.test(id) ? `https://${REGION}-${id}.cloudfunctions.net` : "https://*.cloudfunctions.net";
 }
 
-export function buildCspDirectives({ isDev, useEmulators, projectId }: SecurityHeaderOptions): CspDirectives {
+export function buildCspDirectives({
+  isDev,
+  useEmulators,
+  projectId,
+  analyticsEnabled = false,
+}: SecurityHeaderOptions): CspDirectives {
   const csp: CspDirectives = {
     "default-src": ["'self'"],
     "base-uri": ["'self'"],
@@ -80,6 +104,12 @@ export function buildCspDirectives({ isDev, useEmulators, projectId }: SecurityH
   };
 
   if (isDev) csp["script-src"].push("'unsafe-eval'");
+
+  if (analyticsEnabled && !useEmulators) {
+    csp["script-src"].push(ANALYTICS_SCRIPT);
+    csp["connect-src"].push(...ANALYTICS_CONNECT);
+    csp["img-src"].push(...ANALYTICS_IMG);
+  }
 
   if (useEmulators) {
     csp["connect-src"].push(...LOCAL_HTTP, ...LOCAL_WS);

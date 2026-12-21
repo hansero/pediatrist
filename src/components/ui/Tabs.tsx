@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { normalizeAnalyticsPath, trackPageView } from "@/lib/firebase/analytics";
 import { cx } from "./cx";
 
 export interface TabItem {
@@ -22,6 +23,10 @@ export interface TabsProps {
   onChange?: (id: string) => void;
   /** Gizli panellerin içeriğini DOM'da tut (form durumu korunur). Varsayılan: yalnızca seçili panel. */
   keepMounted?: boolean;
+  /** Sekme değişimlerini GA4'te izle (varsayılan true). Modal içi yardımcı sekmelerde false verin. */
+  trackTabs?: boolean;
+  /** İzleme taban yolu (verilmezse güncel sayfa yolu kullanılır). */
+  trackGroup?: string;
   className?: string;
 }
 
@@ -30,12 +35,31 @@ export interface TabsProps {
  * ← / → önceki/sonraki (döngüsel), Home / End ilk/son; devre dışı sekmeler atlanır.
  * Yalnızca seçili sekme Tab sırasındadır (roving tabindex); panel odaklanabilir.
  */
-export function Tabs({ label, items, value, defaultValue, onChange, keepMounted = false, className }: TabsProps) {
+export function Tabs({
+  label,
+  items,
+  value,
+  defaultValue,
+  onChange,
+  keepMounted = false,
+  trackTabs = true,
+  trackGroup,
+  className,
+}: TabsProps) {
   const baseId = useId();
   const firstEnabled = items.find((i) => !i.disabled)?.id ?? "";
   const [internal, setInternal] = useState(defaultValue ?? firstEnabled);
   const selected = value ?? internal;
   const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  const prevSelectedRef = useRef(selected);
+
+  useEffect(() => {
+    if (prevSelectedRef.current === selected) return;
+    prevSelectedRef.current = selected;
+    if (!trackTabs || !selected || typeof window === "undefined") return;
+    const base = normalizeAnalyticsPath(trackGroup ?? window.location.pathname);
+    trackPageView(`${base === "/" ? "" : base}/tab/${selected}`);
+  }, [selected, trackTabs, trackGroup]);
 
   const tabId = (id: string) => `${baseId}-tab-${id}`;
   const panelId = (id: string) => `${baseId}-panel-${id}`;

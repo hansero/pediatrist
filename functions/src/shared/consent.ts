@@ -7,14 +7,14 @@
  * Yayından önce kurumun KVKK sorumlusu/hukuk birimi metni onaylamalıdır (REVISION_PLAN F10.2, F9.1).
  * Metin değişirse `version` artırılır; oturum açan her üyeden yeni sürüm için onay istenir (`acceptConsent`, F9.1).
  */
-export const KVKK_NOTICE_VERSION = "1.2";
+export const KVKK_NOTICE_VERSION = "1.3";
 /**
  * Metin kurumun KVKK sorumlusu / hukuk birimi tarafından ONAYLANDI mı? (F9.1). `false` iken `/kvkk` sayfası ve
  * onay ekranı metnin taslak olduğunu açıkça söyler. Onay METNE verilir: metin değişirse sürüm artırılır ve bu
  * değer yeniden `false` yapılır. Yalnızca yazılı onay alındıktan sonra `true` yapın (DEPLOY kontrol listesi).
  */
 export const KVKK_NOTICE_APPROVED: boolean = false;
-export const KVKK_NOTICE_EFFECTIVE_DATE = "2026-11-14";
+export const KVKK_NOTICE_EFFECTIVE_DATE = "2026-12-20";
 
 export interface NoticeSection {
   heading: string;
@@ -31,6 +31,7 @@ export const KVKK_NOTICE_SECTIONS: NoticeSection[] = [
       "Hesap güvenliği: şifre (yalnızca kimlik doğrulama hizmetinde, geri döndürülemez biçimde), iki aşamalı doğrulama kaydı, oturum zamanları.",
       "Eğitim kayıtları: ders yoklama kayıtları (zaman, yöntem, mazeret notu), sınav girişimleri, yanıtları ve puanları, eğitim materyali okuma ilerlemesi.",
       "Güvenlik kayıtları: yetki değişiklikleri ve güvenlikle ilgili işlemlerin denetim kayıtları.",
+      "Kullanım ölçümü (etkinleştirildiğinde): ad-soyad, hasta verisi veya kullanıcı kimliği içermeyen sayfa/alt ekran görüntüleme verileri ile teknik kurulum kimliği ve analitik çerez (reklam ve kişiselleştirme kapalıdır).",
     ],
   },
   {
@@ -40,6 +41,7 @@ export const KVKK_NOTICE_SECTIONS: NoticeSection[] = [
       "ders katılımının doğrulanması ve raporlanması,",
       "çevrimiçi sınavların uygulanması, değerlendirilmesi ve kişisel gelişimin izlenmesi,",
       "eğitim materyallerinin paylaşılması ve okunma takibi,",
+      "eğitim modüllerinin kullanım yoğunluğunu ölçerek platformun geliştirilmesi,",
       "bilgi güvenliğinin sağlanması ve yetkisiz erişimin önlenmesi.",
     ],
   },
@@ -52,7 +54,7 @@ export const KVKK_NOTICE_SECTIONS: NoticeSection[] = [
   {
     heading: "Aktarım",
     paragraphs: [
-      "Veriler platformun barındırıldığı bulut hizmet sağlayıcısının (Google Cloud / Firebase) Avrupa Birliği'ndeki veri merkezlerinde (europe-west1) saklanır. Kimlik doğrulama hizmeti nedeniyle verilerin yurt dışında işlenmesi söz konusudur; bu aktarım KVKK md. 9'da öngörülen güvencelere dayanılarak yapılır. Veriler bunun dışında üçüncü kişilere aktarılmaz; kanunen yetkili kurumların talebi saklıdır.",
+      "Veriler platformun barındırıldığı bulut hizmet sağlayıcısının (Google Cloud / Firebase) Avrupa Birliği'ndeki veri merkezlerinde (europe-west1) saklanır. Kimlik doğrulama hizmeti nedeniyle verilerin yurt dışında işlenmesi söz konusudur; bu aktarım KVKK md. 9'da öngörülen güvencelere dayanılarak yapılır. Analitik ölçüm etkinleştirildiğinde sayfa görüntüleme istatistikleri Google Analytics (Firebase Analytics) aracılığıyla yurt dışında işlenebilir; bu aktarım da KVKK md. 9 güvencelerine dayanır ve reklam amaçlı kullanılmaz. Veriler bunun dışında üçüncü kişilere aktarılmaz; kanunen yetkili kurumların talebi saklıdır.",
     ],
   },
   {

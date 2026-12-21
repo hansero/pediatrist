@@ -8,6 +8,7 @@ import { StatusChip } from "@/components/ui/StatusChip";
 import { Tabs } from "@/components/ui/Tabs";
 import { useToast } from "@/components/ui/Toast";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
+import { trackPageView } from "@/lib/firebase/analytics";
 import { updateCalculatorFavorites } from "@/lib/firebase/callables";
 import {
   PEDIATRIC_CALCULATORS,
@@ -55,17 +56,21 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
       if (matched) {
         setSelectedId(matched.id);
         setCatalogOpen(false);
+        trackPageView(`/calculators/${matched.id}`);
         return;
       }
       // O-04: Masaüstünde (≥ 960px) ilk favoriyi veya ilk aracı aç (katalog kapalı); mobilde liste-önce aç.
       const isDesktop = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 960px)").matches;
       if (isDesktop) {
         const firstFav = favoriteIds.find((id) => getCalculatorById(id));
-        setSelectedId(firstFav ?? PEDIATRIC_CALCULATORS[0].id);
+        const fallbackId = firstFav ?? PEDIATRIC_CALCULATORS[0].id;
+        setSelectedId(fallbackId);
         setCatalogOpen(false);
+        if (param !== null) updateUrlTool(fallbackId);
       } else {
         setSelectedId(null);
         setCatalogOpen(true);
+        if (param !== null) updateUrlTool(null);
       }
     }
 
@@ -84,6 +89,7 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
   }
 
   function selectTool(id: CalculatorId) {
+    if (id !== selectedId) trackPageView(`/calculators/${id}`);
     setSelectedId(id);
     updateUrlTool(id);
     setCatalogOpen(false);
@@ -113,8 +119,9 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
   const selectedTool = selectedId ? (getCalculatorById(selectedId) ?? null) : null;
 
   async function toggleFavorite(toolId: CalculatorId) {
-    const isFav = favoriteIds.includes(toolId);
-    const nextIds = isFav ? favoriteIds.filter((id) => id !== toolId) : [...favoriteIds, toolId];
+    const activeFavs = favoriteIds.filter((id) => Boolean(getCalculatorById(id)));
+    const isFav = activeFavs.includes(toolId);
+    const nextIds = isFav ? activeFavs.filter((id) => id !== toolId) : [...activeFavs, toolId];
     const res = await favAction.run({ favoriteIds: nextIds });
     if (res) {
       toast.show(isFav ? "Favorilerden çıkarıldı." : "Favorilere eklendi.", { tone: "info" });
@@ -255,6 +262,7 @@ function ActiveToolWorkspace({
         label="Hesaplayıcı ekranları"
         value={activeTab}
         onChange={setActiveTab}
+        trackGroup={`/calculators/${tool.id}`}
         keepMounted
         items={[
           {

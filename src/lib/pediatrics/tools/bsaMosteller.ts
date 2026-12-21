@@ -33,11 +33,11 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const bsaMostellerTool: CalculatorDefinition = {
   id: "bsa_mosteller",
-  code: "ANT-02",
+  code: "GEN-02",
   title: "Vücut Yüzey Alanı (VYA) — Mosteller",
   shortTitle: "VYA — Mosteller",
   category: "anthropometry",
-  categoryLabel: "Antropometri",
+  categoryLabel: "Genel",
   summary: "Boy ve vücut ağırlığından Mosteller formülüyle VYA (m²) ve referans VKİ hesabı.",
   keywords: ["vya", "bsa", "mosteller", "boy", "ağırlık", "yüzey alanı", "karekök", "vki", "bmi"],
   inputs,
@@ -52,10 +52,43 @@ export const bsaMostellerTool: CalculatorDefinition = {
   ],
   references: [
     {
-      citation: "Mosteller RD. Simplified calculation of body-surface area. N Engl J Med. 1987;317(17):1098.",
+      citation:
+        "Mosteller, R. D. (1987). Simplified calculation of body-surface area. The New England Journal of Medicine, 317(17), 1098.",
       year: 1987,
       doi: "10.1056/NEJM198710223171717",
       pmid: "3657876",
+    },
+    {
+      citation:
+        "Wu, Q., Zhou, Y., Fan, X., Ma, H., Gu, W., & Sun, F. (2022). Evaluation of nine formulas for estimating the body surface area of children with hematological malignancies. Frontiers in Pediatrics, 10, Article 989049.",
+      year: 2022,
+      doi: "10.3389/fped.2022.989049",
+      pmid: "36160791",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9489993/",
+      urlLabel: "PMC Açık Erişim",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "de Onis, M., Onyango, A. W., Borghi, E., Siyam, A., Nishida, C., & Siekmann, J. (2007). Development of a WHO growth reference for school-aged children and adolescents. Bulletin of the World Health Organization, 85(9), 660–667.",
+      year: 2007,
+      doi: "10.2471/BLT.07.043497",
+      pmid: "18026621",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2636412/",
+      urlLabel: "PMC Açık Erişim",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation: "World Health Organization. (n.d.). Body mass index-for-age (BMI-for-age) [Child growth standards].",
+      url: "https://www.who.int/toolkits/child-growth-standards/standards/body-mass-index-for-age-bmi-for-age",
+      urlLabel: "WHO VKİ-Yaş (0–5 Yaş)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation: "World Health Organization. (n.d.). Obesity and overweight.",
+      url: "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      urlLabel: "WHO VKİ Formülü",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -98,7 +131,6 @@ export const bsaMostellerTool: CalculatorDefinition = {
           sublabel: `Hassas değer: ${bsa3} m²`,
           primary: true,
           tone: "info",
-          copyText: `${bsa2} m²`,
         },
         {
           id: "bmi",
@@ -106,9 +138,9 @@ export const bsaMostellerTool: CalculatorDefinition = {
           valueText: bmiText,
           unit: "kg/m²",
           sublabel: "Çocukta yaş ve cinsiyet persentiliyle yorumlanmalıdır",
-          copyText: `${bmiText} kg/m²`,
         },
       ],
+      sourceNote: "Kaynak: Mosteller (1987)",
       warnings,
       steps: [
         {

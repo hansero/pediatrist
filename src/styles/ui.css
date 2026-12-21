@@ -189,6 +189,33 @@
   border-bottom: none;
 }
 
+.clinical-table tbody tr.ui-row-highlight,
+.clinical-table tbody tr.ui-row-highlight th[scope="row"],
+.clinical-table tbody tr.ui-row-highlight td,
+.clinical-table td.ui-col-highlight,
+.clinical-table th[scope="row"].ui-col-highlight {
+  background: var(--bg-table-highlight);
+  color: var(--text-primary);
+}
+
+.clinical-table tbody tr.ui-row-highlight th[scope="row"],
+.clinical-table thead th.ui-col-highlight {
+  font-weight: 700;
+}
+
+.clinical-table thead th.ui-col-highlight,
+.clinical-table tbody tr.ui-row-highlight td.ui-col-highlight,
+.clinical-table tbody tr.ui-row-highlight th.ui-col-highlight {
+  background: var(--bg-table-highlight-strong);
+  color: var(--text-primary);
+}
+
+.clinical-table tbody tr.ui-row-highlight:hover,
+.clinical-table tbody tr.ui-row-highlight:hover th[scope="row"],
+.clinical-table tbody tr.ui-row-highlight:hover td {
+  background: var(--bg-table-highlight-strong);
+}
+
 .ui-align-end {
   text-align: right;
 }
@@ -1599,6 +1626,52 @@
   gap: var(--space-4);
 }
 
+.calc-form-stack {
+  gap: var(--space-3);
+}
+
+.calc-form-stack .form-group {
+  margin-bottom: 0;
+}
+
+.calc-field-group {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  min-width: 0;
+}
+
+.calc-field-group-legend {
+  padding: 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.calc-field-group-grid {
+  display: grid;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.calc-field-group-grid.cols-2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.calc-field-group-grid.cols-3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+}
+
+.calc-field-group .form-label {
+  font-size: 0.78rem;
+}
+
+.calc-field-group .form-input {
+  padding: 0.45rem 0.6rem;
+}
+
 .calc-compute-stack {
   width: 100%;
   min-width: 0;
@@ -1845,6 +1918,25 @@
 
 .calc-interpretation p {
   margin: 0;
+}
+
+.calc-eval-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calc-source-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.calc-source-note-standalone {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
 }
 
 .calc-interpretation.tone-critical {

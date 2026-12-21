@@ -20,8 +20,8 @@ export interface CalculatorOutputPanelProps {
 }
 
 /**
- * Çıktı Ekranı (F16.3): klinik güvenlik uyarıları, sayısal metrik kartları (`tabular-nums`),
- * döküm tabloları, saf SVG görseller ve 2 düzeyli HBYS kopyalama alanı.
+ * Çıktı Ekranı: klinik güvenlik uyarıları, HBYS / Epikriz özeti (kopyalanabilir),
+ * değerlendirme özeti ve kaynak notu, saf SVG görseller ve vurgulu referans tabloları.
  */
 export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOutputPanelProps) {
   const toast = useToast();
@@ -51,7 +51,6 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
   }
 
   const copySummary = formatClinicalCopySummary(result);
-  const summaryFirst = result.layout === "summary_first";
 
   const metricsBlock =
     result.metrics.length > 0 ? (
@@ -61,13 +60,7 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
             key={metric.id}
             className={cx("calc-metric-card", metric.primary && "primary", metric.tone && `tone-${metric.tone}`)}
           >
-            <div className="calc-metric-top">
-              <span className="calc-metric-label">{metric.label}</span>
-              <Button size="sm" variant="ghost" onClick={() => copyText(metric.copyText, metric.label)}>
-                Kopyala
-                <span className="sr-only"> ({metric.label})</span>
-              </Button>
-            </div>
+            <span className="calc-metric-label">{metric.label}</span>
             <div className="calc-metric-value-row">
               <span className="calc-metric-value mono-num">{metric.valueText}</span>
               {metric.unit && <span className="calc-metric-unit">{metric.unit}</span>}
@@ -78,32 +71,52 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
       </div>
     ) : null;
 
-  const interpretationBlock = result.interpretation ? (
-    <div className={cx("calc-interpretation", result.interpretation.tone && `tone-${result.interpretation.tone}`)}>
-      {result.interpretation.title && <strong>{result.interpretation.title}</strong>}
-      <p>{result.interpretation.text}</p>
-    </div>
-  ) : null;
+  const hasEvalSection = Boolean(
+    result.interpretation || result.sourceNote || metricsBlock || (result.visuals && result.visuals.length > 0)
+  );
 
   const visualsBlock =
     result.visuals && result.visuals.length > 0 ? <CalculatorVisuals visuals={result.visuals} /> : null;
 
-  const tablesBlock = result.tables?.map((table, idx) => (
-    <DataTable
-      key={`${baseId}-tbl-${idx}`}
-      caption={table.caption}
-      columns={table.columns.map((col, cIdx) => ({
-        key: `col-${cIdx}`,
-        header: col,
-        rowHeader: cIdx === 0,
-        align: cIdx === 0 ? "start" : "end",
-        cell: (row: { id: number; cells: string[] }) =>
-          cIdx === 0 ? row.cells[cIdx] : <span className="mono-num">{row.cells[cIdx]}</span>,
-      }))}
-      rows={table.rows.map((cells, id) => ({ id, cells }))}
-      rowKey={(r) => String(r.id)}
-    />
-  ));
+  const evalSection = hasEvalSection ? (
+    <section className="calc-eval-section" aria-label="Değerlendirme özeti ve kaynak notu">
+      {result.interpretation && (
+        <div className={cx("calc-interpretation", result.interpretation.tone && `tone-${result.interpretation.tone}`)}>
+          {result.interpretation.title && <strong>{result.interpretation.title}</strong>}
+          <p>{result.interpretation.text}</p>
+          {result.sourceNote && <p className="calc-source-note">{result.sourceNote}</p>}
+        </div>
+      )}
+      {!result.interpretation && result.sourceNote && (
+        <p className="calc-source-note calc-source-note-standalone">{result.sourceNote}</p>
+      )}
+      {metricsBlock}
+      {visualsBlock}
+    </section>
+  ) : null;
+
+  const tablesBlock = result.tables?.map((table, idx) => {
+    const highlightedRows = new Set(table.highlightRows ?? []);
+    const highlightedCols = new Set(table.highlightColumns ?? []);
+    return (
+      <DataTable
+        key={`${baseId}-tbl-${idx}`}
+        caption={table.caption}
+        columns={table.columns.map((col, cIdx) => ({
+          key: `col-${cIdx}`,
+          header: col,
+          rowHeader: cIdx === 0,
+          align: cIdx === 0 ? "start" : "end",
+          highlight: highlightedCols.has(cIdx),
+          cell: (row: { id: number; cells: string[] }) =>
+            cIdx === 0 ? row.cells[cIdx] : <span className="mono-num">{row.cells[cIdx]}</span>,
+        }))}
+        rows={table.rows.map((cells, id) => ({ id, cells }))}
+        rowKey={(r) => String(r.id)}
+        isRowHighlighted={(_, rowIdx) => highlightedRows.has(rowIdx)}
+      />
+    );
+  });
 
   const copyBox = (
     <section className="calc-copy-box" aria-label="HBYS ve epikriz özeti">
@@ -130,23 +143,9 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
           </div>
         )}
 
-        {summaryFirst ? (
-          <>
-            {copyBox}
-            {metricsBlock}
-            {visualsBlock}
-            {tablesBlock}
-            {interpretationBlock}
-          </>
-        ) : (
-          <>
-            {metricsBlock}
-            {interpretationBlock}
-            {visualsBlock}
-            {tablesBlock}
-            {copyBox}
-          </>
-        )}
+        {copyBox}
+        {evalSection}
+        {tablesBlock}
 
         <p className="calc-disclaimer">{DISCLAIMER}</p>
       </div>

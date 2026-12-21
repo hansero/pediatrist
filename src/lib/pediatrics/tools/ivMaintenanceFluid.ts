@@ -28,13 +28,13 @@ const inputs: CalculatorDefinition["inputs"] = [
     hardMax: 250,
   },
   {
-    kind: "segmented",
+    kind: "select",
     id: "volumeMethod",
     label: "Total hacim yöntemi",
     required: true,
     defaultValue: "holliday_segar",
     options: [
-      { value: "holliday_segar", label: "Holliday-Segar" },
+      { value: "holliday_segar", label: "Holliday-Segar (önerilen)" },
       { value: "bsa", label: "VYA tabanlı" },
       { value: "kg", label: "Kilo tabanlı" },
     ],
@@ -77,7 +77,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     options: MAINTENANCE_SOLUTIONS.map((s) => ({ value: s.id, label: s.label })),
   },
   {
-    kind: "segmented",
+    kind: "select",
     id: "kMode",
     label: "Eklenen potasyum (%7,5 KCl)",
     required: true,
@@ -167,13 +167,14 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Holliday MA, Segar WE. The maintenance need for water in parenteral fluid therapy. Pediatrics. 1957;19(5):823–832.",
+        "Holliday, M. A., & Segar, W. E. (1957). The maintenance need for water in parenteral fluid therapy. Pediatrics, 19(5), 823–832.",
       year: 1957,
+      doi: "10.1542/peds.19.5.823",
       pmid: "13431307",
     },
     {
       citation:
-        "Feld LG, Neuspiel DR, Foster BA, et al. Clinical Practice Guideline: Maintenance Intravenous Fluids in Children. Pediatrics. 2018;142(6):e20183083.",
+        "Feld, L. G., Neuspiel, D. R., Foster, B. A., Leu, M. G., Garber, M. D., Austin, K., Basu, R. K., Conway, E. E., Jr., Fehr, J. J., Hawkins, C., Kaplan, R. L., Rowe, E. V., Waseem, M., Moritz, M. L., & Subcommittee on Fluid and Electrolyte Therapy. (2018). Clinical practice guideline: Maintenance intravenous fluids in children. Pediatrics, 142(6), Article e20183083.",
       year: 2018,
       doi: "10.1542/peds.2018-3083",
       pmid: "30478247",
@@ -182,29 +183,54 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "Costeff H. A simple empirical formula for calculating approximate surface area in children. Arch Dis Child. 1966;41(220):681–683.",
+        "Costeff, H. (1966). A simple empirical formula for calculating approximate surface area in children. Archives of Disease in Childhood, 41(220), 681–683.",
       year: 1966,
       doi: "10.1136/adc.41.220.681",
-      pmid: "5927926",
+      pmid: "5927924",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2019700/",
+      urlLabel: "PMC2019700 (Tam Metin)",
+      accessedDate: "20.12.2026",
     },
     {
       citation:
-        "Royal Children's Hospital (RCH) Clinical Practice Guidelines: Hypokalaemia (IV daily potassium limit).",
+        "Royal Children's Hospital Melbourne. (2026, January). Intravenous fluids [Clinical practice guideline]. (Holliday-Segar 100-50-20 / 4-2-1, 2.400 mL/gün üst sınırı ve izotonik idame önerisi için açık erişimli yardımcı kaynak).",
+      year: 2026,
+      url: "https://www.rch.org.au/clinicalguide/guideline_index/Intravenous_Fluids/",
+      urlLabel: "RCH IV Sıvı",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Royal Children's Hospital Melbourne. (2024, October). Hypokalaemia [Clinical practice guideline]. (IV potasyum sınırları: 2–4 mmol/kg/gün, 0,2 mmol/kg/sa, en fazla 10 mmol/sa, periferik en fazla 40 mmol/L; K⁺ için 1 mmol = 1 mEq).",
+      year: 2024,
       url: "https://www.rch.org.au/clinicalguide/guideline_index/Hypokalaemia/",
       urlLabel: "RCH Kılavuzu",
+      accessedDate: "20.12.2026",
     },
     {
-      citation: "Royal Children's Hospital (RCH) Paediatric Injectable Guidelines: Potassium Chloride.",
+      citation:
+        "Royal Children's Hospital Melbourne. (n.d.). Paediatric injectable guidelines: Potassium chloride [Monograph; abonelik gerektirir].",
+      url: "https://pig.rch.org.au/",
+      urlLabel: "RCH PIG (Abonelik)",
+      accessedDate: "20.12.2026",
     },
     {
-      citation: "USP–NF Monograph: Dextrose (monohidrat / susuz moleküler ağırlık dönüşümü: 180,16 / 198,17).",
+      citation:
+        "United States Pharmacopeia. (n.d.). Dextrose [USP–NF monograph; monohidrat MA 198,17 / susuz MA 180,16 g/mol, dönüşüm katsayısı 180,16 / 198,17].",
       url: "https://doi.usp.org/USPNF/USPNF_M24180_06_01.html",
       urlLabel: "USP–NF",
       accessedDate: "19.12.2026",
     },
     {
       citation:
-        "TİTCK KÜB — POLİFLEKS %5 DEKSTROZ %0,9 SODYUM KLORÜR İ.V. infüzyon için çözelti (Polifarma, Ruhsat 211/6, onay: 14.02.2022; Na 154 mEq/L, susuz dekstroz 50 g/L).",
+        "National Center for Biotechnology Information. (n.d.). PubChem compound summary for CID 22814120, glucose monohydrate (C₆H₁₄O₇; MA 198,17 g/mol; susuz D-glukoz CID 5793: MA 180,16 g/mol). U.S. National Library of Medicine.",
+      url: "https://pubchem.ncbi.nlm.nih.gov/compound/22814120",
+      urlLabel: "PubChem (MW 198,17)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2022). POLİFLEKS %5 DEKSTROZ %0,9 SODYUM KLORÜR İ.V. infüzyon için çözelti [Kısa ürün bilgisi (KÜB)]. Polifarma, Ruhsat 211/6, onay: 14.02.2022 (Na 154 mEq/L, susuz dekstroz 50 g/L).",
       year: 2022,
       url: "https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKS5DEKSTROZ09SODYUMKLORRI.V.NF.NZ.KBTEMZ_f66f2849-371c-4297-825d-bfbd91608ba7.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -212,7 +238,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — BİOFLEKS %5 dekstroz %0,45 sodyum klorür IV infüzyonluk çözelti (Osel, Ruhsat 199/81, onay: 06.05.2026; Na 77 mEq/L, monohidrat dekstroz 50 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2026). BİOFLEKS %5 dekstroz %0,45 sodyum klorür IV infüzyonluk çözelti [Kısa ürün bilgisi (KÜB)]. Osel, Ruhsat 199/81, onay: 06.05.2026 (Na 77 mEq/L, monohidrat dekstroz 50 g/L).",
       year: 2026,
       url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BOFLEKS5dekstroz045sodyumklorrIVinfzyonlukzeltikub_06_05_2026.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -220,7 +246,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — İZOMİX 1/3 %3.33 dekstroz - %0.3 sodyum klorür infüzyon çözeltisi (Osel, Ruhsat 192/79, onay: 01.11.2024; Na 51 mEq/L, monohidrat dekstroz 33,3 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2024). İZOMİX 1/3 %3,33 dekstroz - %0,3 sodyum klorür infüzyon çözeltisi [Kısa ürün bilgisi (KÜB)]. Osel, Ruhsat 192/79, onay: 01.11.2024 (Na 51 mEq/L, monohidrat dekstroz 33,3 g/L).",
       year: 2024,
       url: "https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/ZOMXKB_c2878347-f21d-468a-a5c9-5fda2e4489f7.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -228,7 +254,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — %5 DEKSTROZ %0,2 SODYUM KLORÜR OSEL IV infüzyonluk çözelti (Osel, Ruhsat 192/6, onay: 29.04.2026; Na 34 mEq/L, monohidrat dekstroz 50 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2026). %5 DEKSTROZ %0,2 SODYUM KLORÜR OSEL IV infüzyonluk çözelti [Kısa ürün bilgisi (KÜB)]. Osel, Ruhsat 192/6, onay: 29.04.2026 (Na 34 mEq/L, monohidrat dekstroz 50 g/L).",
       year: 2026,
       url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/5DEKSTROZ02SODYUMKLORROSELIVinfzyonlukzeltikub_30_04_2026.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -236,7 +262,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti (Polifarma, Ruhsat 200/44, onay: 04.10.2019; Na 154 mEq/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2019). POLİFLEKS %0,9 İZOTONİK SODYUM KLORÜR I.V. infüzyon için çözelti [Kısa ürün bilgisi (KÜB)]. Polifarma, Ruhsat 200/44, onay: 04.10.2019 (Na 154 mEq/L).",
       year: 2019,
       url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/uygun-k%C3%BCb.pdf_8ee59987-3d27-4fbe-9681-391a744e0c5e.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -244,7 +270,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — PRO-FLEKS %5 DEKSTROZ ÇÖZELTİSİ (Çetinkaya, Ruhsat 2014/571, onay: 20.02.2024; susuz dekstroz 50 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2024). PRO-FLEKS %5 DEKSTROZ ÇÖZELTİSİ [Kısa ürün bilgisi (KÜB)]. Çetinkaya, Ruhsat 2014/571, onay: 20.02.2024 (susuz dekstroz 50 g/L).",
       year: 2024,
       url: "https://titck.gov.tr/storage/Archive/2024/kubKtAttachments/Ek5TemizProFleks5DekstrozzeltisiKB_ad2cf6a8-d268-4c30-b23c-2afed20b4795.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -252,7 +278,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — Biofleks Ringer Laktat IV İnfüzyonluk Çözelti (Osel, Ruhsat 199/98, onay: 15.05.2026; Na 130 mEq/L, K 4 mEq/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2026). Biofleks Ringer Laktat IV infüzyonluk çözelti [Kısa ürün bilgisi (KÜB)]. Osel, Ruhsat 199/98, onay: 15.05.2026 (Na 130 mEq/L, K 4 mEq/L).",
       year: 2026,
       url: "https://titck.gov.tr/storage/Archive/2026/kubKtAttachments/BiofleksRingerLaktatIVKBONAY_18_05_2026.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -260,7 +286,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — ISOLYTE®-P %5 DEKSTROZLU PEDİYATRİK İDAME SOLÜSYONU (Eczacıbaşı Baxter, Ruhsat 157/98, onay: 16.05.2011; Na 25 mEq/L, K 20 mEq/L, monohidrat dekstroz 50 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2011). ISOLYTE-P %5 dekstrozlu pediyatrik idame solüsyonu [Kısa ürün bilgisi (KÜB)]. Eczacıbaşı Baxter, Ruhsat 157/98, onay: 16.05.2011 (Na 25 mEq/L, K 20 mEq/L, monohidrat dekstroz 50 g/L).",
       year: 2011,
       url: "https://titck.gov.tr/storage/kubKtAttachments/048664cb86870.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -268,7 +294,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — POLİFLEKS İZOLEN-P %5 dekstrozlu elektrolit I.V. infüzyon için çözelti (Polifarma, Ruhsat 208/100, onay: 14.02.2022; üretici farkı: Na 25 mEq/L, K 20,5 mEq/L, susuz dekstroz 50 g/L).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2022). POLİFLEKS İZOLEN-P %5 dekstrozlu elektrolit I.V. infüzyon için çözelti [Kısa ürün bilgisi (KÜB)]. Polifarma, Ruhsat 208/100, onay: 14.02.2022 (üretici farkı: Na 25 mEq/L, K 20,5 mEq/L, susuz dekstroz 50 g/L).",
       year: 2022,
       url: "https://titck.gov.tr/storage/Archive/2022/kubKtAttachments/POLFLEKSZOLENP5DEKSTROZLUELEKTROLTI.V.NF.NZ.KBTEMZ_03f89765-d71a-4a3c-8e54-c0e9c3bdda9a.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -276,7 +302,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — POLİFLEKS İZOLEN-S pH 7.4 elektrolit içeren I.V. infüzyon için çözelti (Polifarma, Ruhsat 233/19, onay: 11.01.2023; Na 141 mEq/L, K 5 mEq/L — ISOLYTE-S pH 7,4 Ruhsat 159/51 ile aynı iyon değerleri).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2023). POLİFLEKS İZOLEN-S pH 7,4 elektrolit içeren I.V. infüzyon için çözelti [Kısa ürün bilgisi (KÜB)]. Polifarma, Ruhsat 233/19, onay: 11.01.2023 (Na 141 mEq/L, K 5 mEq/L; ISOLYTE-S pH 7,4 Ruhsat 159/51 ile aynı iyon değerleri).",
       year: 2023,
       url: "https://titck.gov.tr/storage/Archive/2023/kubKtAttachments/POLFLEKSZOLENSKB_f27bb308-8479-4ced-883e-d959e2fb0a65.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -284,7 +310,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     },
     {
       citation:
-        "TİTCK KÜB — POTASYUM KLORÜR 75 mg/1 ml enjeksiyonluk çözelti (Drogsan, Ruhsat 161/87, onay: 06.12.2019; 10 mL = 0,75 g KCl = 10 mEq K⁺, 1 mEq/mL).",
+        "Türkiye İlaç ve Tıbbi Cihaz Kurumu. (2019). POTASYUM KLORÜR 75 mg/1 mL enjeksiyonluk çözelti [Kısa ürün bilgisi (KÜB)]. Drogsan, Ruhsat 161/87, onay: 06.12.2019 (10 mL = 0,75 g KCl = 10 mEq K⁺; 1 mEq/mL).",
       year: 2019,
       url: "https://titck.gov.tr/storage/Archive/2019/kubKtAttachments/Potasyum%20Klor%C3%BCr%2075%20mg1%20ml%20enjeksiyonluk%20%C3%A7%C3%B6zelti%20-k%C3%BCb.pdf_bab43ee6-8b24-4632-99c5-4b308b9aefb5.pdf",
       urlLabel: "TİTCK KÜB (PDF)",
@@ -594,7 +620,6 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
       : "28 gün altı yenidoğanlarda ağırlıktan bağımsız olarak uygulanmaz; yenidoğan sıvı protokolü esas alınmalıdır.";
 
     return {
-      layout: "summary_first",
       metrics: [
         {
           id: "dailyMl",
@@ -604,7 +629,6 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
           sublabel: methodLabel,
           primary: true,
           tone: "info",
-          copyText: `${dailyText} mL/24 sa`,
         },
         {
           id: "hourlyMl",
@@ -613,7 +637,6 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
           unit: "mL/sa",
           sublabel: hourlySublabel,
           primary: true,
-          copyText: `${hourlyText} mL/sa`,
         },
       ],
       interpretation: {
@@ -621,6 +644,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
         text: interpretationNote,
         tone: "info",
       },
+      sourceNote: "Kaynak: Holliday-Segar (1957) · AAP (2018) · RCH / TİTCK KÜB",
       tables,
       warnings,
       steps,

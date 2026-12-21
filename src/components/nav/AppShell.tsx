@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/ui/Drawer";
 import { useAsyncAction } from "@/hooks/useAsyncAction";
 import type { ClinicMemberSession } from "@/lib/auth/types";
+import { trackPageView } from "@/lib/firebase/analytics";
 import { isActivePath, SECURITY_PAGE, visibleNavItems } from "./navItems";
 
 interface AppShellProps {
@@ -122,6 +123,10 @@ export function AppShell({ session, onSignOut, children }: AppShellProps) {
 
   useEffect(() => {
     setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (pathname) trackPageView(pathname);
   }, [pathname]);
 
   useEffect(() => {

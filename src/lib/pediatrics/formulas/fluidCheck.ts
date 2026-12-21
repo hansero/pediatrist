@@ -7,6 +7,15 @@ export const FLUID_CHECK_MAX_DAILY_ML = 4000;
 export const FLUID_CHECK_MAX_BSA_M2 = 2;
 export const FLUID_CHECK_VOLUME_EPSILON_ML = 0.1;
 export const DEXTROSE_MONOHYDRATE_MW = 198.17;
+/** B. Braun Enjeksiyonluk Potasyum Fosfat (Kaliphos, 20 mL ampul): 1 mL = 1 mmol (1 mEq) K⁺ + 0,6 mmol PO₄. */
+export const KPO4_K_MEQ_PER_ML = 1;
+export const KPO4_PO4_MMOL_PER_ML = 0.6;
+/** RCH Melbourne Hypophosphataemia CPG: pediatrik IV fosfat referans üst sınırları. */
+export const PHOSPHATE_LIMITS = {
+  maxDailyMmolPerKg: 2,
+  maxDailyAbsMmol: 70,
+  maxWeightRateMmolPerKgH: 0.2,
+} as const;
 
 export const NA_REFERENCE_SOLUTIONS: ReadonlyArray<{ label: string; concentrationMeqL: number }> = [
   { label: "SF", concentrationMeqL: 154 },
@@ -33,6 +42,7 @@ export interface FluidCheckInput {
   bicarb42Ml: number;
   bicarb84Ml: number;
   kVolumeMl: number;
+  kpo4Ml?: number;
   dex5Ml: number;
   dex10Ml: number;
   dex20Ml: number;
@@ -57,6 +67,12 @@ export interface PotassiumLimitCheck {
   status: PotassiumLimitStatus;
 }
 
+export interface PhosphateLimitCheck {
+  value: number;
+  limit: number;
+  exceeded: boolean;
+}
+
 export interface FluidCheckOutput {
   rawBsaM2: number;
   effectiveBsaM2: number;
@@ -75,6 +91,8 @@ export interface FluidCheckOutput {
   hco3Meq: number;
   naConcMeqL: number;
   nearestNaRef: NearestNaReference | null;
+  kclKMeq: number;
+  kpo4KMeq: number;
   bagKMeq: number;
   kConcMeqL: number;
   bagKRateAbsMeqH: number;
@@ -86,6 +104,16 @@ export interface FluidCheckOutput {
     daily: PotassiumLimitCheck;
     weightRate: PotassiumLimitCheck;
     absRate: PotassiumLimitCheck;
+  };
+  po4Mmol: number;
+  po4ConcMmolL: number;
+  po4DailyPerKgMmolKgDay: number;
+  po4RatePerKgMmolKgH: number;
+  hasAnyPo4: boolean;
+  po4Limits: {
+    dailyPerKg: PhosphateLimitCheck;
+    dailyAbs: PhosphateLimitCheck;
+    weightRate: PhosphateLimitCheck;
   };
   glucoseG: number;
   dextrosePct: number;
@@ -144,6 +172,7 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     bicarb42Ml,
     bicarb84Ml,
     kVolumeMl,
+    kpo4Ml = 0,
     dex5Ml,
     dex10Ml,
     dex20Ml,
@@ -171,7 +200,7 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
 
   // Hacim ve infüzyon hızı
   const bagVolumeMl =
-    na09Ml + na3Ml + bicarb42Ml + bicarb84Ml + kVolumeMl + dex5Ml + dex10Ml + dex20Ml + dex30Ml + dex50Ml;
+    na09Ml + na3Ml + bicarb42Ml + bicarb84Ml + kVolumeMl + kpo4Ml + dex5Ml + dex10Ml + dex20Ml + dex30Ml + dex50Ml;
   const totalDailyMl = bagVolumeMl + otherFluidsMl;
   const remainingCapMl = Math.max(0, FLUID_CHECK_MAX_DAILY_ML - totalDailyMl);
   const deltaMl = totalDailyMl - targetMl;
@@ -203,15 +232,20 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     };
   }
 
-  // Potasyum ve sabit referans limit kontrolleri
-  const bagKMeq = kVolumeMl * 1;
+  // Potasyum (KCl + KPO₄ birleşik) ve sabit referans limit kontrolleri
+  const kclKMeq = kVolumeMl * 1;
+  const kpo4KMeq = kpo4Ml * KPO4_K_MEQ_PER_ML;
+  const bagKMeq = kclKMeq + kpo4KMeq;
   const kConcMeqL = (bagKMeq * 1000) / bagVolumeMl;
   const bagKRateAbsMeqH = bagKMeq / infusionHours;
   const bagKRatePerKgMeqKgH = bagKRateAbsMeqH / weightKg;
   const bagKDailyPerKgMeqKgDay = bagKMeq / weightKg;
 
   const hasAnyK =
-    kVolumeMl > 0 || (otherKDailyMeq !== null && otherKDailyMeq > 0) || (otherKRateMeqH !== null && otherKRateMeqH > 0);
+    kVolumeMl > 0 ||
+    kpo4Ml > 0 ||
+    (otherKDailyMeq !== null && otherKDailyMeq > 0) ||
+    (otherKRateMeqH !== null && otherKRateMeqH > 0);
   const hasMissingOtherK = otherFluidsMl > 0 && (otherKDailyMeq === null || otherKRateMeqH === null);
 
   const combinedDailyPerKg =
@@ -230,12 +264,37 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     absRate: checkPotassiumLimit(bagKRateAbsMeqH, combinedAbsRate, POTASSIUM_LIMITS.maxAbsRateMeqPerH),
   };
 
-  // Glukoz, GİH ve tahmini ozmolarite (yalnız mayi içi)
+  // Fosfat (Kaliphos: 0,6 mmol PO₄/mL) ve RCH pediatrik IV fosfat referans limitleri
+  const po4Mmol = kpo4Ml * KPO4_PO4_MMOL_PER_ML;
+  const po4ConcMmolL = (po4Mmol * 1000) / bagVolumeMl;
+  const po4DailyPerKgMmolKgDay = po4Mmol / weightKg;
+  const po4RatePerKgMmolKgH = po4Mmol / infusionHours / weightKg;
+  const hasAnyPo4 = kpo4Ml > 0;
+  const po4Limits = {
+    dailyPerKg: {
+      value: po4DailyPerKgMmolKgDay,
+      limit: PHOSPHATE_LIMITS.maxDailyMmolPerKg,
+      exceeded: po4DailyPerKgMmolKgDay > PHOSPHATE_LIMITS.maxDailyMmolPerKg + COMPARE_EPSILON,
+    },
+    dailyAbs: {
+      value: po4Mmol,
+      limit: PHOSPHATE_LIMITS.maxDailyAbsMmol,
+      exceeded: po4Mmol > PHOSPHATE_LIMITS.maxDailyAbsMmol + COMPARE_EPSILON,
+    },
+    weightRate: {
+      value: po4RatePerKgMmolKgH,
+      limit: PHOSPHATE_LIMITS.maxWeightRateMmolPerKgH,
+      exceeded: po4RatePerKgMmolKgH > PHOSPHATE_LIMITS.maxWeightRateMmolPerKgH + COMPARE_EPSILON,
+    },
+  };
+
+  // Glukoz, GİH ve tahmini ozmolarite (yalnız mayi içi; Kaliphos 1,6 mOsm/mL = 1,0 K⁺ + 0,6 PO₄)
   const glucoseG = dex5Ml * 0.05 + dex10Ml * 0.1 + dex20Ml * 0.2 + dex30Ml * 0.3 + dex50Ml * 0.5;
   const dextrosePct = (glucoseG * 100) / bagVolumeMl;
   const infusionGihMgKgMin = (glucoseG * 1000) / (weightKg * infusionHours * 60);
   const avg24hGihMgKgMin = (glucoseG * 1000) / (weightKg * 1440);
-  const osmolarityMosmL = ((2 * (naMeq + bagKMeq) + (glucoseG * 1000) / DEXTROSE_MONOHYDRATE_MW) * 1000) / bagVolumeMl;
+  const osmolarityMosmL =
+    ((2 * (naMeq + kclKMeq) + kpo4KMeq + po4Mmol + (glucoseG * 1000) / DEXTROSE_MONOHYDRATE_MW) * 1000) / bagVolumeMl;
 
   // Damar yolu uyum sınıflaması (en kötü sınıf)
   const dextroseClass: VascularAccessClass =
@@ -266,6 +325,8 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     hco3Meq,
     naConcMeqL,
     nearestNaRef,
+    kclKMeq,
+    kpo4KMeq,
     bagKMeq,
     kConcMeqL,
     bagKRateAbsMeqH,
@@ -274,6 +335,12 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     hasAnyK,
     hasMissingOtherK,
     kLimits,
+    po4Mmol,
+    po4ConcMmolL,
+    po4DailyPerKgMmolKgDay,
+    po4RatePerKgMmolKgH,
+    hasAnyPo4,
+    po4Limits,
     glucoseG,
     dextrosePct,
     infusionGihMgKgMin,

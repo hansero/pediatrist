@@ -8,6 +8,8 @@
   --bg-canvas: hsl(210, 33%, 98%);
   --bg-surface: hsl(0, 0%, 100%);
   --bg-surface-subtle: hsl(210, 28%, 95%);
+  --bg-table-highlight: hsl(212, 32%, 88%);
+  --bg-table-highlight-strong: hsl(212, 36%, 83%);
   --bg-sidebar: hsl(214, 42%, 12%);
   --bg-sidebar-hover: hsl(214, 36%, 18%);
   --bg-sidebar-active: hsl(204, 86%, 36%);

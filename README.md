@@ -18,7 +18,7 @@ materyalleri ve üyelik yönetimi. Arayüz dili Türkçedir.
 | `/attendance` | Ders başlatma, projektör ekranı (30 sn'de değişen kod), canlı liste, mazeret, raporlar ve CSV | Projektördeki kodu elle girerek katılım (varsayılan: 1.–4. yıl asistanlar; Eğitim Sorumlusu üye bazında açıp kapatabilir); kişisel geçmiş |
 | `/quizzes` | CSV ile sınav hazırlama, önizleme, yayınlama/kapatma, görsel yükleme, sonuç analitiği, soru arşivi | Süreli sınav, karne, gelişim grafiği (varsayılan: 1.–4. yıl asistanlar açık, uzman/öğretim üyesi kapalı; dinamik yetkili) |
 | `/materials` | PDF / video / görsel yükleme, hedef kıdem, zorunlu okuma, okunma raporu | Filigranlı görüntüleme, ilerleme takibi, izin varsa indirme |
-| `/calculators` | 11 aktif doğrulanmış pediatri hesaplayıcısı (`Mayi Kontrolü`, `VYA — Haycock`, `CKiD U25 eGFR` dahil; `Girdi → Çıktı` + `Referans`) ve klinik protokol notu | 11 aktif pediatri hesaplayıcısı (yalnızca RAM, HBYS kopyalama, favoriler) ve kurum protokol notları |
+| `/calculators` | 9 aktif doğrulanmış pediatri hesaplayıcısı (`Mayi Kontrolü`, `VYA — Haycock`, `CKiD U25 eGFR` dahil; `Girdi → Çıktı` + `Referans`) ve klinik protokol notu | 9 aktif pediatri hesaplayıcısı (yalnızca RAM, HBYS kopyalama, favoriler) ve kurum protokol notları |
 | `/admin` | Üye onayı, rol/durum/kıdem, üye bazlı panel erişimi, iki aşamalı doğrulama sıfırlama, üye silme, veri dökümü, davetler, denetim kayıtları | — |
 | `/account/*` | İki aşamalı doğrulama, kişisel veri dökümü | Aynı |
 

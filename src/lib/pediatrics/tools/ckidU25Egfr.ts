@@ -132,16 +132,30 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Pierce CB, Muñoz A, Ng DK, Warady BA, Furth SL, Schwartz GJ. Age- and sex-dependent clinical equations to estimate glomerular filtration rates in children and young adults with chronic kidney disease. Kidney Int. 2021;99(4):948–956.",
+        "Pierce, C. B., Muñoz, A., Ng, D. K., Warady, B. A., Furth, S. L., & Schwartz, G. J. (2021). Age- and sex-dependent clinical equations to estimate glomerular filtration rates in children and young adults with chronic kidney disease. Kidney International, 99(4), 948–956.",
       year: 2021,
       doi: "10.1016/j.kint.2020.10.047",
       pmid: "33301749",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9083470/",
+      urlLabel: "PMC Tam Metin (Açık Erişim)",
+      accessedDate: "20.12.2026",
     },
     {
       citation:
-        "KDIGO 2024 Clinical Practice Guideline for the Evaluation and Management of Chronic Kidney Disease. Kidney Int. 2024;105(4S):S117–S314.",
+        "Chronic Kidney Disease in Children (CKiD) Study, Johns Hopkins Bloomberg School of Public Health. (n.d.). CKiD U25 eGFR [Web application].",
+      url: "https://ckid-gfrcalculator.shinyapps.io/eGFR/",
+      urlLabel: "CKiD U25 Resmî Hesaplayıcı",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Kidney Disease: Improving Global Outcomes (KDIGO) CKD Work Group. (2024). KDIGO 2024 clinical practice guideline for the evaluation and management of chronic kidney disease. Kidney International, 105(4S), S117–S314.",
       year: 2024,
       doi: "10.1016/j.kint.2023.10.018",
+      pmid: "38490803",
+      url: "https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf",
+      urlLabel: "KDIGO Kılavuz PDF (Açık Erişim)",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -211,7 +225,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             sublabel: `KDIGO Evre ${kdigo.stage} (${kdigo.label})`,
             primary: true,
             tone: kdigo.tone,
-            copyText: `${primaryText} mL/dk/1,73 m²`,
           },
           {
             id: "kdigoStage",
@@ -219,7 +232,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             valueText: kdigo.stage,
             sublabel: kdigo.label,
             tone: kdigo.tone,
-            copyText: `KDIGO ${kdigo.stage} (${kdigo.label})`,
           },
           {
             id: "egfrCr",
@@ -227,7 +239,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             valueText: egfrCrText,
             unit: "mL/dk/1,73 m²",
             sublabel: `K_kr = ${kCrText}`,
-            copyText: `${egfrCrText} mL/dk/1,73 m²`,
           },
           {
             id: "egfrCys",
@@ -235,7 +246,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             valueText: egfrCysText,
             unit: "mL/dk/1,73 m²",
             sublabel: `K_sis = ${kCysText}`,
-            copyText: `${egfrCysText} mL/dk/1,73 m²`,
           },
         ]
       : [
@@ -247,7 +257,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             sublabel: `KDIGO Evre ${kdigo.stage} (${kdigo.label})`,
             primary: true,
             tone: kdigo.tone,
-            copyText: `${egfrCrText} mL/dk/1,73 m²`,
           },
           {
             id: "kdigoStage",
@@ -255,14 +264,12 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             valueText: kdigo.stage,
             sublabel: kdigo.label,
             tone: kdigo.tone,
-            copyText: `KDIGO ${kdigo.stage} (${kdigo.label})`,
           },
           {
             id: "kCreatinine",
             label: "Katsayı (K_kr)",
             valueText: kCrText,
             sublabel: `${sexLabel}, ${ageText} yaş`,
-            copyText: `K_kr = ${kCrText}`,
           },
           {
             id: "creatinine",
@@ -270,7 +277,6 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
             valueText: crText,
             unit: "mg/dL",
             sublabel: `${formatTrFixed(creatinineMgDl * CREATININE_UMOL_PER_MG_DL, 1)} µmol/L`,
-            copyText: `${crText} mg/dL`,
           },
         ];
 
@@ -325,6 +331,7 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
         text: kdigo.description,
         tone: kdigo.tone,
       },
+      sourceNote: "Kaynak: CKiD U25 (2021) · KDIGO (2024)",
       visuals: [
         {
           kind: "gauge",

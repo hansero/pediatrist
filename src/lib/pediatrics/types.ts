@@ -1,18 +1,18 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Pediatri hesaplama motorunun 11 aktif atomik araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 13 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;
 
-export type CalculatorCategory = "anthropometry" | "fluids" | "nephrology" | "neonatology" | "emergency_scores";
+export type CalculatorCategory = "anthropometry" | "fluids" | "nephrology" | "immunology" | "emergency_scores";
 
 export const CALCULATOR_CATEGORIES: ReadonlyArray<{ id: CalculatorCategory; label: string }> = [
-  { id: "anthropometry", label: "Antropometri" },
+  { id: "anthropometry", label: "Genel" },
   { id: "fluids", label: "Sıvı ve Elektrolit" },
   { id: "nephrology", label: "Nefroloji" },
-  { id: "neonatology", label: "Neonatoloji" },
+  { id: "immunology", label: "İmmünoloji" },
   { id: "emergency_scores", label: "Acil ve Skorlar" },
 ];
 
@@ -34,6 +34,15 @@ export interface SelectOption {
 /** Koşullu alan görünürlüğü: `false` ise alan çizilmez ve doğrulanmaz (kanonik değeri `null`). */
 export type VisibleWhen = (raw: RawInputValues) => boolean;
 
+export interface InputFieldGroup {
+  id: string;
+  label: string;
+  /** Grup içindeki tüm sayısal alanlar aynı tek birimi paylaşıyorsa başlıkta bir kez gösterilir (örn. "mL"). */
+  sharedUnit?: string;
+  /** Grup ızgara sütun hedefi (varsayılan 2). */
+  columns?: 2 | 3;
+}
+
 export type InputFieldDef =
   | {
       kind: "number";
@@ -51,6 +60,7 @@ export type InputFieldDef =
       hardMax?: number;
       integerOnly?: boolean;
       visibleWhen?: VisibleWhen;
+      group?: InputFieldGroup;
     }
   | {
       kind: "select" | "segmented";
@@ -113,13 +123,16 @@ export interface OutputMetric {
   sublabel?: string;
   primary?: boolean;
   tone?: Tone;
-  copyText: string;
 }
 
 export interface OutputTable {
   caption: string;
   columns: string[];
   rows: string[][];
+  /** Hafif koyu tonla vurgulanacak 0-tabanlı satır indeksleri. */
+  highlightRows?: number[];
+  /** Hafif koyu tonla vurgulanacak 0-tabanlı sütun indeksleri. */
+  highlightColumns?: number[];
 }
 
 /**
@@ -149,9 +162,9 @@ export type OutputVisual =
 
 export interface CalculatorResult {
   metrics: OutputMetric[];
-  /** `summary_first`: HBYS özeti en üstte (uyarılardan sonra), yorum/kısıt metni tabloların altında gösterilir. */
-  layout?: "default" | "summary_first";
   interpretation?: { title?: string; text: string; tone?: Tone };
+  /** Değerlendirme özeti altında gösterilecek kısa kaynak notu. */
+  sourceNote?: string;
   tables?: OutputTable[];
   visuals?: OutputVisual[];
   warnings: ClinicalWarning[];

@@ -1,3 +1,7 @@
+/**
+ * ARŞİV (2026-12-20): İleride organize edilecek Yenidoğan Hesaplamaları paneline taşınmak üzere aktif katalogdan çıkarıldı.
+ * Yardımcı formül (calculateCorrectedAge) src/lib/pediatrics/formulas/neonatal.ts içinde korunmaktadır.
+ */
 import { TERM_EQUIVALENT_DAYS, calculateCorrectedAge } from "../formulas/neonatal";
 import type { CalculatorDefinition, ClinicalWarning } from "../types";
 import { diffDaysUtc, formatGaNotation, formatMonthsAndDays, formatWeeksAndDays } from "../units";

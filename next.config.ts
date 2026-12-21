@@ -11,6 +11,9 @@ const securityHeaders = buildSecurityHeaders({
   isDev: process.env.NODE_ENV !== "production",
   useEmulators: process.env.NEXT_PUBLIC_USE_EMULATORS === "true",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  analyticsEnabled:
+    Boolean(process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID?.trim()) &&
+    process.env.NEXT_PUBLIC_USE_EMULATORS !== "true",
 });
 
 const nextConfig: NextConfig = {

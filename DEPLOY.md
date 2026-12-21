@@ -38,7 +38,9 @@ Bu belge canlı (ve staging) ortamın kurulması ve işletilmesi içindir. Yerel
 4. **App Check:** web uygulamasını reCAPTCHA Enterprise sağlayıcısıyla kaydedin; Firestore ve Storage için
    zorlamayı açın. (Cloud Functions tarafında zorlama `ENFORCE_APP_CHECK` parametresiyledir; bölüm 2.)
 5. **Web API anahtarı:** Google Cloud konsolu › Kimlik bilgileri › anahtara HTTP yönlendiren (referrer)
-   kısıtlaması ekleyin (yalnızca uygulamanın alan adı).
+   kısıtlaması ekleyin (yalnızca uygulamanın alan adı: `https://<alan-adı>/*`). Anahtara ayrıca API kısıtlaması
+   ekliyorsanız ve GA4 açıksa **`Firebase Installations API`** (ve isteğe bağlı `Firebase Management API`)
+   izinli listeye eklenmelidir.
 6. **Storage:** varsayılan kovayı oluşturun. Storage kuralları üyeliği Firestore'dan okur; ilk kural
    dağıtımında CLI'nin sorduğu "Storage'ın Firestore'a erişim izni"ni onaylayın.
 7. **Storage CORS** (PDF görüntüleyici dosyayı tarayıcıdan `fetch` ile okur; bu olmadan PDF açılmaz). Şablon
@@ -55,6 +57,18 @@ Bu belge canlı (ve staging) ortamın kurulması ve işletilmesi içindir. Yerel
 
    Doğrulama: `gsutil cors get gs://<kova-adı>` alan adını gösterir;
    `node scripts/verify-staging.mjs --origin https://<alan-adı>` A11 maddesi geçer.
+
+8. **Google Analytics 4 (opsiyonel):** Ekran ve alt-ekran kullanım istatistiklerini açmak için:
+   - Firebase konsolu › Proje ayarları › Web uygulaması: `measurementId` (`G-...`) değerini `.env.local` içine
+     `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=...` olarak yazın (boş bırakılırsa analitik ve ilgili CSP tamamen kapalıdır).
+   - Google Cloud konsolu › API'ler ve hizmetler: **`Firebase Installations API`** etkin olmalıdır
+     (kapalıysa veya API anahtarıyla kısıtlandıysa her sayfada 403 hatası oluşur).
+   - GA4 konsolu › Yönetici › Veri akışları (Web) › **Gelişmiş ölçüm (Enhanced Measurement)**:
+     **tamamen kapatın** (aksi halde `pushState`/`replaceState` üzerinde çift sayım ve `?materyal=`/form sızıntısı olur).
+   - GA4 konsolu › Yönetici › Veri toplama ve değiştirme: **Google Signals** kapalı, **Reklam kişiselleştirme**
+     kapalı, **Veri saklama (Data Retention)** = **2 ay**, **Raporlama kimliği (Reporting Identity)** =
+     **Cihaz tabanlı (Device-based)**.
+   - İlk dağıtım sonrası hastane ağından **GA4 DebugView** ekranında olayların tekil ve temiz düştüğünü doğrulayın.
 
 ### 1.2 Ortam değişkenleri
 
@@ -130,6 +144,9 @@ Manuel duman testi (smoke test):
 - Kısa bir sınav yayınlayıp hekim hesabıyla çözün; karne ve sonuçlar görünüyor.
 - Tarayıcı konsolunda içerik güvenlik politikası (CSP) ihlali yok. Özellikle `www.google.com/recaptcha` isteklerine
   bakın: engellenirse App Check token'ı alınamaz ve bütün işlemler "Uygulama doğrulaması başarısız" ile reddedilir.
+- Analitik (GA4) açıksa: giriş öncesi (`/login`, `/kvkk`) sıfır `_ga` çerezi ve sıfır Google analitik isteği;
+  giriş sonrası DevTools › Network'te `firebaseinstallations.googleapis.com` HTTP 200 (403 yok),
+  `g/collect` HTTP 200/204 ve sıfır CSP ihlali.
 
 Ayrıntılı kabul senaryoları: `docs/revision/REVISION_PLAN.md` §F10.3.
 

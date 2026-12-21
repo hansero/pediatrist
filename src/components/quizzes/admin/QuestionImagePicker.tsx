@@ -46,6 +46,7 @@ export function QuestionImagePicker({
         label="Görsel kaynağı"
         value={tab}
         onChange={(id) => !uploading && setTab(id)}
+        trackTabs={false}
         items={[
           {
             id: "upload",

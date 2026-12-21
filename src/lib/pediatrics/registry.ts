@@ -1,13 +1,15 @@
-import { apgarScoreTool } from "./tools/apgarScore";
 import { bsaCosteffTool } from "./tools/bsaCosteff";
 import { bsaHaycockTool } from "./tools/bsaHaycock";
 import { bsaMostellerTool } from "./tools/bsaMosteller";
 import { ckidU25EgfrTool } from "./tools/ckidU25Egfr";
-import { correctedAgeTool } from "./tools/correctedAge";
 import { fluidCheckTool } from "./tools/fluidCheck";
+import { immunoglobulinsTool } from "./tools/immunoglobulins";
 import { ivMaintenanceFluidTool } from "./tools/ivMaintenanceFluid";
+import { lymphocyteSubsetsTool } from "./tools/lymphocyteSubsets";
+import { pediatricBpTool } from "./tools/pediatricBp";
 import { pediatricGcsTool } from "./tools/pediatricGcs";
 import { schwartzEgfrTool } from "./tools/schwartzEgfr";
+import { vitalSignsTool } from "./tools/vitalSigns";
 import { westleyCroupTool } from "./tools/westleyCroup";
 import {
   PEDIATRIC_CALCULATOR_IDS,
@@ -23,14 +25,16 @@ const TOOLS: Record<PediatricCalculatorId, CalculatorDefinition> = {
   bsa_costeff: bsaCosteffTool,
   bsa_mosteller: bsaMostellerTool,
   bsa_haycock: bsaHaycockTool,
-  corrected_age: correctedAgeTool,
+  vital_signs: vitalSignsTool,
   iv_maintenance_fluid: ivMaintenanceFluidTool,
   fluid_check: fluidCheckTool,
   schwartz_egfr: schwartzEgfrTool,
   ckid_u25_egfr: ckidU25EgfrTool,
+  pediatric_bp: pediatricBpTool,
   pediatric_gcs: pediatricGcsTool,
   westley_croup: westleyCroupTool,
-  apgar_score: apgarScoreTool,
+  immunoglobulins: immunoglobulinsTool,
+  lymphocyte_subsets: lymphocyteSubsetsTool,
 };
 
 /** Aktif pediatri hesaplayıcı kataloğu (`PEDIATRIC_CALCULATOR_IDS` sırasıyla). */

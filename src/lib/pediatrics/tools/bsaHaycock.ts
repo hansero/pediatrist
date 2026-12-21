@@ -33,11 +33,11 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const bsaHaycockTool: CalculatorDefinition = {
   id: "bsa_haycock",
-  code: "ANT-03",
+  code: "GEN-03",
   title: "Vücut Yüzey Alanı (VYA) — Haycock",
   shortTitle: "VYA — Haycock",
   category: "anthropometry",
-  categoryLabel: "Antropometri",
+  categoryLabel: "Genel",
   summary: "Boy ve vücut ağırlığından Haycock (1978) geometrik formülüyle pediatrik VYA (m²) ve referans VKİ hesabı.",
   keywords: ["vya", "bsa", "haycock", "boy", "ağırlık", "yüzey alanı", "kardiyoloji", "ekokardiyografi", "vki", "bmi"],
   inputs,
@@ -53,10 +53,49 @@ export const bsaHaycockTool: CalculatorDefinition = {
   references: [
     {
       citation:
-        "Haycock GB, Schwartz GJ, Wisotsky DH. Geometric method for measuring body surface area: a height-weight formula validated in infants, children, and adults. J Pediatr. 1978;93(1):62–66.",
+        "Haycock, G. B., Schwartz, G. J., & Wisotsky, D. H. (1978). Geometric method for measuring body surface area: A height-weight formula validated in infants, children, and adults. The Journal of Pediatrics, 93(1), 62–66.",
       year: 1978,
       doi: "10.1016/S0022-3476(78)80601-5",
       pmid: "650346",
+    },
+    {
+      citation:
+        "Wu, Q., Zhou, Y., Fan, X., Ma, H., Gu, W., & Sun, F. (2022). Evaluation of nine formulas for estimating the body surface area of children with hematological malignancies. Frontiers in Pediatrics, 10, Article 989049.",
+      year: 2022,
+      doi: "10.3389/fped.2022.989049",
+      pmid: "36160791",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9489993/",
+      urlLabel: "PMC Açık Erişim",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation:
+        "Lopez, L., Colan, S. D., Frommelt, P. C., Ensing, G. J., Kendall, K., Younoszai, A. K., Lai, W. W., & Geva, T. (2010). Recommendations for quantification methods during the performance of a pediatric echocardiogram: A report from the Pediatric Measurements Writing Group of the American Society of Echocardiography Pediatric and Congenital Heart Disease Council. Journal of the American Society of Echocardiography, 23(5), 465–495.",
+      year: 2010,
+      doi: "10.1016/j.echo.2010.03.019",
+      pmid: "20451803",
+    },
+    {
+      citation:
+        "de Onis, M., Onyango, A. W., Borghi, E., Siyam, A., Nishida, C., & Siekmann, J. (2007). Development of a WHO growth reference for school-aged children and adolescents. Bulletin of the World Health Organization, 85(9), 660–667.",
+      year: 2007,
+      doi: "10.2471/BLT.07.043497",
+      pmid: "18026621",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2636412/",
+      urlLabel: "PMC Açık Erişim",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation: "World Health Organization. (n.d.). Body mass index-for-age (BMI-for-age) [Child growth standards].",
+      url: "https://www.who.int/toolkits/child-growth-standards/standards/body-mass-index-for-age-bmi-for-age",
+      urlLabel: "WHO VKİ-Yaş (0–5 Yaş)",
+      accessedDate: "20.12.2026",
+    },
+    {
+      citation: "World Health Organization. (n.d.). Obesity and overweight.",
+      url: "https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight",
+      urlLabel: "WHO VKİ Formülü",
+      accessedDate: "20.12.2026",
     },
   ],
   validate: (raw) => validateInputs(inputs, raw),
@@ -99,7 +138,6 @@ export const bsaHaycockTool: CalculatorDefinition = {
           sublabel: `Hassas değer: ${bsa3} m²`,
           primary: true,
           tone: "info",
-          copyText: `${bsa2} m²`,
         },
         {
           id: "bmi",
@@ -107,9 +145,9 @@ export const bsaHaycockTool: CalculatorDefinition = {
           valueText: bmiText,
           unit: "kg/m²",
           sublabel: "Çocukta yaş ve cinsiyet persentiliyle yorumlanmalıdır",
-          copyText: `${bmiText} kg/m²`,
         },
       ],
+      sourceNote: "Kaynak: Haycock ve ark. (1978)",
       warnings,
       steps: [
         {

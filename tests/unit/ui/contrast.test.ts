@@ -49,6 +49,8 @@ function contrast(fg: string, bg: string): number {
 
 const TEXT: Array<[string, string]> = [
   ["text-primary", "bg-surface"],
+  ["text-primary", "bg-table-highlight"],
+  ["text-primary", "bg-table-highlight-strong"],
   ["text-secondary", "bg-surface"],
   ["text-secondary", "bg-surface-subtle"],
   ["text-muted", "bg-surface"],
