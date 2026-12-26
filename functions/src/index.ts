@@ -31,4 +31,5 @@ export {
 } from "./quizService";
 export { createMaterial, finalizeMaterialUpload, updateMaterial, deleteMaterial } from "./materialsService";
 export { updateCalculatorConfig, updateCalculatorFavorites } from "./calculatorsService";
+export { extractCbcFromImage } from "./cbcImportService";
 export { acceptConsent, deleteMember, exportMemberData } from "./privacyService";

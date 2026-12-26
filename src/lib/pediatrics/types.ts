@@ -1,7 +1,7 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Pediatri hesaplama motorunun 13 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 17 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;
@@ -61,6 +61,8 @@ export type InputFieldDef =
       integerOnly?: boolean;
       visibleWhen?: VisibleWhen;
       group?: InputFieldGroup;
+      /** Grup içinde tam satır kaplar (`grid-column: 1 / -1`). */
+      fullWidth?: boolean;
     }
   | {
       kind: "select" | "segmented";
@@ -158,6 +160,21 @@ export type OutputVisual =
         totalLabel: string;
         segments: Array<{ label: string; value: number; tone: "info" | "warning" | "success" }>;
       }>;
+    }
+  | {
+      kind: "donut";
+      title: string;
+      centerLabel: string;
+      centerSublabel?: string;
+      slices: Array<{
+        id: string;
+        label: string;
+        value: number;
+        pct: number;
+        color: string;
+        detailText: string;
+      }>;
+      note?: string;
     };
 
 export interface CalculatorResult {
@@ -192,6 +209,8 @@ export interface CalculatorDefinition {
   categoryLabel: string;
   summary: string;
   keywords: string[];
+  /** `"wbc_counter"` ise sol panelde etkileşimli hücre sayacı çizilir; varsayılan standart formdur. */
+  inputMode?: "form" | "wbc_counter";
   inputs: InputFieldDef[];
   /** Formülü ve sabitleri açıklar (Referans Ekranı §1). */
   formulaSummary: string[];

@@ -2,14 +2,18 @@ import { bsaCosteffTool } from "./tools/bsaCosteff";
 import { bsaHaycockTool } from "./tools/bsaHaycock";
 import { bsaMostellerTool } from "./tools/bsaMosteller";
 import { ckidU25EgfrTool } from "./tools/ckidU25Egfr";
+import { fluidCalculatorTool } from "./tools/fluidCalculator";
 import { fluidCheckTool } from "./tools/fluidCheck";
 import { immunoglobulinsTool } from "./tools/immunoglobulins";
 import { ivMaintenanceFluidTool } from "./tools/ivMaintenanceFluid";
 import { lymphocyteSubsetsTool } from "./tools/lymphocyteSubsets";
 import { pediatricBpTool } from "./tools/pediatricBp";
+import { pediatricCbcTool } from "./tools/pediatricCbc";
 import { pediatricGcsTool } from "./tools/pediatricGcs";
+import { pediatricReticulocyteTool } from "./tools/pediatricReticulocyte";
 import { schwartzEgfrTool } from "./tools/schwartzEgfr";
 import { vitalSignsTool } from "./tools/vitalSigns";
+import { wbcCounterTool } from "./tools/wbcCounter";
 import { westleyCroupTool } from "./tools/westleyCroup";
 import {
   PEDIATRIC_CALCULATOR_IDS,
@@ -26,8 +30,12 @@ const TOOLS: Record<PediatricCalculatorId, CalculatorDefinition> = {
   bsa_mosteller: bsaMostellerTool,
   bsa_haycock: bsaHaycockTool,
   vital_signs: vitalSignsTool,
+  pediatric_cbc: pediatricCbcTool,
+  pediatric_reticulocyte: pediatricReticulocyteTool,
+  wbc_counter: wbcCounterTool,
   iv_maintenance_fluid: ivMaintenanceFluidTool,
   fluid_check: fluidCheckTool,
+  fluid_calculator: fluidCalculatorTool,
   schwartz_egfr: schwartzEgfrTool,
   ckid_u25_egfr: ckidU25EgfrTool,
   pediatric_bp: pediatricBpTool,

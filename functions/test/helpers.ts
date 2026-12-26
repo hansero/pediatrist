@@ -25,7 +25,9 @@ export async function resetEmulators() {
  * `config/security` dokümanını yazar: belirtilmeyen alanlar emülatör değeridir (`false`), böylece bir test
  * yalnızca sınadığı şartı açar. `null` dokümanı siler (güvenli varsayılan: her şey zorunlu).
  */
-export async function setSecurityConfig(config: { requireMfa?: unknown; requireEmailVerified?: unknown } | null) {
+export async function setSecurityConfig(
+  config: { requireMfa?: unknown; requireEmailVerified?: unknown; enableCloudCbcImport?: unknown } | null
+) {
   const ref = getFirestore().collection("config").doc("security");
   if (config === null) await ref.delete();
   else await ref.set({ requireMfa: false, requireEmailVerified: false, ...config });

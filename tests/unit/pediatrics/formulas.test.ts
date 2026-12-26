@@ -17,6 +17,15 @@ import {
   hollidaySegarMaintenance,
   plan24hHydration,
 } from "@/lib/pediatrics/formulas/fluids";
+import { CALIPER_CBC_2020_PARAMS } from "@/lib/pediatrics/data/caliperCbc2020";
+import { CALIPER_RET_2020_PARAMS } from "@/lib/pediatrics/data/caliperReticulocyte2020";
+import { evaluatePediatricCbc, selectCbcPartition } from "@/lib/pediatrics/formulas/cbc";
+import {
+  evaluatePediatricReticulocyte,
+  hillmanMaturationDays,
+  selectRetPartition,
+} from "@/lib/pediatrics/formulas/reticulocyte";
+import { calculateInverseFluid, type FluidCalculatorInput } from "@/lib/pediatrics/formulas/fluidCalculator";
 import { evaluateFluidCheck } from "@/lib/pediatrics/formulas/fluidCheck";
 import { calculateApgarTotal, calculateCorrectedAge } from "@/lib/pediatrics/formulas/neonatal";
 import { bedsideSchwartzEgfr, ckidU25Egfr, classifyKdigoGfr } from "@/lib/pediatrics/formulas/renal";
@@ -863,5 +872,540 @@ describe("Vital Bulgu Sınırları — PALS 2025 & AAP 2017", () => {
     const f15 = evaluatePediatricVitalLimits({ sex: "female", ...resolveDirectAge(15) });
     expect(f15.isAdolescentBpRule).toBe(true);
     expect(f15.bpP95).toEqual({ tableAge: 15, heightP50Cm: 162.3, sbp95: 126, dbp95: 81 });
+  });
+});
+
+describe("Mayi Hesaplama ters çözücüsü (fluidCalculator.ts)", () => {
+  const baseInput: FluidCalculatorInput = {
+    ageDays: 365 * 2,
+    weightKg: 10,
+    method: "holliday_segar",
+    fluidPerM2: null,
+    fluidPerKg: null,
+    otherFluidsMl: 0,
+    infusionHours: 24,
+    targetGihMgKgMin: 4,
+    targetNaMeqL: 77,
+    na3Policy: "na3_primary",
+    kMode: "none",
+    kMeqPerL: null,
+    kMeqPerKgDay: null,
+    kpo4Mode: "none",
+    kpo4MmolPerKgDay: null,
+    kpo4Ml: null,
+    bicarbForm: "none",
+    bicarbMeq: null,
+    otherKDailyMeq: null,
+    otherKRateMeqH: null,
+  };
+
+  it("referans Mikst Mayi olgusu (20 kg, 1.200 mL, 1/3 SF 51 mEq/L, GİH 6): %3 NaCl bazlı + %10/%20 Dekstroz + Santral", () => {
+    const out = calculateInverseFluid({
+      ...baseInput,
+      weightKg: 20,
+      method: "kg",
+      fluidPerKg: 60,
+      targetNaMeqL: 51,
+      targetGihMgKgMin: 6,
+      na3Policy: "na3_primary",
+    });
+    expect(out.usedNa3).toBe(true);
+    expect(out.components.na09Ml).toBe(0);
+    expect(out.components.na3Ml).toBe(119);
+    expect(out.components.dex10Ml).toBe(433);
+    expect(out.components.dex20Ml).toBe(648);
+    expect(out.components.dex30Ml).toBe(0);
+    expect(out.deviations.dexPairLabel).toBe("%10 + %20 Dekstroz");
+    expect(out.check.bagVolumeMl).toBe(1200);
+    expect(out.check.hasVolumeMismatch).toBe(false);
+    expect(out.check.dextrosePct).toBeCloseTo(14.4, 1);
+    expect(out.check.vascularAccess.dextrose).toBe("central");
+    expect(out.check.naConcMeqL).toBeCloseTo(50.9, 1);
+    expect(out.check.infusionGihMgKgMin).toBeCloseTo(6, 1);
+  });
+
+  it("standart hipotonik (10 kg, 1/2 SF 77 mEq/L, GİH 4): na3_primary vs na09_only, evaluateFluidCheck ile birebir", () => {
+    const out = calculateInverseFluid(baseInput);
+    expect(out.usedNa3).toBe(true);
+    expect(out.components.na09Ml).toBe(0);
+    expect(out.components.na3Ml).toBe(150);
+    expect(out.components.dex5Ml).toBeGreaterThan(0);
+    expect(out.components.dex10Ml).toBeGreaterThan(0);
+    expect(out.components.dex20Ml).toBe(0);
+    expect(out.deviations.dexPairLabel).toBe("%5 + %10 Dekstroz");
+
+    expect(out.check.bagVolumeMl).toBe(1000);
+    expect(out.check.hasVolumeMismatch).toBe(false);
+    expect(out.check.naConcMeqL).toBeCloseTo(77, 1);
+    expect(out.check.infusionGihMgKgMin).toBeCloseTo(4, 1);
+
+    // 500 mL şişe ölçeği toplamı tam 500 mL olmalıdır
+    const bottle500Sum = out.recipeLines.reduce((sum, l) => sum + l.per500Ml, 0);
+    expect(bottle500Sum).toBeCloseTo(500, 6);
+
+    // na09_only modu: %0,9 NaCl + %10/%20 Dekstroz
+    const na09Only = calculateInverseFluid({ ...baseInput, na3Policy: "na09_only" });
+    expect(na09Only.usedNa3).toBe(false);
+    expect(na09Only.components.na3Ml).toBe(0);
+    expect(na09Only.components.na09Ml).toBe(500);
+    expect(na09Only.deviations.dexPairLabel).toBe("%10 + %20 Dekstroz");
+
+    // Doğrudan evaluateFluidCheck ile %100 aynı sonuç
+    const rechecked = evaluateFluidCheck({
+      weightKg: baseInput.weightKg,
+      method: baseInput.method,
+      fluidPerM2: null,
+      fluidPerKg: null,
+      otherFluidsMl: 0,
+      infusionHours: 24,
+      ...out.components,
+      otherKDailyMeq: null,
+      otherKRateMeqH: null,
+    });
+    expect(rechecked).toEqual(out.check);
+  });
+
+  it("izotonik SF 154 mEq/L + GİH 3,5: na3_primary ile %5+%10 D yeter, na09_only modda sapma uyarısı verir", () => {
+    const primaryOut = calculateInverseFluid({ ...baseInput, targetNaMeqL: 154, targetGihMgKgMin: 3.5 });
+    expect(primaryOut.usedNa3).toBe(true);
+    expect(primaryOut.components.na09Ml).toBe(0);
+    expect(primaryOut.components.na3Ml).toBe(300);
+    expect(primaryOut.deviations.dexPairLabel).toBe("%5 + %10 Dekstroz");
+    expect(primaryOut.components.dex50Ml).toBe(0);
+    expect(primaryOut.check.bagVolumeMl).toBe(1000);
+    expect(primaryOut.check.naConcMeqL).toBeCloseTo(154, 0);
+    expect(primaryOut.check.infusionGihMgKgMin).toBeCloseTo(3.5, 1);
+    expect(primaryOut.deviations.na3DisabledShortfall).toBe(false);
+
+    const na09OnlyOut = calculateInverseFluid({
+      ...baseInput,
+      targetNaMeqL: 154,
+      targetGihMgKgMin: 3.5,
+      na3Policy: "na09_only",
+    });
+    expect(na09OnlyOut.usedNa3).toBe(false);
+    expect(na09OnlyOut.components.na3Ml).toBe(0);
+    expect(na09OnlyOut.deviations.na3DisabledShortfall).toBe(true);
+    expect(na09OnlyOut.check.infusionGihMgKgMin).toBeCloseTo(3.5, 1);
+    expect(na09OnlyOut.check.naConcMeqL).toBeLessThan(154);
+
+    // Çok düşük GİH dengeleme olgusu (10 kg, 1.000 mL, SF 154, GİH 2): %3 NaCl + %0,9 NaCl + %5 D
+    const floorBalanced = calculateInverseFluid({
+      ...baseInput,
+      targetNaMeqL: 154,
+      targetGihMgKgMin: 2,
+    });
+    expect(floorBalanced.deviations.dextroseFloorReached).toBe(false);
+    expect(floorBalanced.components.na3Ml).toBeGreaterThan(0);
+    expect(floorBalanced.components.na09Ml).toBeGreaterThan(0);
+    expect(floorBalanced.components.dex5Ml).toBeGreaterThan(0);
+    expect(floorBalanced.check.naConcMeqL).toBeCloseTo(154, 0);
+    expect(floorBalanced.check.infusionGihMgKgMin).toBeCloseTo(2, 1);
+    expect(floorBalanced.check.bagVolumeMl).toBe(1000);
+  });
+
+  it("NaHCO₃ Na katkısını otomatik düşer; hedef Na'yı aşarsa ek NaCl 0 mL olur", () => {
+    const bicarb84 = calculateInverseFluid({
+      ...baseInput,
+      bicarbForm: "bicarb_84",
+      bicarbMeq: 20,
+    });
+    expect(bicarb84.components.bicarb84Ml).toBe(20);
+    expect(bicarb84.bicarbNaMeq).toBe(20);
+    expect(bicarb84.netNaMeqNeeded).toBeCloseTo(57, 2);
+    expect(bicarb84.check.naConcMeqL).toBeCloseTo(77, 0);
+    expect(bicarb84.check.bagVolumeMl).toBe(1000);
+    expect(bicarb84.deviations.bicarbExceedsTargetNa).toBe(false);
+
+    const bicarbExceeds = calculateInverseFluid({
+      ...baseInput,
+      targetNaMeqL: 34,
+      bicarbForm: "bicarb_42",
+      bicarbMeq: 50,
+    });
+    expect(bicarbExceeds.components.bicarb42Ml).toBe(100);
+    expect(bicarbExceeds.components.na09Ml).toBe(0);
+    expect(bicarbExceeds.components.na3Ml).toBe(0);
+    expect(bicarbExceeds.deviations.bicarbExceedsTargetNa).toBe(true);
+    expect(bicarbExceeds.check.bagVolumeMl).toBe(1000);
+  });
+
+  it("KCl + KPO₄ birlikte girildiğinde çift K kaynağı bayrağı ve limit denetimleri çalışır", () => {
+    const out = calculateInverseFluid({
+      ...baseInput,
+      kMode: "meq_kg_day",
+      kMeqPerKgDay: 2,
+      kpo4Mode: "mmol_kg_day",
+      kpo4MmolPerKgDay: 0.6,
+    });
+    expect(out.hasDoubleKSource).toBe(true);
+    expect(out.components.kVolumeMl).toBe(20);
+    expect(out.components.kpo4Ml).toBe(10);
+    expect(out.check.bagKMeq).toBe(30);
+    expect(out.check.po4Mmol).toBeCloseTo(6, 4);
+    expect(out.check.kLimits.daily.status).toBe("within");
+    expect(out.check.po4Limits.dailyPerKg.exceeded).toBe(false);
+    expect(out.check.bagVolumeMl).toBe(1000);
+
+    const highK = calculateInverseFluid({ ...baseInput, kMode: "meq_l", kMeqPerL: 50 });
+    expect(highK.check.kLimits.daily.status).toBe("exceeded");
+    expect(highK.check.vascularAccess.potassium).toBe("central");
+
+    const kpo4MlDirect = calculateInverseFluid({ ...baseInput, kpo4Mode: "ml", kpo4Ml: 15 });
+    expect(kpo4MlDirect.components.kpo4Ml).toBe(15);
+    expect(kpo4MlDirect.check.po4Mmol).toBeCloseTo(9, 4);
+  });
+
+  it("uç durumlar: GİH=0 (SF vs 1/2 SF), %5 D tabanı, %50 D tavanı ve ayrı sıvı düşümü", () => {
+    // GİH = 0 + SF 154 → saf %0,9 NaCl, sapma yok
+    const zeroGihSf = calculateInverseFluid({ ...baseInput, targetGihMgKgMin: 0, targetNaMeqL: 154 });
+    expect(zeroGihSf.components.na09Ml).toBe(1000);
+    expect(zeroGihSf.deviations.sterileWaterUnavailableForZeroGih).toBe(false);
+    expect(zeroGihSf.check.glucoseG).toBe(0);
+
+    // GİH = 0 + 1/2 SF → steril su yok sapması
+    const zeroGihHalf = calculateInverseFluid({ ...baseInput, targetGihMgKgMin: 0, targetNaMeqL: 77 });
+    expect(zeroGihHalf.components.na09Ml).toBe(1000);
+    expect(zeroGihHalf.deviations.sterileWaterUnavailableForZeroGih).toBe(true);
+
+    // Çok düşük GİH → %5 D alt tabanı
+    const lowGih = calculateInverseFluid({ ...baseInput, targetGihMgKgMin: 0.5, targetNaMeqL: 77 });
+    expect(lowGih.deviations.dextroseFloorReached).toBe(true);
+    expect(lowGih.components.dex5Ml).toBeGreaterThan(0);
+
+    // Aşırı yüksek GİH → %50 D tavanı ve fiziksel kapasite uyarısı
+    const highGih = calculateInverseFluid({ ...baseInput, targetGihMgKgMin: 20, targetNaMeqL: 77, infusionHours: 8 });
+    // 20 kg (1.500 mL), 24 sa, GİH 20 → 576 g glukoz (1.152 mL %50 D) + kalan 348 mL %3 NaCl = 178,5 mEq < 231 mEq
+    const extremeGih = calculateInverseFluid({
+      ...baseInput,
+      weightKg: 20,
+      targetGihMgKgMin: 20,
+      targetNaMeqL: 154,
+      infusionHours: 24,
+    });
+    expect(highGih.check.bagVolumeMl).toBe(1000);
+    expect(extremeGih.check.bagVolumeMl).toBe(1500);
+    expect(extremeGih.deviations.physicalCapacityShortfall).toBe(true);
+
+    const impossibleGih = calculateInverseFluid({
+      ...baseInput,
+      weightKg: 30,
+      method: "kg",
+      fluidPerKg: 30,
+      targetGihMgKgMin: 18,
+      targetNaMeqL: 77,
+    });
+    expect(impossibleGih.deviations.dextroseCeilingReached).toBe(true);
+    expect(impossibleGih.components.dex50Ml).toBe(900);
+
+    // Ayrı sıvı düşümü: hedef 1.000 mL - 200 mL = 800 mL mayi
+    const withOther = calculateInverseFluid({ ...baseInput, otherFluidsMl: 200 });
+    expect(withOther.targetBagVolumeMl).toBe(800);
+    expect(withOther.check.bagVolumeMl).toBe(800);
+    expect(withOther.check.totalDailyMl).toBe(1000);
+  });
+});
+
+describe("Tam Kan Sayımı (CBC) — CALIPER 2020 (cbc.ts)", () => {
+  it("21 parametrenin tamamında Erkek ve Kız için 0–<21 yaş kesintisiz ve çakışmasız kapsama vardır", () => {
+    expect(CALIPER_CBC_2020_PARAMS).toHaveLength(21);
+    for (const param of CALIPER_CBC_2020_PARAMS) {
+      for (const sex of ["male", "female"] as const) {
+        const parts = param[sex];
+        expect(parts.length).toBeGreaterThanOrEqual(1);
+        expect(parts[0].minYears).toBe(0);
+        expect(parts[parts.length - 1].maxYearsExclusive).toBe(21);
+        for (let i = 0; i < parts.length; i += 1) {
+          expect(parts[i].low).toBeLessThan(parts[i].high);
+          if (i > 0) {
+            expect(parts[i].minYears).toBe(parts[i - 1].maxYearsExclusive);
+          }
+        }
+      }
+      expect(selectCbcPartition(param, "male", 21)).toBeNull();
+      expect(selectCbcPartition(param, "female", -0.1)).toBeNull();
+    }
+  });
+
+  it("Tablo 1 nokta kontrolleri (0,5 yaş, 2 yaş, 8 yaş, 16 yaş E vs K)", () => {
+    const m05 = evaluatePediatricCbc({ sex: "male", ageYearsDecimal: 0.5, totalDays: 182, values: {} });
+    expect(m05.byId.get("hb")!.partition).toMatchObject({ low: 9.3, high: 13.4 });
+    expect(m05.byId.get("plt")!.partition).toMatchObject({ low: 287, high: 589 });
+    expect(m05.byId.get("neutAbs")!.partition).toMatchObject({ low: 0.9, high: 4.6 });
+
+    const f2 = evaluatePediatricCbc({ sex: "female", ageYearsDecimal: 2, totalDays: 730, values: {} });
+    expect(f2.byId.get("hb")!.partition).toMatchObject({ low: 9.9, high: 13.4 });
+    expect(f2.byId.get("lymphPct")!.partition).toMatchObject({ low: 20.7, high: 72.3, minMaxMethod: true });
+
+    const m8 = evaluatePediatricCbc({ sex: "male", ageYearsDecimal: 8, totalDays: 2922, values: {} });
+    const f8 = evaluatePediatricCbc({ sex: "female", ageYearsDecimal: 8, totalDays: 2922, values: {} });
+    expect(m8.byId.get("hb")!.partition).toMatchObject({ low: 11.4, high: 14.1 });
+    expect(m8.byId.get("rbc")!.partition).toMatchObject({ low: 4.1, high: 5.08 });
+    expect(f8.byId.get("rbc")!.partition).toMatchObject({ low: 3.94, high: 4.97 });
+
+    const m16 = evaluatePediatricCbc({ sex: "male", ageYearsDecimal: 16, totalDays: 5844, values: {} });
+    const f16 = evaluatePediatricCbc({ sex: "female", ageYearsDecimal: 16, totalDays: 5844, values: {} });
+    expect(m16.byId.get("hb")!.partition).toMatchObject({ low: 12.9, high: 16.5, sexSpecific: true });
+    expect(f16.byId.get("hb")!.partition).toMatchObject({ low: 11.3, high: 14.9, sexSpecific: true });
+    expect(m16.byId.get("hct")!.partition).toMatchObject({ low: 38.8, high: 48.2, sexSpecific: true });
+    expect(f16.byId.get("hct")!.partition).toMatchObject({ low: 34.4, high: 43.7, sexSpecific: true });
+    expect(m16.byId.get("neutPct")!.partition).toMatchObject({ low: 41.3, high: 76.1, sexSpecific: true });
+    expect(f16.byId.get("neutPct")!.partition).toMatchObject({ low: 42.8, high: 75.1, sexSpecific: true });
+    expect(m16.byId.get("monoPct")!.partition).toMatchObject({ low: 1.0, high: 11.4, sexSpecific: true });
+    expect(f16.byId.get("monoPct")!.partition).toMatchObject({ low: 4.1, high: 12.9, sexSpecific: true });
+  });
+
+  it("klinik patern bayrakları: pansitopeni, anemi+PLT, mikrositik+trombositoz, ağır nötropeni, yalancı sonuçlar ve demir tarama eşiği", () => {
+    const pancytopenia = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 6,
+      totalDays: 2191,
+      values: { hb: 6.5, mcv: 82, plt: 40, wbc: 2.1, neutAbs: 0.3 },
+    });
+    expect(pancytopenia.flags.pancytopenia).toBe(true);
+    expect(pancytopenia.flags.anemiaWithLowPlt).toBe(false);
+    expect(pancytopenia.flags.anemiaType).toBe("normocytic");
+    expect(pancytopenia.flags.severeAnemia).toBe(true);
+    expect(pancytopenia.flags.severeThrombocytopenia).toBe(true);
+    expect(pancytopenia.flags.severeNeutropenia).toBe(true);
+
+    const anemiaLowPlt = evaluatePediatricCbc({
+      sex: "female",
+      ageYearsDecimal: 6,
+      totalDays: 2191,
+      values: { hb: 9.0, plt: 120, wbc: 8.0 },
+    });
+    expect(anemiaLowPlt.flags.pancytopenia).toBe(false);
+    expect(anemiaLowPlt.flags.anemiaWithLowPlt).toBe(true);
+
+    const microHighPlt = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 5,
+      totalDays: 1826,
+      values: { hb: 9.5, mcv: 68, plt: 550, wbc: 15.0 },
+    });
+    expect(microHighPlt.flags.anemiaType).toBe("microcytic");
+    expect(microHighPlt.flags.anemiaWithHighPlt).toBe(true);
+    expect(microHighPlt.flags.anemiaWithHighWbc).toBe(true);
+
+    const spurious = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { hb: 13.0, plt: 100, mchc: 36.5, wbc: 7.0 },
+    });
+    expect(spurious.flags.isolatedThrombocytopenia).toBe(true);
+    expect(spurious.flags.highMchc).toBe(true);
+
+    const ironGap = evaluatePediatricCbc({
+      sex: "female",
+      ageYearsDecimal: 2,
+      totalDays: 730,
+      values: { hb: 10.4 },
+    });
+    expect(ironGap.byId.get("hb")!.status).toBe("normal");
+    expect(ironGap.flags.ironScreeningGap).toBe(true);
+
+    const diffMismatch = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { neutPct: 50, lymphPct: 30, monoPct: 5, eosPct: 2, basoPct: 1 },
+    });
+    expect(diffMismatch.flags.diffPctSum).toBe(88);
+    expect(diffMismatch.flags.diffPctSumMismatch).toBe(true);
+  });
+
+  it("veri kalitesi tutarlılık kontrolleri: # ve % vs WBC, alt grup # > WBC ve 5 alt grup mutlak toplamı", () => {
+    // Kullanıcı olgusu: WBC 3.000 /µL (3,0), Nötrofil %50, girilen Nötrofil # 100 /µL (0,1)
+    const neutMismatch = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { wbc: 3.0, neutPct: 50, neutAbs: 0.1 },
+    });
+    expect(neutMismatch.flags.absPctMismatches).toHaveLength(1);
+    expect(neutMismatch.flags.absPctMismatches[0]).toMatchObject({
+      label: "Nötrofil",
+      absId: "neutAbs",
+      pctId: "neutPct",
+      enteredAbs: 0.1,
+      pct: 50,
+    });
+    expect(neutMismatch.flags.absPctMismatches[0].expectedAbs).toBeCloseTo(1.5, 4);
+
+    // Gerçek laboratuvar yuvarlamasında (bazofil %0,8 × 7,2 = 0,058 vs girilen 0,1) yalancı alarm YOK
+    const labRounding = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { wbc: 7.2, basoPct: 0.8, basoAbs: 0.1 },
+    });
+    expect(labRounding.flags.absPctMismatches).toHaveLength(0);
+
+    // Alt grup # > WBC (% boş bırakılmış)
+    const exceedsWbc = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { wbc: 3.0, neutAbs: 4.5 },
+    });
+    expect(exceedsWbc.flags.absPctMismatches).toHaveLength(0);
+    expect(exceedsWbc.flags.absExceedsWbc).toHaveLength(1);
+    expect(exceedsWbc.flags.absExceedsWbc[0]).toMatchObject({ label: "Nötrofil", absId: "neutAbs", enteredAbs: 4.5 });
+
+    // 5 mutlak toplamı WBC üstünde ("above") ve altında ("below")
+    const absAbove = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { wbc: 5.0, neutAbs: 3.0, lymphAbs: 2.5, monoAbs: 0.6, eosAbs: 0.2, basoAbs: 0.1 },
+    });
+    expect(absAbove.flags.diffAbsSum).toBeCloseTo(6.4, 4);
+    expect(absAbove.flags.diffAbsSumStatus).toBe("above");
+
+    const absBelow = evaluatePediatricCbc({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      values: { wbc: 10.0, neutAbs: 3.0, lymphAbs: 2.0, monoAbs: 0.5, eosAbs: 0.2, basoAbs: 0.1 },
+    });
+    expect(absBelow.flags.diffAbsSum).toBeCloseTo(5.8, 4);
+    expect(absBelow.flags.diffAbsSumStatus).toBe("below");
+  });
+});
+
+describe("Retikülosit Değerlendirme — CALIPER 2020 (reticulocyte.ts)", () => {
+  it("4 IVD retikülosit parametresi 0–<21 yaş kesintisiz ve çakışmasızdır", () => {
+    expect(CALIPER_RET_2020_PARAMS).toHaveLength(4);
+    for (const param of CALIPER_RET_2020_PARAMS) {
+      expect(param.partitions[0].minYears).toBe(0);
+      expect(param.partitions[param.partitions.length - 1].maxYearsExclusive).toBe(21);
+      for (let i = 0; i < param.partitions.length; i += 1) {
+        expect(param.partitions[i].low).toBeLessThan(param.partitions[i].high);
+        if (i > 0) expect(param.partitions[i].minYears).toBe(param.partitions[i - 1].maxYearsExclusive);
+      }
+      expect(selectRetPartition(param, 21)).toBeNull();
+      expect(selectRetPartition(param, -0.1)).toBeNull();
+    }
+  });
+
+  it("Tablo 1 nokta testleri (MRV 6 kırılım, IRF 3 kırılım, Ret % 2 kırılım, Ret # 1 kırılım)", () => {
+    const a05 = evaluatePediatricReticulocyte({
+      sex: "male",
+      ageYearsDecimal: 0.5,
+      totalDays: 182,
+      retPct: null,
+      retAbs: null,
+      mrv: null,
+      irf: null,
+      hctPct: null,
+      rbc: null,
+    });
+    expect(a05.byId.get("retPct")!.partition).toMatchObject({ low: 0.66, high: 2.55 });
+    expect(a05.byId.get("retAbs")!.partition).toMatchObject({ low: 27.0, high: 90.2 });
+    expect(a05.byId.get("mrv")!.partition).toMatchObject({ low: 91.2, high: 112.0 });
+    expect(a05.byId.get("irf")!.partition).toMatchObject({ low: 0.21, high: 0.53 });
+
+    const a9 = evaluatePediatricReticulocyte({
+      sex: "female",
+      ageYearsDecimal: 9,
+      totalDays: 3287,
+      retPct: null,
+      retAbs: null,
+      mrv: null,
+      irf: null,
+      hctPct: null,
+      rbc: null,
+    });
+    expect(a9.byId.get("retPct")!.partition).toMatchObject({ low: 0.56, high: 1.85 });
+    expect(a9.byId.get("mrv")!.partition).toMatchObject({ low: 95.5, high: 111.0, visualInspectionNote: true });
+    expect(a9.byId.get("irf")!.partition).toMatchObject({ low: 0.2, high: 0.42 });
+
+    const a18 = evaluatePediatricReticulocyte({
+      sex: "male",
+      ageYearsDecimal: 18,
+      totalDays: 6574,
+      retPct: null,
+      retAbs: null,
+      mrv: null,
+      irf: null,
+      hctPct: null,
+      rbc: null,
+    });
+    expect(a18.byId.get("mrv")!.partition).toMatchObject({ low: 97.5, high: 119.1 });
+    expect(a18.byId.get("irf")!.partition).toMatchObject({ low: 0.24, high: 0.48 });
+  });
+
+  it("Hillman olgunlaşma süresi, CRC/RPI sınıflaması, RBC×Ret% türetme ve erken rejenerasyon", () => {
+    expect(hillmanMaturationDays(42)).toBe(1.0);
+    expect(hillmanMaturationDays(35)).toBe(1.5);
+    expect(hillmanMaturationDays(25)).toBe(2.0);
+    expect(hillmanMaturationDays(18)).toBe(2.5);
+
+    // Anemik yeterli kemik iliği yanıtı (8 yaş E, Hct ref 33,5–41,8 → orta 37,65)
+    // Ret % 6,0, Hct 25 → CRC = 6 * (25/37,65) = 3,984 → RPI = 3,984 / 2,0 = 1,99 → Ret % 7,0 → RPI = 2,32
+    const adequate = evaluatePediatricReticulocyte({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      retPct: 7.0,
+      retAbs: null,
+      mrv: null,
+      irf: null,
+      hctPct: 25,
+      rbc: 3.0,
+    });
+    expect(adequate.rpiResult?.isAnemicByHct).toBe(true);
+    expect(adequate.rpiResult?.classification).toBe("adequate_marrow");
+    expect(adequate.rpiResult?.rpi).toBeCloseTo(2.324, 2);
+    // Ret # türetildi: 3,0 × 7,0 × 10 = 210 ×10⁹/L
+    expect(adequate.byId.get("retAbs")!.value).toBeCloseTo(210, 4);
+    expect(adequate.byId.get("retAbs")!.isDerivedFromRbc).toBe(true);
+    expect(adequate.flags.spuriousRetReminder).toBe(true);
+
+    // Hipoproliferatif anemi + erken rejenerasyon (yüksek IRF, normal Ret %)
+    const hypo = evaluatePediatricReticulocyte({
+      sex: "female",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      retPct: 1.0,
+      retAbs: 30,
+      mrv: null,
+      irf: 0.5,
+      hctPct: 24,
+      rbc: null,
+    });
+    expect(hypo.rpiResult?.classification).toBe("hypoproliferative");
+    expect(hypo.flags.earlyMarrowRegeneration).toBe(true);
+
+    // Non-anemik Hct
+    const nonAnemic = evaluatePediatricReticulocyte({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      retPct: 1.2,
+      retAbs: null,
+      mrv: null,
+      irf: null,
+      hctPct: 38,
+      rbc: null,
+    });
+    expect(nonAnemic.rpiResult?.classification).toBe("non_anemic");
+
+    // Veri kalitesi: RBC × Ret % uyumsuzluğu
+    const mismatch = evaluatePediatricReticulocyte({
+      sex: "male",
+      ageYearsDecimal: 8,
+      totalDays: 2922,
+      retPct: 2.0,
+      retAbs: 10, // beklenen 4,0 × 2,0 × 10 = 80
+      mrv: null,
+      irf: null,
+      hctPct: null,
+      rbc: 4.0,
+    });
+    expect(mismatch.flags.retAbsPctMismatch).not.toBeNull();
+    expect(mismatch.flags.retAbsPctMismatch?.expectedAbs).toBeCloseTo(80, 4);
   });
 });

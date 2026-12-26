@@ -66,6 +66,7 @@ function toSession(
     emailVerified: user.emailVerified,
     mfaRequired: security.requireMfa,
     emailVerificationRequired: security.requireEmailVerified,
+    cloudCbcImportEnabled: security.enableCloudCbcImport,
     consentVersion: typeof profile.consent?.version === "string" ? profile.consent.version : null,
     favoriteCalculators: Array.isArray(profile.favoriteCalculators)
       ? Array.from(

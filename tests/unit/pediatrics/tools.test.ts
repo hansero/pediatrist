@@ -19,7 +19,7 @@ function expectInvalid(tool: CalculatorDefinition, raw: RawInputValues, fieldId:
   }
 }
 
-describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
+describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
   it("her aracın adım, formül özeti, geçerlilik kısıtı ve referans dizisi doludur", () => {
     for (const tool of PEDIATRIC_CALCULATORS) {
       expect(tool.formulaSummary.length).toBeGreaterThanOrEqual(1);
@@ -899,6 +899,307 @@ describe("11 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
         ageMode: { raw: "dates" },
         birthDate: { raw: "2008-12-20" },
         examDate: { raw: "2026-12-20" },
+      },
+      "examDate"
+    );
+  });
+
+  it("fluid_calculator (SIVI-03): ters hesaplama, doğrulama engelleri, uyarılar, HBYS özeti ve GIR yasağı", () => {
+    const tool = getCalculatorById("fluid_calculator")!;
+    expect(tool.code).toBe("SIVI-03");
+    expect(tool.category).toBe("fluids");
+
+    const baseRaw: RawInputValues = {
+      age: { raw: "2", unitId: "years" },
+      weight: { raw: "10", unitId: "kg" },
+      fluidMethod: { raw: "holliday_segar" },
+      fluidPerM2: { raw: "1500" },
+      fluidPerKg: { raw: "100" },
+      otherFluids: { raw: "" },
+      infusionHours: { raw: "24" },
+      targetGih: { raw: "4" },
+      naTargetPreset: { raw: "77" },
+      targetNaMeqL: { raw: "" },
+      allowNa3: { raw: "na3_primary" },
+      kMode: { raw: "none" },
+      kMeqPerL: { raw: "" },
+      kMeqPerKg: { raw: "" },
+      kpo4Mode: { raw: "none" },
+      kpo4MmolPerKg: { raw: "" },
+      kpo4Volume: { raw: "" },
+      bicarbForm: { raw: "none" },
+      bicarbMeq: { raw: "" },
+      otherKDaily: { raw: "" },
+      otherKRate: { raw: "" },
+    };
+
+    // 1) Standart hipotonik: 1/2 SF → AAP 2018 uyarısı, 500 mL satırı ve 4 metrik kart
+    const hypo = runTool("fluid_calculator", baseRaw);
+    expect(hypo.metrics).toHaveLength(4);
+    expect(hypo.warnings.some((w) => w.id === "hypotonic_fluid_aap")).toBe(true);
+    expect(hypo.summaryLine).toContain("Mayi Hesaplama (10 kg, 1.000 mL / 24 sa");
+    expect(hypo.summaryLine).toContain("Hazırlama (500 mL şişe):");
+    expect(hypo.steps).toHaveLength(5);
+
+    // 2) İzotonik SF 154 + GİH 3,5 → %3 NaCl uyarısı (includeInCopy: true)
+    const iso = runTool("fluid_calculator", { ...baseRaw, naTargetPreset: { raw: "154" }, targetGih: { raw: "3,5" } });
+    expect(iso.warnings.some((w) => w.id === "na3_hypertonic_used" && w.includeInCopy)).toBe(true);
+    expect(iso.warnings.some((w) => w.id === "hypotonic_fluid_aap")).toBe(false);
+    expect(formatClinicalCopySummary(iso)).toContain("[UYARI: %3 NaCl (hipertonik tuz) kullanıldı");
+
+    // 3) Yenidoğan (< 28 gün) uyarısı
+    const neo = runTool("fluid_calculator", { ...baseRaw, age: { raw: "10", unitId: "days" } });
+    expect(neo.warnings.some((w) => w.id === "neonate_protocol_required" && w.includeInCopy)).toBe(true);
+    expect(neo.interpretation?.text).toContain("Yenidoğan döneminde");
+
+    // 4) Santral ve Uyumsuz uyarıları
+    const central = runTool("fluid_calculator", {
+      ...baseRaw,
+      targetGih: { raw: "10" },
+      naTargetPreset: { raw: "154" },
+    });
+    expect(central.warnings.some((w) => w.id === "vascular_central_required" && w.includeInCopy)).toBe(true);
+
+    const incompatible = runTool("fluid_calculator", {
+      ...baseRaw,
+      weight: { raw: "25", unitId: "kg" },
+      targetGih: { raw: "18" },
+      naTargetPreset: { raw: "154" },
+    });
+    expect(incompatible.warnings.some((w) => w.id === "vascular_incompatible_dextrose" && w.includeInCopy)).toBe(true);
+
+    // 5) Doğrulama engelleri: GİH=0 & Na=0, otherFluids >= target, elektrolit >= bag
+    const zeroBoth = tool.validate({ ...baseRaw, targetGih: { raw: "0" }, naTargetPreset: { raw: "0" } });
+    expect(zeroBoth.ok).toBe(false);
+    if (!zeroBoth.ok) expect(zeroBoth.formError).toContain("steril su");
+
+    const otherTooHigh = tool.validate({ ...baseRaw, otherFluids: { raw: "1000" } });
+    expect(otherTooHigh.ok).toBe(false);
+    if (!otherTooHigh.ok) expect(otherTooHigh.formError).toContain("mayi hacmi kalmadı");
+
+    const addTooHigh = tool.validate({
+      ...baseRaw,
+      weight: { raw: "2", unitId: "kg" },
+      bicarbForm: { raw: "bicarb_42" },
+      bicarbMeq: { raw: "150" },
+    });
+    expect(addTooHigh.ok).toBe(false);
+    if (!addTooHigh.ok) expect(addTooHigh.formError).toContain("ek elektrolit hacimleri");
+
+    // 6) Arayüz/çıktı metinlerinde İngilizce GIR kısaltması yer almaz
+    const displayTexts = [
+      tool.title,
+      tool.shortTitle,
+      tool.summary,
+      ...tool.formulaSummary,
+      ...tool.validityAndLimits,
+      ...tool.inputs.flatMap((f) => [f.label, f.hint ?? ""]),
+      ...iso.metrics.flatMap((m) => [m.label, m.sublabel ?? ""]),
+      ...(iso.tables?.flatMap((t) => [t.caption, ...t.columns, ...t.rows.flat()]) ?? []),
+      ...iso.warnings.flatMap((w) => [w.title, w.message]),
+      iso.interpretation?.title ?? "",
+      iso.interpretation?.text ?? "",
+      ...iso.steps.flatMap((s) => [s.label, s.expression, s.resultText]),
+      iso.summaryLine,
+    ].join("\n");
+    expect(/\bgir\b/i.test(displayTexts)).toBe(false);
+  });
+
+  it("pediatric_cbc (GEN-05): referans modu, değerlendirme modu, birim dönüşümü, tarih modu, uyarılar ve sınır reddi", () => {
+    const tool = getCalculatorById("pediatric_cbc")!;
+    expect(tool.code).toBe("GEN-05");
+    expect(tool.category).toBe("anthropometry");
+    expect(tool.references[0].doi).toBe("10.1093/ajcp/aqaa059");
+
+    // 1) Referans modu (yalnızca cinsiyet + yaş)
+    const refMode = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+    });
+    expect(refMode.metrics).toHaveLength(3);
+    expect(refMode.tables).toHaveLength(3);
+    expect(refMode.tables?.[0].columns).toEqual(["Parametre", "Birim", "CALIPER Yaş Grubu", "Referans Aralığı", "n"]);
+    expect(refMode.summaryLine).toContain("Tam Kan Sayımı (CBC) Referansı (CALIPER 2020 — Erkek, 8 yıl)");
+
+    // 2) Değerlendirme modu + birim dönüşümleri (g/L, L/L, /µL)
+    const evalMode = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      hb: { raw: "65", unitId: "g_l" }, // 6,5 g/dL → ağır anemi
+      hct: { raw: "0,22", unitId: "l_l" }, // %22 → düşük
+      mcv: { raw: "80" },
+      plt: { raw: "40000", unitId: "per_ul" }, // 40 ×10⁹/L → ağır trombositopeni
+      wbc: { raw: "2500", unitId: "per_ul" }, // 2,5 ×10⁹/L → düşük
+      neutAbs: { raw: "400", unitId: "per_ul" }, // 0,4 ×10⁹/L → ağır nötropeni
+    });
+    expect(evalMode.tables?.[0].columns).toEqual([
+      "Parametre",
+      "Hasta Değeri",
+      "Referans Aralığı",
+      "CALIPER Grubu",
+      "Durum",
+    ]);
+    expect(evalMode.warnings.some((w) => w.id === "cbc_pancytopenia" && w.includeInCopy)).toBe(true);
+    expect(evalMode.warnings.some((w) => w.id === "cbc_severe_anemia" && w.includeInCopy)).toBe(true);
+    expect(evalMode.warnings.some((w) => w.id === "cbc_severe_thrombocytopenia" && w.includeInCopy)).toBe(true);
+    expect(evalMode.warnings.some((w) => w.id === "cbc_severe_neutropenia" && w.includeInCopy)).toBe(true);
+    expect(evalMode.summaryLine).toContain("[normositik anemi]");
+    expect(formatClinicalCopySummary(evalMode)).toContain("[UYARI: Pansitopeni paterni");
+
+    // 3) Yenidoğan (< 28 gün) ve erken süt çocuğu (3 ay) uyarıları + tarih modu
+    const neo = runTool("pediatric_cbc", {
+      sex: { raw: "female" },
+      ageMode: { raw: "dates" },
+      birthDate: { raw: "2026-12-10" },
+      examDate: { raw: "2026-12-25" },
+    });
+    expect(neo.warnings.some((w) => w.id === "cbc_neonate_warning" && w.includeInCopy)).toBe(true);
+
+    const earlyInfant = runTool("pediatric_cbc", {
+      sex: { raw: "female" },
+      ageMode: { raw: "direct" },
+      age: { raw: "3", unitId: "months" },
+    });
+    expect(earlyInfant.warnings.some((w) => w.id === "cbc_early_infant_note")).toBe(true);
+
+    // 4) 2 yaş Hb 10,4 → CALIPER normal ama demir tarama eşiği notu
+    const ironGap = runTool("pediatric_cbc", {
+      sex: { raw: "female" },
+      ageMode: { raw: "direct" },
+      age: { raw: "2", unitId: "years" },
+      hb: { raw: "10,4", unitId: "g_dl" },
+    });
+    expect(ironGap.warnings.some((w) => w.id === "cbc_iron_screening_gap")).toBe(true);
+
+    // 5) Doğrulama redleri: ≥21 yaş (her iki modda) ve ters tarih
+    expectInvalid(tool, { sex: { raw: "male" }, ageMode: { raw: "direct" }, age: { raw: "21" } }, "age");
+    expectInvalid(
+      tool,
+      {
+        sex: { raw: "male" },
+        ageMode: { raw: "dates" },
+        birthDate: { raw: "2005-12-25" },
+        examDate: { raw: "2026-12-25" },
+      },
+      "examDate"
+    );
+    expectInvalid(
+      tool,
+      {
+        sex: { raw: "male" },
+        ageMode: { raw: "dates" },
+        birthDate: { raw: "2026-12-26" },
+        examDate: { raw: "2026-12-25" },
+      },
+      "examDate"
+    );
+
+    // 6) Veri kalitesi tutarlılık uyarıları (includeInCopy: false, HBYS özetine sızmaz)
+    const mismatch = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      wbc: { raw: "3000", unitId: "per_ul" },
+      neutPct: { raw: "50" },
+      neutAbs: { raw: "100", unitId: "per_ul" },
+    });
+    const mismatchWarn = mismatch.warnings.find((w) => w.id === "cbc_abs_pct_mismatch");
+    expect(mismatchWarn).toBeDefined();
+    expect(mismatchWarn?.severity).toBe("warning");
+    expect(mismatchWarn?.includeInCopy).toBe(false);
+    expect(mismatchWarn?.message).toContain("beklenen 1,50");
+    expect(mismatchWarn?.message).toContain("girilen 0,1");
+    expect(formatClinicalCopySummary(mismatch)).not.toContain("Veri kalitesi uyarısı");
+
+    const exceeds = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      wbc: { raw: "3" },
+      neutAbs: { raw: "4,5" },
+    });
+    expect(exceeds.warnings.some((w) => w.id === "cbc_abs_exceeds_wbc" && !w.includeInCopy)).toBe(true);
+
+    const sumBelow = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      wbc: { raw: "10" },
+      neutAbs: { raw: "3" },
+      lymphAbs: { raw: "2" },
+      monoAbs: { raw: "0,5" },
+      eosAbs: { raw: "0,2" },
+      basoAbs: { raw: "0,1" },
+    });
+    const sumBelowWarn = sumBelow.warnings.find((w) => w.id === "cbc_diff_abs_sum_mismatch");
+    expect(sumBelowWarn).toBeDefined();
+    expect(sumBelowWarn?.message).toContain("blast");
+    expect(sumBelowWarn?.includeInCopy).toBe(false);
+  });
+
+  it("pediatric_reticulocyte (GEN-06): referans modu, CRC/RPI, birim dönüşümleri, uyarılar ve sınır reddi", () => {
+    const tool = getCalculatorById("pediatric_reticulocyte")!;
+    expect(tool.code).toBe("GEN-06");
+    expect(tool.category).toBe("anthropometry");
+    expect(tool.references[0].doi).toBe("10.1093/ajcp/aqaa059");
+
+    // 1) Referans modu
+    const refMode = runTool("pediatric_reticulocyte", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "9", unitId: "years" },
+    });
+    expect(refMode.metrics).toHaveLength(4);
+    expect(refMode.tables).toHaveLength(1);
+    expect(refMode.summaryLine).toContain("Retikülosit Referansı (CALIPER 2020 — Erkek, 9 yıl)");
+
+    // 2) Hipoproliferatif anemi + birim dönüşümleri (IRF %, Hct L/L, Ret # 10¹²/L)
+    const hypo = runTool("pediatric_reticulocyte", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      retPct: { raw: "1,0" },
+      retAbs: { raw: "0,03", unitId: "e12_l" }, // 30 ×10⁹/L
+      irf: { raw: "50", unitId: "pct" }, // 0,50 oran
+      hct: { raw: "0,24", unitId: "l_l" }, // %24
+    });
+    expect(hypo.tables).toHaveLength(2);
+    expect(hypo.warnings.some((w) => w.id === "ret_rpi_hypoproliferative" && w.includeInCopy)).toBe(true);
+    expect(hypo.warnings.some((w) => w.id === "ret_early_regeneration")).toBe(true);
+    expect(formatClinicalCopySummary(hypo)).toContain("[UYARI: Anemide hipoproliferatif yanıt");
+
+    // 3) Veri kalitesi uyuşmazlığı (includeInCopy: false)
+    const mismatch = runTool("pediatric_reticulocyte", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "8", unitId: "years" },
+      retPct: { raw: "2,0" },
+      retAbs: { raw: "10000", unitId: "per_ul" }, // 10 ×10⁹/L (beklenen 80)
+      rbc: { raw: "4,0" },
+    });
+    const mmWarn = mismatch.warnings.find((w) => w.id === "ret_abs_pct_mismatch");
+    expect(mmWarn).toBeDefined();
+    expect(mmWarn?.includeInCopy).toBe(false);
+    expect(formatClinicalCopySummary(mismatch)).not.toContain("Veri kalitesi uyarısı");
+
+    // 4) Yenidoğan uyarısı (< 28 gün) ve ≥21 yaş doğrulama reddi
+    const neo = runTool("pediatric_reticulocyte", {
+      sex: { raw: "female" },
+      ageMode: { raw: "direct" },
+      age: { raw: "10", unitId: "days" },
+    });
+    expect(neo.warnings.some((w) => w.id === "ret_neonate_warning" && w.includeInCopy)).toBe(true);
+
+    expectInvalid(tool, { sex: { raw: "male" }, ageMode: { raw: "direct" }, age: { raw: "21" } }, "age");
+    expectInvalid(
+      tool,
+      {
+        sex: { raw: "male" },
+        ageMode: { raw: "dates" },
+        birthDate: { raw: "2005-12-25" },
+        examDate: { raw: "2026-12-25" },
       },
       "examDate"
     );

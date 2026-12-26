@@ -24,12 +24,16 @@ import { CalculatorCatalogBar } from "./CalculatorCatalogBar";
 import { CalculatorInputForm } from "./CalculatorInputForm";
 import { CalculatorOutputPanel } from "./CalculatorOutputPanel";
 import { CalculatorReferencePanel, NoteDialog } from "./CalculatorReferencePanel";
+import { WbcCounterInputPanel } from "./WbcCounterInputPanel";
+import { CbcQuickImportPanel, type CbcQuickImportApplyPayload } from "./CbcQuickImportPanel";
 
 const TOOL_PARAM = "tool";
 
 export interface CalculatorsWorkspaceProps {
   isAdmin: boolean;
   favoriteIds: readonly CalculatorId[];
+  /** `config/security.enableCloudCbcImport` — GEN-05 bulut görsel okuma bayrağı (varsayılan `false`). */
+  cloudCbcImportEnabled?: boolean;
 }
 
 /**
@@ -38,7 +42,11 @@ export interface CalculatorsWorkspaceProps {
  * - Seçili araç `?tool=<id>` URL sorgu parametresinde tutulur; hasta girdileri yalnızca RAM'de kalır
  *   ve araç değişiminde tamamen sıfırlanır.
  */
-export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorkspaceProps) {
+export function CalculatorsWorkspace({
+  isAdmin,
+  favoriteIds,
+  cloudCbcImportEnabled = false,
+}: CalculatorsWorkspaceProps) {
   const notes = useCalculatorNotes();
   const toast = useToast();
   const favAction = useAsyncAction(updateCalculatorFavorites);
@@ -163,6 +171,7 @@ export function CalculatorsWorkspace({ isAdmin, favoriteIds }: CalculatorsWorksp
               note={notes.data?.get(selectedTool.id) ?? null}
               notesLoading={notes.status === "loading"}
               isAdmin={isAdmin}
+              cloudCbcImportEnabled={cloudCbcImportEnabled}
               onEditNote={isAdmin ? () => setEditing(selectedTool) : undefined}
             />
           </div>
@@ -189,6 +198,7 @@ function ActiveToolWorkspace({
   note,
   notesLoading,
   isAdmin,
+  cloudCbcImportEnabled,
   onEditNote,
 }: {
   tool: CalculatorDefinition;
@@ -198,11 +208,13 @@ function ActiveToolWorkspace({
   note: CalculatorNote | null;
   notesLoading: boolean;
   isAdmin: boolean;
+  cloudCbcImportEnabled: boolean;
   onEditNote?: () => void;
 }) {
   const [rawValues, setRawValues] = useState<RawInputValues>(() => createInitialRawInputs(tool));
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [activeTab, setActiveTab] = useState("compute");
+  const toast = useToast();
 
   const validation = tool.validate(rawValues);
   const result = validation.ok ? tool.compute(validation.canonical) : null;
@@ -231,6 +243,49 @@ function ActiveToolWorkspace({
   function handleReset() {
     setRawValues(createInitialRawInputs(tool));
     setTouched({});
+  }
+
+  function handleApplyCbcImport(payload: CbcQuickImportApplyPayload) {
+    const protectedFields = new Set(["sex", "ageMode", "age", "birthDate", "examDate"]);
+    const allowedEntries = payload.entries.filter((e) => !protectedFields.has(e.paramId));
+    if (allowedEntries.length === 0) return;
+
+    setRawValues((prev) => {
+      const next: RawInputValues = { ...prev };
+      for (const entry of allowedEntries) {
+        next[entry.paramId] = {
+          raw: entry.raw,
+          ...(entry.unitId
+            ? { unitId: entry.unitId }
+            : prev[entry.paramId]?.unitId
+              ? { unitId: prev[entry.paramId].unitId }
+              : {}),
+        };
+      }
+      return next;
+    });
+
+    setTouched((prev) => {
+      const next = { ...prev };
+      for (const entry of allowedEntries) {
+        next[entry.paramId] = true;
+      }
+      return next;
+    });
+
+    const missingDemographics =
+      !rawValues.sex?.raw ||
+      ((rawValues.ageMode?.raw || "direct") === "direct"
+        ? !rawValues.age?.raw
+        : !rawValues.birthDate?.raw || !rawValues.examDate?.raw);
+
+    setActiveTab("compute");
+    toast.show(
+      missingDemographics
+        ? `${allowedEntries.length} CBC parametresi aktarıldı. Değerlendirme için yaş ve cinsiyeti girin.`
+        : `${allowedEntries.length} CBC parametresi Hesapla sekmesine aktarıldı.`,
+      { tone: "success" }
+    );
   }
 
   return (
@@ -282,22 +337,47 @@ function ActiveToolWorkspace({
                 )}
 
                 <div className="calc-compute-grid">
-                  <CalculatorInputForm
-                    tool={tool}
-                    rawValues={rawValues}
-                    touched={touched}
-                    fieldErrors={fieldErrors}
-                    formError={formError}
-                    onChangeValue={handleValueChange}
-                    onChangeUnit={handleUnitChange}
-                    onBlurField={handleBlur}
-                    onReset={handleReset}
-                  />
+                  {tool.inputMode === "wbc_counter" ? (
+                    <WbcCounterInputPanel
+                      tool={tool}
+                      rawValues={rawValues}
+                      touched={touched}
+                      fieldErrors={fieldErrors}
+                      formError={formError}
+                      onChangeValue={handleValueChange}
+                      onChangeUnit={handleUnitChange}
+                      onBlurField={handleBlur}
+                      onReset={handleReset}
+                    />
+                  ) : (
+                    <CalculatorInputForm
+                      tool={tool}
+                      rawValues={rawValues}
+                      touched={touched}
+                      fieldErrors={fieldErrors}
+                      formError={formError}
+                      onChangeValue={handleValueChange}
+                      onChangeUnit={handleUnitChange}
+                      onBlurField={handleBlur}
+                      onReset={handleReset}
+                    />
+                  )}
                   <CalculatorOutputPanel result={result} emptyDescription={incompleteMessage} />
                 </div>
               </div>
             ),
           },
+          ...(tool.id === "pediatric_cbc"
+            ? [
+                {
+                  id: "quick_import",
+                  label: "Hızlı Aktar",
+                  content: (
+                    <CbcQuickImportPanel cloudCbcImportEnabled={cloudCbcImportEnabled} onApply={handleApplyCbcImport} />
+                  ),
+                },
+              ]
+            : []),
           {
             id: "reference",
             label: "Referans",

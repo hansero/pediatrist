@@ -6,7 +6,7 @@ import { PanelDeniedCard } from "@/components/nav/PanelDeniedCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useClinicSession } from "@/lib/auth/ClinicSessionContext";
 
-/** Pediatri hesaplayıcıları (F16.3, D30; D31 panel kapısı): 11 doğrulanmış atomik klinik araç. */
+/** Pediatri hesaplayıcıları (F16.3, D30; D31 panel kapısı): 17 doğrulanmış atomik klinik araç. */
 export default function CalculatorsPage() {
   const { session } = useClinicSession();
   if (!session) return null;
@@ -26,7 +26,11 @@ export default function CalculatorsPage() {
         title="Pediatri hesaplayıcıları"
         description="Doğrulanmış pediatrik klinik hesaplayıcılar, referanslar ve kurum protokol notları."
       />
-      <CalculatorsWorkspace isAdmin={isAdmin} favoriteIds={session.favoriteCalculators} />
+      <CalculatorsWorkspace
+        isAdmin={isAdmin}
+        favoriteIds={session.favoriteCalculators}
+        cloudCbcImportEnabled={session.cloudCbcImportEnabled}
+      />
     </>
   );
 }

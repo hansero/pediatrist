@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode } from "react";
+import { cx } from "./cx";
 
 export interface FieldControlProps {
   id: string;
@@ -16,6 +17,7 @@ export interface FieldProps {
   /** Alan hatası; varsa kontrol `aria-invalid` olur ve metin ona bağlanır. */
   error?: string;
   required?: boolean;
+  className?: string;
   /** Kontrolü çizer; verilen nitelikleri input/select/textarea'ya yayın. */
   children: (control: FieldControlProps) => ReactNode;
 }
@@ -29,14 +31,14 @@ export interface FieldProps {
  * </Field>
  * ```
  */
-export function Field({ label, hint, error, required, children }: FieldProps) {
+export function Field({ label, hint, error, required, className, children }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const describedBy = [hint ? hintId : "", error ? errorId : ""].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="form-group">
+    <div className={cx("form-group", className)}>
       <label htmlFor={id} className="form-label">
         {label}
         {required && (

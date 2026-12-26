@@ -1,9 +1,19 @@
 import { getFirestore } from "firebase-admin/firestore";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { updateCalculatorConfig, updateCalculatorFavorites } from "../src/calculatorsService";
-import { CALCULATOR_IDS, LIMITS } from "../src/shared/constants";
+import { cbcVertexCaller, extractCbcFromImage } from "../src/cbcImportService";
+import { CALCULATOR_IDS, LIMITS, REGION } from "../src/shared/constants";
 import { CALLABLES } from "../src/shared/schemas";
-import { asAdmin, asMember, auditActions, callableRequest, createMember, errorOf, resetEmulators } from "./helpers";
+import {
+  asAdmin,
+  asMember,
+  auditActions,
+  callableRequest,
+  createMember,
+  errorOf,
+  resetEmulators,
+  setSecurityConfig,
+} from "./helpers";
 
 const config = async (id: string) => (await getFirestore().doc(`calculators_config/${id}`).get()).data();
 const memberDoc = async (uid: string) => (await getFirestore().doc(`users/${uid}`).get()).data();
@@ -189,6 +199,18 @@ describe("updateCalculatorFavorites (F16.1)", () => {
     expect(fav).toEqual({ favoriteIds: ["vital_signs"] });
   });
 
+  it("wbc_counter kimliği protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("wbc_counter");
+    const saved = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "wbc_counter", protocolNote: "Periferik yayma protokolü." }, asAdmin())
+    );
+    expect(saved).toEqual({ saved: true, cleared: false });
+    expect((await config("wbc_counter"))?.protocolNote).toBe("Periferik yayma protokolü.");
+
+    const fav = await updateCalculatorFavorites.run(callableRequest({ favoriteIds: ["wbc_counter"] }, asMember("r1")));
+    expect(fav).toEqual({ favoriteIds: ["wbc_counter"] });
+  });
+
   it("arşivlenmiş yenidoğan kimlikleri (corrected_age, apgar_score) katalogdan çıkarılmıştır ve reddedilir", async () => {
     expect(CALCULATOR_IDS).not.toContain("corrected_age");
     expect(CALCULATOR_IDS).not.toContain("apgar_score");
@@ -206,5 +228,109 @@ describe("updateCalculatorFavorites (F16.1)", () => {
           .code
       ).toBe("invalid-argument");
     }
+  });
+});
+
+describe("extractCbcFromImage (Seçenek C — Vertex AI europe-west1)", () => {
+  const originalInvoke = cbcVertexCaller.invoke;
+  const validJpegBase64 = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+    Buffer.alloc(120, 0xab),
+  ]).toString("base64");
+
+  beforeEach(async () => {
+    await resetEmulators();
+    await createMember("r1", "user", "active");
+    cbcVertexCaller.invoke = async () => ({
+      items: [
+        { paramId: "hb", value: 12.4, unitId: "g_dl", unitInferred: false, confidence: "high" },
+        { paramId: "patientName", value: 99, unitId: null, unitInferred: false, confidence: "high" },
+        { paramId: "plt", value: 185000, unitId: null, unitInferred: true, confidence: "high" },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    cbcVertexCaller.invoke = originalInvoke;
+  });
+
+  it("config/security.enableCloudCbcImport kapalıyken reddedilir; açıkken yalnızca 21 izinli parametreyi döner ve içeriksiz denetim kaydı düşer", async () => {
+    const blocked = await errorOf(
+      extractCbcFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(blocked.code).toBe("failed-precondition");
+
+    await setSecurityConfig({ enableCloudCbcImport: true });
+    const res = await extractCbcFromImage.run(
+      callableRequest(
+        { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+        asMember("r1")
+      )
+    );
+    const parsed = CALLABLES.extractCbcFromImage.response.parse(res);
+    expect(parsed.region).toBe(REGION);
+    expect(parsed.items.map((i) => i.paramId)).toEqual(["hb", "plt"]);
+
+    const auditSnap = await getFirestore()
+      .collection("audit_logs")
+      .where("action", "==", "CBC_CLOUD_IMPORT_USED")
+      .get();
+    expect(auditSnap.size).toBe(1);
+    const meta = auditSnap.docs[0].data().metadata as Record<string, unknown>;
+    expect(meta).toMatchObject({ itemCount: 2, mimeType: "image/jpeg", region: REGION });
+    expect(JSON.stringify(auditSnap.docs[0].data())).not.toContain(validJpegBase64);
+  });
+
+  it("sahte MIME sihirli baytlarını, panel yetkisi kapalı üyeyi ve hız sınırı aşımını reddeder", async () => {
+    await setSecurityConfig({ enableCloudCbcImport: true });
+
+    const fakeBytes = Buffer.from("not-a-real-jpeg-image-payload-".repeat(6), "ascii").toString("base64");
+    const badMagic = await errorOf(
+      extractCbcFromImage.run(
+        callableRequest(
+          { imageBase64: fakeBytes, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(badMagic.code).toBe("invalid-argument");
+
+    // 5 istek sınırını aşan 6. istek reddedilir (cbcCloudImportMinute)
+    for (let i = 0; i < 5; i += 1) {
+      await extractCbcFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      );
+    }
+    const limited = await errorOf(
+      extractCbcFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(limited.code).toBe("resource-exhausted");
+    expect(await auditActions()).toContain("RATE_LIMIT_EXCEEDED");
+
+    await getFirestore()
+      .doc("users/r1")
+      .update({ panelAccess: { calculators: false } });
+    const denied = await errorOf(
+      extractCbcFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(denied.code).toBe("permission-denied");
   });
 });

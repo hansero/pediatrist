@@ -10,7 +10,7 @@ import { CALCULATOR_CATEGORIES, PEDIATRIC_CALCULATOR_IDS, type CalculatorResult 
 
 describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
   it("PEDIATRIC_CALCULATOR_IDS ile 1-1 eşleşir, benzersiz ID ve kod taşır", () => {
-    expect(PEDIATRIC_CALCULATORS).toHaveLength(13);
+    expect(PEDIATRIC_CALCULATORS).toHaveLength(17);
     expect(PEDIATRIC_CALCULATORS.map((c) => c.id)).toEqual([...PEDIATRIC_CALCULATOR_IDS]);
     expect(CALCULATOR_CATEGORIES.map((c) => c.id)).toEqual([
       "anthropometry",
@@ -34,16 +34,29 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(filterCalculators("vya").map((c) => c.id)).toEqual(["bsa_costeff", "bsa_mosteller", "bsa_haycock"]);
     expect(filterCalculators("BSA").map((c) => c.id)).toEqual(["bsa_costeff", "bsa_mosteller", "bsa_haycock"]);
     expect(filterCalculators("haycock").map((c) => c.id)).toEqual(["bsa_haycock"]);
-    expect(filterCalculators("SIVI").map((c) => c.id)).toEqual(["iv_maintenance_fluid", "fluid_check"]);
-    expect(filterCalculators("sıvı").map((c) => c.id)).toEqual(["iv_maintenance_fluid", "fluid_check"]);
-    expect(filterCalculators("mayi").map((c) => c.id)).toEqual(["iv_maintenance_fluid", "fluid_check"]);
+    expect(filterCalculators("SIVI").map((c) => c.id)).toEqual([
+      "iv_maintenance_fluid",
+      "fluid_check",
+      "fluid_calculator",
+    ]);
+    expect(filterCalculators("sıvı").map((c) => c.id)).toEqual([
+      "iv_maintenance_fluid",
+      "fluid_check",
+      "fluid_calculator",
+    ]);
+    expect(filterCalculators("mayi").map((c) => c.id)).toEqual([
+      "iv_maintenance_fluid",
+      "fluid_check",
+      "fluid_calculator",
+    ]);
     expect(filterCalculators("izolyte").map((c) => c.id)).toEqual(["iv_maintenance_fluid"]);
     expect(filterCalculators("idame").map((c) => c.id)).toEqual(["iv_maintenance_fluid"]);
     expect(getCalculatorById("dehydration_fluid")).toBeUndefined();
     expect(filterCalculators("gir").map((c) => c.id)).toContain("fluid_check");
-    expect(filterCalculators("ozmolarite").map((c) => c.id)).toEqual(["fluid_check"]);
-    expect(filterCalculators("kaliphos").map((c) => c.id)).toEqual(["fluid_check"]);
-    expect(filterCalculators("fosfat").map((c) => c.id)).toEqual(["fluid_check"]);
+    expect(filterCalculators("gir").map((c) => c.id)).toContain("fluid_calculator");
+    expect(filterCalculators("ozmolarite").map((c) => c.id)).toEqual(["fluid_check", "fluid_calculator"]);
+    expect(filterCalculators("kaliphos").map((c) => c.id)).toEqual(["fluid_check", "fluid_calculator"]);
+    expect(filterCalculators("fosfat").map((c) => c.id)).toEqual(["fluid_check", "fluid_calculator"]);
     expect(filterCalculators("premature")).toEqual([]);
     expect(filterCalculators("apgar")).toEqual([]);
     expect(filterCalculators("kreatinin").map((c) => c.id)).toEqual(["schwartz_egfr", "ckid_u25_egfr"]);
@@ -55,11 +68,26 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(filterCalculators("vital").map((c) => c.id)).toEqual(["vital_signs"]);
     expect(filterCalculators("nabiz").map((c) => c.id)).toEqual(["vital_signs"]);
     expect(filterCalculators("pals").map((c) => c.id)).toEqual(["vital_signs"]);
+    expect(filterCalculators("cbc").map((c) => c.id)).toEqual(["pediatric_cbc", "pediatric_reticulocyte"]);
+    expect(filterCalculators("hemogram").map((c) => c.id)).toEqual(["pediatric_cbc"]);
+    expect(filterCalculators("caliper").map((c) => c.id)).toEqual(["pediatric_cbc", "pediatric_reticulocyte"]);
+    expect(filterCalculators("retikülosit").map((c) => c.id)).toEqual(["pediatric_reticulocyte"]);
+    expect(filterCalculators("rpi").map((c) => c.id)).toEqual(["pediatric_reticulocyte"]);
+    expect(filterCalculators("irf").map((c) => c.id)).toEqual(["pediatric_reticulocyte"]);
+    expect(filterCalculators("mrv").map((c) => c.id)).toEqual(["pediatric_reticulocyte"]);
+    expect(filterCalculators("yayma").map((c) => c.id)).toEqual(["wbc_counter"]);
+    expect(filterCalculators("comak").map((c) => c.id)).toEqual(["wbc_counter"]);
+    expect(filterCalculators("nrbc").map((c) => c.id)).toEqual(["wbc_counter"]);
+    expect(filterCalculators("wbc").map((c) => c.id)).toEqual(["pediatric_cbc", "wbc_counter"]);
     expect(filterCalculators("krup").map((c) => c.id)).toEqual(["westley_croup"]);
     expect(filterCalculators("gks").map((c) => c.id)).toEqual(["pediatric_gcs"]);
     expect(filterCalculators("immunglobulin").map((c) => c.id)).toEqual(["immunoglobulins"]);
     expect(filterCalculators("igg4").map((c) => c.id)).toEqual(["immunoglobulins"]);
-    expect(filterCalculators("lenfosit").map((c) => c.id)).toEqual(["lymphocyte_subsets"]);
+    expect(filterCalculators("lenfosit").map((c) => c.id)).toEqual([
+      "pediatric_cbc",
+      "wbc_counter",
+      "lymphocyte_subsets",
+    ]);
     expect(filterCalculators("temra").map((c) => c.id)).toEqual(["lymphocyte_subsets"]);
     expect(filterCalculators("besci").map((c) => c.id)).toEqual(["lymphocyte_subsets"]);
 
@@ -68,6 +96,9 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
       "bsa_mosteller",
       "bsa_haycock",
       "vital_signs",
+      "pediatric_cbc",
+      "pediatric_reticulocyte",
+      "wbc_counter",
     ]);
     expect(filterCalculators("", "nephrology").map((c) => c.id)).toEqual([
       "schwartz_egfr",
@@ -109,6 +140,17 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(fluidCheckInit.fluidPerKg).toEqual({ raw: "100" });
     expect(fluidCheckInit.infusionHours).toEqual({ raw: "24" });
 
+    const fluidCalcInit = createInitialRawInputs(getCalculatorById("fluid_calculator")!);
+    expect(fluidCalcInit.age).toEqual({ raw: "", unitId: "years" });
+    expect(fluidCalcInit.weight).toEqual({ raw: "", unitId: "kg" });
+    expect(fluidCalcInit.fluidMethod).toEqual({ raw: "holliday_segar" });
+    expect(fluidCalcInit.infusionHours).toEqual({ raw: "24" });
+    expect(fluidCalcInit.naTargetPreset).toEqual({ raw: "154" });
+    expect(fluidCalcInit.allowNa3).toEqual({ raw: "na3_primary" });
+    expect(fluidCalcInit.kMode).toEqual({ raw: "none" });
+    expect(fluidCalcInit.kpo4Mode).toEqual({ raw: "none" });
+    expect(fluidCalcInit.bicarbForm).toEqual({ raw: "none" });
+
     const maintInit = createInitialRawInputs(getCalculatorById("iv_maintenance_fluid")!);
     expect(maintInit.volumeMethod).toEqual({ raw: "holliday_segar" });
     expect(maintInit.fluidPerM2).toEqual({ raw: "1500" });
@@ -135,5 +177,27 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(vitalInit.age).toEqual({ raw: "", unitId: "years" });
     expect(vitalInit.birthDate).toEqual({ raw: "" });
     expect(vitalInit.examDate).toEqual({ raw: "2026-12-20" });
+
+    const cbcInit = createInitialRawInputs(getCalculatorById("pediatric_cbc")!, "2026-12-25");
+    expect(cbcInit.sex).toEqual({ raw: "" });
+    expect(cbcInit.ageMode).toEqual({ raw: "direct" });
+    expect(cbcInit.age).toEqual({ raw: "", unitId: "years" });
+    expect(cbcInit.birthDate).toEqual({ raw: "" });
+    expect(cbcInit.examDate).toEqual({ raw: "2026-12-25" });
+    expect(cbcInit.hb).toEqual({ raw: "", unitId: "g_dl" });
+    expect(cbcInit.plt).toEqual({ raw: "", unitId: "e9_l" });
+
+    const retInit = createInitialRawInputs(getCalculatorById("pediatric_reticulocyte")!, "2026-12-25");
+    expect(retInit.sex).toEqual({ raw: "" });
+    expect(retInit.ageMode).toEqual({ raw: "direct" });
+    expect(retInit.retAbs).toEqual({ raw: "", unitId: "e9_l" });
+    expect(retInit.irf).toEqual({ raw: "", unitId: "ratio" });
+    expect(retInit.hct).toEqual({ raw: "", unitId: "pct" });
+
+    const wbcInit = createInitialRawInputs(getCalculatorById("wbc_counter")!);
+    expect(wbcInit.seg).toEqual({ raw: "0" });
+    expect(wbcInit.nrbc).toEqual({ raw: "0" });
+    expect(wbcInit.nrbcMode).toEqual({ raw: "excluded" });
+    expect(wbcInit.wbc).toEqual({ raw: "", unitId: "per_ul" });
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import type { Tone } from "@/components/ui/cx";
-import { formatTrClean, type OutputVisual } from "@/lib/pediatrics";
+import { formatTrClean, formatTrFixed, type OutputVisual } from "@/lib/pediatrics";
 
 const TONE_BG: Record<Tone, string> = {
   success: "var(--status-success-bg)",
@@ -31,13 +31,11 @@ export function CalculatorVisuals({ visuals }: { visuals: OutputVisual[] }) {
   if (visuals.length === 0) return null;
   return (
     <div className="calc-visuals-stack">
-      {visuals.map((visual, idx) =>
-        visual.kind === "gauge" ? (
-          <RangeGaugeVisual key={`${visual.kind}-${idx}`} visual={visual} />
-        ) : (
-          <StackedBarVisual key={`${visual.kind}-${idx}`} visual={visual} />
-        )
-      )}
+      {visuals.map((visual, idx) => {
+        if (visual.kind === "gauge") return <RangeGaugeVisual key={`${visual.kind}-${idx}`} visual={visual} />;
+        if (visual.kind === "donut") return <DonutChartVisual key={`${visual.kind}-${idx}`} visual={visual} />;
+        return <StackedBarVisual key={`${visual.kind}-${idx}`} visual={visual} />;
+      })}
     </div>
   );
 }
@@ -228,6 +226,89 @@ function StackedBarVisual({ visual }: { visual: Extract<OutputVisual, { kind: "s
           </li>
         ))}
       </ul>
+    </figure>
+  );
+}
+
+function DonutChartVisual({ visual }: { visual: Extract<OutputVisual, { kind: "donut" }> }) {
+  const size = 196;
+  const cx = size / 2;
+  const cy = size / 2;
+  const radius = 68;
+  const strokeWidth = 30;
+  const circumference = 2 * Math.PI * radius;
+  const totalValue = Math.max(
+    1e-6,
+    visual.slices.reduce((sum, s) => sum + Math.max(0, s.value), 0)
+  );
+
+  let cumulativeFraction = 0;
+  const segments = visual.slices.map((slice) => {
+    const fraction = Math.max(0, slice.value) / totalValue;
+    const dashLen = fraction * circumference;
+    const dashOffset = -cumulativeFraction * circumference;
+    cumulativeFraction += fraction;
+    return { slice, dashLen, dashOffset };
+  });
+
+  const ariaSummary = visual.slices.map((s) => s.detailText).join(", ");
+
+  return (
+    <figure className="calc-visual-card">
+      <figcaption className="calc-visual-title">{visual.title}</figcaption>
+      <div className="calc-donut-layout">
+        <svg
+          role="img"
+          aria-label={`${visual.title}: ${ariaSummary}`}
+          viewBox={`0 0 ${size} ${size}`}
+          className="calc-donut-svg"
+        >
+          <circle cx={cx} cy={cy} r={radius} fill="none" stroke="var(--bg-surface-subtle)" strokeWidth={strokeWidth} />
+          {segments.map(({ slice, dashLen, dashOffset }) => (
+            <circle
+              key={slice.id}
+              cx={cx}
+              cy={cy}
+              r={radius}
+              fill="none"
+              stroke={slice.color}
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${dashLen} ${circumference}`}
+              strokeDashoffset={dashOffset}
+              transform={`rotate(-90 ${cx} ${cy})`}
+            />
+          ))}
+          <text
+            x={cx}
+            y={visual.centerSublabel ? cy - 2 : cy + 6}
+            textAnchor="middle"
+            fontSize="24"
+            fontWeight="700"
+            fill="var(--text-primary)"
+            style={{ fontFamily: "var(--font-mono)" }}
+          >
+            {visual.centerLabel}
+          </text>
+          {visual.centerSublabel && (
+            <text x={cx} y={cy + 16} textAnchor="middle" fontSize="11.5" fontWeight="600" fill="var(--text-secondary)">
+              {visual.centerSublabel}
+            </text>
+          )}
+        </svg>
+
+        <ul className="calc-donut-legend">
+          {visual.slices.map((slice) => (
+            <li key={slice.id} className="calc-donut-legend-item">
+              <span className="calc-legend-dot" style={{ backgroundColor: slice.color }} aria-hidden="true" />
+              <span className="calc-donut-legend-name">{slice.label}</span>
+              <span className="calc-donut-legend-val mono-num">
+                %{formatTrFixed(slice.pct, 1)} ({slice.value})
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {visual.note && <p className="ui-field-hint">{visual.note}</p>}
     </figure>
   );
 }

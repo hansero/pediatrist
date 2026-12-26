@@ -18,16 +18,21 @@ export const SECURITY_CONFIG = { collection: "config", doc: "security" } as cons
 export interface SecurityConfigDoc {
   requireMfa?: unknown;
   requireEmailVerified?: unknown;
+  /** GEN-05 CBC bulut görsel okuma (Seçenek C — Vertex AI europe-west1). Güvenli varsayılan: kapalı (`false`). */
+  enableCloudCbcImport?: unknown;
 }
 
 export interface SecurityConfig {
   requireMfa: boolean;
   requireEmailVerified: boolean;
+  /** Kurumsal KVKK/BGYS onayı sonrası açıkça `true` yapıldığında etkinleşir (varsayılan `false`). */
+  enableCloudCbcImport: boolean;
 }
 
 export function parseSecurityConfig(data: SecurityConfigDoc | null | undefined): SecurityConfig {
   return {
     requireMfa: data?.requireMfa !== false,
     requireEmailVerified: data?.requireEmailVerified !== false,
+    enableCloudCbcImport: data?.enableCloudCbcImport === true,
   };
 }

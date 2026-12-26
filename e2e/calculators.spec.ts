@@ -4,7 +4,7 @@ import { countAuditLogs } from "./fixtures/emulator";
 import { expect, expectNoHorizontalOverflow, guardedContext, test } from "./fixtures/test";
 
 /**
- * F16.3–F16.5 (D30): 11 aktif atomik pediatri hesaplayıcısı, üst katalog çubuğu + tam genişlik çalışma alanı, 3 ekran (Girdi/Çıktı/Referans),
+ * F16.3–F16.5 (D30): 17 aktif atomik pediatri hesaplayıcısı, üst katalog çubuğu + tam genişlik çalışma alanı, 3 ekran (Girdi/Çıktı/Referans),
  * birim dönüşümü, guardrail temizliği, admin protokol notu (canlı + denetim kaydı) ve Firestore favorileri.
  */
 const NOTE_TOOL_TITLE = "İdame Mayi Planlayıcı";
@@ -31,7 +31,7 @@ async function selectTool(page: Page, shortTitle: string) {
   await expect(page.locator(".calc-catalog-panel")).toHaveCount(0);
 }
 
-test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
+test("17 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
   browser,
 }, testInfo) => {
   const note = `Kurum sıvı protokolü (${testInfo.project.name} ${Date.now()}): izotonik mayi kullanın.`;
@@ -42,14 +42,14 @@ test("11 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   await doctor.goto("/calculators");
   await expect(doctor.getByRole("heading", { level: 1 })).toHaveText("Pediatri hesaplayıcıları");
 
-  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 11 aktif araç katalogdadır.
+  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 17 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
   await expectNoHorizontalOverflow(doctor);
   await expect(
     doctor.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Neonatoloji" })
   ).toHaveCount(0);
   await openCatalogIfClosed(doctor);
-  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
+  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(17);
   await expectNoHorizontalOverflow(doctor);
 
   // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
@@ -157,7 +157,7 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await searchBox.fill("olmayan_terim");
   await expect(catalog.getByText("Eşleşen araç bulunamadı")).toBeVisible();
   await catalog.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(17);
 
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
   await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(3);
@@ -165,7 +165,7 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expect(catalog.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
   await expect(catalog.getByRole("button", { name: /Kan Basıncı \(AAP 2017\)/ })).toBeVisible();
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(13);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(17);
   await expect(catalog.getByRole("button", { name: /Vital Sınırlar/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -267,5 +267,53 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expect(page.locator(".calc-summary-preview")).toContainText("+ %7,5 KCl 25,0 mL");
   await expect(page.locator(".calc-summary-preview")).toContainText("Hazırlama (500 mL şişe):");
   await expect(page.getByRole("status").filter({ hasText: "İdrar çıkışı doğrulaması zorunludur" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // 8) Mayi Hesaplama (SIVI-03): ters çözücü, 500 mL şişe satırı ve %3 NaCl uyarısı
+  await selectTool(page, "Mayi Hesaplama");
+  await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("10");
+  await page.getByRole("textbox", { name: /Hedef Glukoz İnfüzyon Hızı \(GİH\)/ }).fill("3,5");
+  await expect(page.locator(".calc-summary-preview")).toContainText("Mayi Hesaplama (10 kg, 1.000 mL / 24 sa");
+  await expect(page.locator(".calc-summary-preview")).toContainText("Hazırlama (500 mL şişe):");
+  await expect(page.getByRole("status").filter({ hasText: "%3 NaCl (hipertonik tuz) kullanıldı" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // 9) Tam Kan Sayımı (GEN-05): referans modu ve değerlendirme modu uyarısı
+  await selectTool(page, "Tam Kan Sayımı");
+  await page
+    .getByRole("group", { name: /Cinsiyet/ })
+    .locator("label")
+    .filter({ hasText: "Erkek" })
+    .click();
+  await page.getByRole("textbox", { name: /Yaş/ }).fill("16");
+  await expect(page.getByText("12,9–16,5").first()).toBeVisible();
+  await page.getByRole("textbox", { name: /Hemoglobin \(Hb\)/ }).fill("9");
+  await page.getByRole("textbox", { name: /Trombosit \(PLT\)/ }).fill("100");
+  await expect(page.getByRole("alert").filter({ hasText: "Anemi + trombositopeni" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // 10) Retikülosit Değerlendirme (GEN-06): referans modu ve CRC/RPI hipoproliferatif yanıt
+  await selectTool(page, "Retikülosit");
+  await page
+    .getByRole("group", { name: /Cinsiyet/ })
+    .locator("label")
+    .filter({ hasText: "Erkek" })
+    .click();
+  await page.getByRole("textbox", { name: /Yaş/ }).fill("8");
+  await expect(page.getByText("0,56–1,85").first()).toBeVisible();
+  await page.getByRole("textbox", { name: /Retikülosit \(%\)/ }).fill("1");
+  await page.getByRole("textbox", { name: /Hematokrit \(Hct\)/ }).fill("24");
+  await expect(page.getByRole("status").filter({ hasText: "hipoproliferatif yanıt" })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+
+  // 11) WBC Sayacı (GEN-07): etkileşimli hücre sayımı, WBC mutlak hesabı, SVG donut ve HBYS özeti
+  await selectTool(page, "WBC Sayacı");
+  await page.getByRole("button", { name: /Parçalı \(Seg\): 0/ }).click();
+  await page.getByRole("button", { name: /Parçalı \(Seg\): 1/ }).click();
+  await page.getByRole("button", { name: /Lenf \(Lym\): 0/ }).click();
+  await page.getByRole("textbox", { name: /Toplam Lökosit \(WBC\)/ }).fill("12000");
+  await expect(page.locator(".calc-donut-svg")).toBeVisible();
+  await expect(page.locator(".calc-summary-preview")).toContainText("Periferik Yayma Formülü (N=3, nRBC hariç):");
+  await expect(page.locator(".calc-summary-preview")).toContainText("ANC: 8.000 /µL");
   await expectNoHorizontalOverflow(page);
 });

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ToastProvider } from "@/components/ui/Toast";
 import type { CalculatorNote } from "@/lib/pediatrics/config";
@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   notes: new Map<string, CalculatorNote>(),
   updateCalculatorFavorites: vi.fn(),
   updateCalculatorConfig: vi.fn(),
+  extractCbcFromImage: vi.fn(),
   writeText: vi.fn(),
   trackPageView: vi.fn(),
 }));
@@ -19,6 +20,8 @@ vi.mock("@/lib/pediatrics/config", () => ({
 vi.mock("@/lib/firebase/callables", () => ({
   updateCalculatorFavorites: (...args: unknown[]) => h.updateCalculatorFavorites(...args),
   updateCalculatorConfig: (...args: unknown[]) => h.updateCalculatorConfig(...args),
+  extractCbcFromImage: (...args: unknown[]) => h.extractCbcFromImage(...args),
+  toUserMessage: (err: unknown) => (err instanceof Error ? err.message : "Hata"),
 }));
 
 vi.mock("@/lib/firebase/analytics", async () => {
@@ -32,11 +35,19 @@ vi.mock("@/lib/firebase/analytics", async () => {
 const { CalculatorsWorkspace } = await import("@/components/calculators/CalculatorsWorkspace");
 
 function renderWorkspace(
-  props: { isAdmin?: boolean; favoriteIds?: Array<"bsa_costeff" | "iv_maintenance_fluid"> } = {}
+  props: {
+    isAdmin?: boolean;
+    favoriteIds?: Array<"bsa_costeff" | "iv_maintenance_fluid">;
+    cloudCbcImportEnabled?: boolean;
+  } = {}
 ) {
   return render(
     <ToastProvider>
-      <CalculatorsWorkspace isAdmin={props.isAdmin ?? false} favoriteIds={props.favoriteIds ?? []} />
+      <CalculatorsWorkspace
+        isAdmin={props.isAdmin ?? false}
+        favoriteIds={props.favoriteIds ?? []}
+        cloudCbcImportEnabled={props.cloudCbcImportEnabled ?? false}
+      />
     </ToastProvider>
   );
 }
@@ -45,6 +56,7 @@ beforeEach(() => {
   h.notes = new Map();
   h.updateCalculatorFavorites.mockReset();
   h.updateCalculatorConfig.mockReset();
+  h.extractCbcFromImage.mockReset();
   h.writeText.mockReset().mockResolvedValue(undefined);
   h.trackPageView.mockReset();
   window.history.replaceState(null, "", "/calculators");
@@ -368,7 +380,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(within(refPanel).getAllByText(/\(Erişim: 19\.12\.2026\)/).length).toBeGreaterThanOrEqual(11);
   });
 
-  it("yenidoğan araçları arşivlendikten sonra katalog 13 araç ve 5 kategori gösterir; eski ?tool= URL'si temizlenir", () => {
+  it("yenidoğan araçları arşivlendikten sonra katalog 17 araç ve 5 kategori gösterir; eski ?tool= URL'si temizlenir", () => {
     window.history.replaceState(null, "", "/calculators?tool=corrected_age");
     renderWorkspace({
       favoriteIds: ["corrected_age" as unknown as "bsa_costeff"],
@@ -379,7 +391,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(window.location.search).toBe("?tool=bsa_costeff");
 
     // Katalog sayısı ve kategori çipleri yenidoğan araçları/kategorisi olmadan güncellenir
-    expect(screen.getByText("13 aktif araç")).toBeTruthy();
+    expect(screen.getByText("17 aktif araç")).toBeTruthy();
     const categoryGroup = screen.getByRole("group", { name: "Kategori süzgeci" });
     expect(
       within(categoryGroup)
@@ -388,10 +400,10 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     ).toEqual(["Tümü", "Genel", "Sıvı ve Elektrolit", "Nefroloji", "İmmünoloji", "Acil ve Skorlar"]);
     expect(within(categoryGroup).queryByRole("button", { name: "Neonatoloji" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Tüm araçlar \(13\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tüm araçlar \(17\)/ }));
     const panel = document.querySelector(".calc-catalog-panel") as HTMLElement;
     expect(panel.querySelectorAll(".calc-catalog-group")).toHaveLength(5);
-    expect(panel.querySelectorAll(".calc-tool-btn")).toHaveLength(13);
+    expect(panel.querySelectorAll(".calc-tool-btn")).toHaveLength(17);
   });
 
   it("mobilde (< 960px) arşivlenmiş ?tool= URL'si kataloğu açar ve eski parametreyi kaldırır", () => {
@@ -512,6 +524,254 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     fireEvent.change(screen.getByRole("textbox", { name: /T hücresi \(CD3\+\)/ }), { target: { value: "40" } });
     expect(screen.getByText("CD3+ (%) — Düşük")).toBeTruthy();
     expect(screen.getByText("2–6 yaş ★")).toBeTruthy();
+  });
+
+  it("Mayi Hesaplama (SIVI-03): canlı reçete, 500 mL şişe ölçeği ve %3 NaCl uyarısı", () => {
+    renderWorkspace();
+    selectTool(/Mayi Hesaplama/);
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "10" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Hedef Glukoz İnfüzyon Hızı \(GİH\)/ }), {
+      target: { value: "3,5" },
+    });
+
+    expect(screen.getByText("Hazırlama reçetesi (Toplam mayi ve 500 mL şişe)")).toBeTruthy();
+    expect(screen.getAllByText(/%3 NaCl \(hipertonik tuz\) kullanıldı/).length).toBeGreaterThanOrEqual(1);
+    const copyBox = document.querySelector(".calc-copy-box") as HTMLElement;
+    expect(within(copyBox).getByText(/Mayi Hesaplama \(10 kg, 1\.000 mL \/ 24 sa/)).toBeTruthy();
+    expect(within(copyBox).getByText(/Hazırlama \(500 mL şişe\):/)).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("combobox", { name: /Na kaynağı stratejisi/ }), {
+      target: { value: "na09_only" },
+    });
+    expect(screen.getByText(/%3 NaCl kapalı olduğu için hedef Na'ya ulaşılamadı/)).toBeTruthy();
+  });
+
+  it("Tam Kan Sayımı (GEN-05): referans modu, hasta değeri değerlendirmesi, birim değişimi ve uyarılar", () => {
+    renderWorkspace();
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "16" } });
+    expect(screen.getAllByText("12,9–16,5").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("14–<21 yaş (E)").length).toBeGreaterThanOrEqual(1);
+
+    // Hasta Hb (g/L) ve PLT (/µL) girişi → değerlendirme modu ve anemi + trombositopeni uyarısı
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Hemoglobin (Hb) birimi" })).getByRole("button", { name: "g/L" })
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: /Hemoglobin \(Hb\)/ }), { target: { value: "90" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Trombosit \(PLT\)/ }), { target: { value: "100" } });
+    expect(screen.getAllByText(/Anemi \+ trombositopeni/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("9,0 g/dL")).toBeTruthy();
+  });
+
+  it("Tam Kan Sayımı (GEN-05) Hızlı Aktar sekmesi: yalnızca GEN-05'te görünür, onay tablosundan doğrulayıp Hesapla'ya aktarır ve yaş/cinsiyeti değiştirmez", () => {
+    renderWorkspace();
+    // Diğer araçlarda Hızlı Aktar sekmesi yoktur
+    expect(screen.queryByRole("tab", { name: "Hızlı Aktar" })).toBeNull();
+
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+    const quickTab = screen.getByRole("tab", { name: "Hızlı Aktar" });
+    expect(quickTab).toBeTruthy();
+
+    fireEvent.click(quickTab);
+    const textarea = screen.getByLabelText("Tam kan sayımı metin çıktısı");
+    fireEvent.change(textarea, {
+      target: {
+        value: [
+          "Yaş: 10 yıl  Cinsiyet: Kız",
+          "Hemoglobin (HGB)\t92\tg/L\t115-155",
+          "Trombosit (PLT)\t110000\t/µL\t170000-380000",
+          "WBC\t3000\t/µL",
+          "Nötrofil %\t50\t%",
+          "Nötrofil #\t100\t/µL",
+        ].join("\n"),
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Metni ayrıştır" }));
+
+    // Onay tablosunda canlı #/% tutarsızlık ön uyarısı görünür
+    expect(screen.getByText("Onay ve Birim Doğrulama Tablosu")).toBeTruthy();
+    expect(screen.getByText("Mutlak (#) ve yüzde (%) değerleri arasında tutarsızlık")).toBeTruthy();
+
+    // Kullanıcı onay tablosunda Nötrofil # değerini düzeltir (1500 /µL) ve Hb satırını kontrol eder
+    fireEvent.change(screen.getByRole("textbox", { name: "Nötrofil (#) değeri" }), { target: { value: "1500" } });
+    expect(screen.queryByText("Mutlak (#) ve yüzde (%) değerleri arasında tutarsızlık")).toBeNull();
+
+    // Kullanıcı Nötrofil % satırının işaretini kaldırır → 4 parametre aktarılır
+    fireEvent.click(screen.getByRole("checkbox", { name: "Nötrofil (%) parametresini aktar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Onayla ve Hesapla'ya Aktar (4 parametre)" }));
+
+    // Otomatik Hesapla sekmesine geçilir; yaş ve cinsiyet hâlâ boştur (otomatik doldurulmaz)
+    expect(screen.getByRole("tab", { name: "Hesapla" }).getAttribute("aria-selected")).toBe("true");
+    expect((screen.getByRole("textbox", { name: /^Yaş/ }) as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("textbox", { name: /Hemoglobin \(Hb\)/ }) as HTMLInputElement).value).toBe("92");
+    expect((screen.getByRole("textbox", { name: /Trombosit \(PLT\)/ }) as HTMLInputElement).value).toBe("110000");
+
+    // Kullanıcı yaş ve cinsiyeti manuel girdiğinde aktarılan verilerle canlı değerlendirme çalışır
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /^Yaş/ }), { target: { value: "16" } });
+    expect(screen.getByText("9,2 g/dL")).toBeTruthy();
+    expect(screen.getAllByText(/Pansitopeni paterni/).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("Tam Kan Sayımı (GEN-05) Seçenek C bulut görsel okuma: bayrak kapalıyken bilgi verir; açıkken zorunlu kırpma + kimliksizleştirme teyidi ister", async () => {
+    // 1) Varsayılan kapalı durum: bulut okuma kapalı uyarısı görünür
+    const { unmount } = renderWorkspace({ cloudCbcImportEnabled: false });
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.getByText("Bulut görsel okuma şu an kapalı")).toBeTruthy();
+    unmount();
+
+    // 2) Bayrak açık durum: görsel seçilince zorunlu kırpma ekranı açılır ve teyit olmadan gönderilmez
+    const createObjUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:cbc-test");
+    const revokeObjUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillStyle: "",
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const toBlobSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((cb) =>
+        cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], { type: "image/jpeg" }))
+      );
+
+    h.extractCbcFromImage.mockResolvedValue({
+      items: [
+        { paramId: "hb", value: 11.4, unitId: "g_dl", unitInferred: false, confidence: "high" },
+        { paramId: "mcv", value: 78.2, unitId: null, unitInferred: false, confidence: "high" },
+      ],
+      model: "gemini-2.5-flash",
+      region: "europe-west1",
+    });
+
+    renderWorkspace({ cloudCbcImportEnabled: true });
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.queryByText("Bulut görsel okuma şu an kapalı")).toBeNull();
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "cbc.png", { type: "image/png" });
+    fireEvent.change(fileInput, { target: { files: [pngFile] } });
+
+    expect(screen.getByText("Kırpma ve Kimlik Gizleme Adımı")).toBeTruthy();
+    const img = screen.getByAltText("Kırpılacak tam kan sayımı görseli") as HTMLImageElement;
+    Object.defineProperty(img, "naturalWidth", { value: 800, configurable: true });
+    Object.defineProperty(img, "naturalHeight", { value: 600, configurable: true });
+    fireEvent.load(img);
+
+    const readBtn = screen.getByRole("button", { name: "Kırpılmış tabloyu oku (Bulut)" }) as HTMLButtonElement;
+    expect(readBtn.disabled).toBe(true);
+
+    // Hekim kimliksizleştirme teyidini işaretler
+    fireEvent.click(screen.getByRole("checkbox", { name: /hasta adı, TCKN, protokol no/ }));
+    expect(readBtn.disabled).toBe(false);
+
+    fireEvent.click(readBtn);
+
+    await waitFor(() => {
+      expect(h.extractCbcFromImage).toHaveBeenCalledTimes(1);
+    });
+    expect(h.extractCbcFromImage.mock.calls[0][0]).toMatchObject({
+      mimeType: "image/jpeg",
+      deidentificationConfirmed: true,
+    });
+
+    expect(screen.getByText("Onay ve Birim Doğrulama Tablosu")).toBeTruthy();
+    expect(screen.getByText("Bulut görsel okuma (europe-west1)")).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Hemoglobin (Hb) değeri" }) as HTMLInputElement).value).toBe("11,4");
+
+    fireEvent.click(screen.getByRole("button", { name: "Onayla ve Hesapla'ya Aktar (2 parametre)" }));
+    expect((screen.getByRole("textbox", { name: /Hemoglobin \(Hb\)/ }) as HTMLInputElement).value).toBe("11,4");
+    expect((screen.getByRole("textbox", { name: /^MCV/ }) as HTMLInputElement).value).toBe("78,2");
+
+    createObjUrl.mockRestore();
+    revokeObjUrl.mockRestore();
+    getContextSpy.mockRestore();
+    toBlobSpy.mockRestore();
+  });
+
+  it("Retikülosit (GEN-06): referans modu ve CRC/RPI değerlendirmesi", () => {
+    renderWorkspace();
+    selectTool(/Retikülosit \(CALIPER\)/);
+
+    fireEvent.click(within(screen.getByRole("group", { name: /Cinsiyet/ })).getByRole("radio", { name: "Erkek" }));
+    fireEvent.change(screen.getByRole("textbox", { name: /Yaş/ }), { target: { value: "8" } });
+    expect(screen.getAllByText("0,56–1,85").length).toBeGreaterThanOrEqual(1);
+
+    // Ret % ve Ret # tam satır (span-full); MRV ve IRF aynı satırda 2 sütun
+    const retPctGroup = screen.getByRole("textbox", { name: /Retikülosit \(%\)/ }).closest(".form-group");
+    const retAbsGroup = screen.getByRole("textbox", { name: /Retikülosit \(#\)/ }).closest(".form-group");
+    const mrvGroup = screen.getByRole("textbox", { name: /^MRV$/ }).closest(".form-group");
+    const irfGroup = screen.getByRole("textbox", { name: /^IRF$/ }).closest(".form-group");
+    expect(retPctGroup?.classList.contains("calc-field-span-full")).toBe(true);
+    expect(retAbsGroup?.classList.contains("calc-field-span-full")).toBe(true);
+    expect(mrvGroup?.classList.contains("calc-field-span-full")).toBe(false);
+    expect(irfGroup?.classList.contains("calc-field-span-full")).toBe(false);
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Retikülosit \(%\)/ }), { target: { value: "1,0" } });
+    fireEvent.change(screen.getByRole("textbox", { name: /Hematokrit \(Hct\)/ }), { target: { value: "24" } });
+    expect(screen.getByText("Düzeltilmiş Retikülosit (CRC) ve RPI")).toBeTruthy();
+    expect(screen.getAllByText(/hipoproliferatif yanıt/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("WBC Sayacı (GEN-07): dokunmatik/Numpad sayım, Geri Al, Doğrudan Giriş, 100 eşik diyaloğu, nRBC modu ve araç değişiminde sıfırlama", () => {
+    renderWorkspace();
+    selectTool(/WBC Sayacı \(Yayma\)/);
+
+    expect(screen.getByText(/Hücre sayımına başlamak için/)).toBeTruthy();
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("0");
+    const milestonesGroup = screen.getByRole("group", { name: "Hedef sayım ilerleme göstergeleri" });
+    expect(within(milestonesGroup).getByText("50")).toBeTruthy();
+    expect(within(milestonesGroup).getByText("100")).toBeTruthy();
+    expect(within(milestonesGroup).getByText("200")).toBeTruthy();
+    expect(within(milestonesGroup).queryByText("500")).toBeNull();
+    expect(within(milestonesGroup).queryByText("1000")).toBeNull();
+
+    // Parçalı (Seg) tıklama + Numpad3 (Lenfosit) kısayolu
+    fireEvent.click(screen.getByRole("button", { name: /Parçalı \(Seg\): 0/ }));
+    fireEvent.keyDown(window, { key: "3", code: "Numpad3" });
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("2");
+    expect(document.querySelector(".calc-donut-svg")).toBeTruthy();
+
+    // Geri Al son işlemi geri alır
+    fireEvent.click(screen.getByRole("button", { name: /Geri Al/ }));
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("1");
+
+    // Doğrudan sayı girişi: Parçalı = 60, Lenfosit = 40 → 100 hedef diyaloğu açılır
+    fireEvent.click(screen.getByRole("button", { name: "Parçalı için doğrudan sayı gir" }));
+    const directDialog = screen.getByRole("dialog", { name: /Doğrudan sayı girişi — Parçalı/ });
+    fireEvent.change(within(directDialog).getByRole("textbox", { name: /Hücre sayısı/ }), { target: { value: "60" } });
+    fireEvent.click(within(directDialog).getByRole("button", { name: "Uygula" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Lenf için doğrudan sayı gir" }));
+    const lymDialog = screen.getByRole("dialog", { name: /Doğrudan sayı girişi — Lenf/ });
+    fireEvent.change(within(lymDialog).getByRole("textbox", { name: /Hücre sayısı/ }), { target: { value: "40" } });
+    fireEvent.click(within(lymDialog).getByRole("button", { name: "Uygula" }));
+
+    const milestoneDialog = screen.getByRole("alertdialog", { name: "Toplam sayım 100 oldu" });
+    fireEvent.click(within(milestoneDialog).getByRole("button", { name: "Tamam, devam et" }));
+
+    // nRBC = 25 ve WBC = 20000 → varsayılan pediatrik (nRBC Hariç) modda Düzeltilmiş WBC = 16.000
+    fireEvent.click(screen.getByRole("button", { name: "nRBC için doğrudan sayı gir" }));
+    const nrbcDialog = screen.getByRole("dialog", { name: /Doğrudan sayı girişi — nRBC/ });
+    fireEvent.change(within(nrbcDialog).getByRole("textbox", { name: /Hücre sayısı/ }), { target: { value: "25" } });
+    fireEvent.click(within(nrbcDialog).getByRole("button", { name: "Uygula" }));
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Toplam Lökosit \(WBC\)/ }), { target: { value: "20000" } });
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("100");
+    expect(screen.getByText("16.000")).toBeTruthy();
+
+    // Tek tıkla nRBC Toplama Dahil moduna geçiş → toplam 125
+    fireEvent.click(screen.getByRole("button", { name: "nRBC Toplama Dahil" }));
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("125");
+
+    // Başka araca geçip dönünce RAM sıfırlanır
+    selectTool(/VYA — Costeff/);
+    selectTool(/WBC Sayacı \(Yayma\)/);
+    expect(screen.getByTestId("wbc-active-total").textContent).toBe("0");
   });
 
   it("varsayılan ilk aracı çift saymaz; araç seçimi ve Referans sekmesini PII sızdırmadan izler", () => {

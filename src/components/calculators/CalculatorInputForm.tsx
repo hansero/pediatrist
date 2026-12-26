@@ -70,7 +70,14 @@ export function CalculatorInputForm({
       const activeUnitId = entry.unitId ?? field.defaultUnitId ?? field.units?.[0]?.id;
       const hasMultiUnit = Boolean(field.units && field.units.length > 1);
       return (
-        <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+        <Field
+          key={field.id}
+          label={field.label}
+          hint={field.hint}
+          error={error}
+          required={field.required}
+          className={field.fullWidth ? "calc-field-span-full" : undefined}
+        >
           {(p) => (
             <div className="calc-input-row">
               <input

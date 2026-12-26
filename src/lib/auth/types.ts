@@ -23,6 +23,8 @@ export interface ClinicMemberSession {
   mfaRequired: boolean;
   /** Ortamda e-posta doğrulaması zorunlu mu? (`config/security`, D21) */
   emailVerificationRequired: boolean;
+  /** GEN-05 CBC bulut görsel okuma (`europe-west1` Vertex AI) açık mı? (`config/security`) */
+  cloudCbcImportEnabled: boolean;
   /** Onayladığı KVKK aydınlatma metni sürümü; hiç onaylamadıysa `null` (F9.1: güncel değilse onay istenir). */
   consentVersion: string | null;
   /** Kullanıcının sabitlediği favori hesaplayıcı kimlikleri (`users/{uid}`, F16.1, D30). */

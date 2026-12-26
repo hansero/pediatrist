@@ -18,10 +18,14 @@ import { QuizQuestionInput } from "./quizQuestion";
 import { AUDIENCE_REQUIRED_MESSAGE, hasAudience, normalizeLabel, normalizeLabels } from "./materials";
 import {
   CALCULATOR_IDS,
+  CBC_CLOUD_IMPORT,
+  CBC_IMPORT_PARAM_IDS,
+  CBC_IMPORT_UNIT_IDS,
   MATERIAL_FILE_TYPES,
   MATERIAL_UPLOAD,
   DEFAULT_REVEAL_POLICY,
   REVEAL_POLICIES,
+  REGION,
   ATTENDANCE_CODE_ALPHABET,
   ATTENDANCE_CODE_LENGTH,
   LIMITS,
@@ -213,6 +217,42 @@ export const UpdateCalculatorFavoritesRequest = z.object({
 });
 export const UpdateCalculatorFavoritesResponse = z.object({
   favoriteIds: z.array(z.enum(CALCULATOR_IDS)),
+});
+
+/**
+ * GEN-05 Tam Kan Sayımı (CBC) bulut görsel okuma (Seçenek C — Vertex AI europe-west1).
+ * Yalnızca kırpılmış, EXIF'ten arındırılmış görsel ve hekimin kimliksizleştirme teyidi kabul edilir;
+ * yanıt sıkı 21 parametrelik izin listesiyle döner (serbest metin veya kimlik alanı içermez).
+ */
+export const ExtractCbcFromImageRequest = z.object({
+  imageBase64: z
+    .string({ error: "Görsel verisi zorunludur." })
+    .trim()
+    .min(100, { error: "Görsel verisi geçersiz veya boş." })
+    .max(CBC_CLOUD_IMPORT.maxBase64Length, {
+      error: "Kırpılmış görsel 2 MB sınırını aşıyor. Lütfen yalnızca sonuç tablosunu kırpın.",
+    })
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, { error: "Görsel kodlaması geçersiz." }),
+  mimeType: z.enum(CBC_CLOUD_IMPORT.contentTypes, {
+    error: "Yalnızca JPEG, PNG veya WebP görselleri desteklenir.",
+  }),
+  deidentificationConfirmed: z.literal(true, {
+    error: "Görselde hasta adı, TCKN, protokol no, barkod ve tarih bulunmadığını doğrulamanız gerekir.",
+  }),
+});
+
+export const CbcExtractedItemSchema = z.object({
+  paramId: z.enum(CBC_IMPORT_PARAM_IDS),
+  value: z.number().finite().min(0).max(5_000_000),
+  unitId: z.enum(CBC_IMPORT_UNIT_IDS).nullable().optional(),
+  unitInferred: z.boolean(),
+  confidence: z.enum(["high", "medium"]),
+});
+
+export const ExtractCbcFromImageResponse = z.object({
+  items: z.array(CbcExtractedItemSchema).max(CBC_IMPORT_PARAM_IDS.length),
+  model: z.string().min(1).max(80),
+  region: z.literal(REGION),
 });
 
 // --- KVKK (F9.1) -------------------------------------------------------------------------------
@@ -619,6 +659,10 @@ export const CALLABLES = {
   updateCalculatorFavorites: {
     request: UpdateCalculatorFavoritesRequest,
     response: UpdateCalculatorFavoritesResponse,
+  },
+  extractCbcFromImage: {
+    request: ExtractCbcFromImageRequest,
+    response: ExtractCbcFromImageResponse,
   },
   acceptConsent: { request: AcceptConsentRequest, response: AcceptConsentResponse },
   deleteMember: { request: DeleteMemberRequest, response: DeleteMemberResponse },

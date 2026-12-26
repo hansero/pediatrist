@@ -891,6 +891,41 @@ Formüller, canlı adım adım çözüm (`steps`), geçerlilik ve kısıtlar, ku
 
 ---
 
+## 5C. Ek Araç — `fluid_calculator` (SIVI-03) Mayi Hesaplama (Uygulandı, 2026-12-24)
+
+> **Kapsam:** `SIVI-02` (`fluid_check`) çekirdek motoru `evaluateFluidCheck`'in tersi olarak çalışır. Yaş (isteğe bağlı rehberlik), vücut ağırlığı, hedef sıvı yöntemi (Holliday-Segar / Costeff VYA / kg bazlı), hedef Glukoz İnfüzyon Hızı (GİH) ve hedef Na konsantrasyonundan (hazır SF oranları veya serbest mEq/L) pratik bileşen `mL` reçetesi (toplam mayi + 500 mL şişe ölçeği) üretir.
+
+- **Kimlik:** `SIVI-03` · `fluid_calculator` · `Mayi Hesaplama` (Kategori: `fluids` / `Sıvı ve Elektrolit`)
+- **Stok havuzu:** `%0,9 NaCl`, `%3 NaCl` (varsayılan `na3_primary` Mikst Mayi stratejisi veya isteğe bağlı `na09_only`), `%5 / %10 / %20 / %30 / %50 Dekstroz`, isteğe bağlı `%7,5 KCl` (`mEq/L` veya `mEq/kg/gün`), `KPO₄ — Kaliphos` (`mmol PO₄/kg/gün` veya `mL`) ve `NaHCO₃` (`%8,4` veya `%4,2`; Na⁺ katkısı hedeften otomatik düşülür).
+- **Algoritma (`src/lib/pediatrics/formulas/fluidCalculator.ts`):** Sabit elektrolit katkıları pratik enjektör adımına (`< 1 mL → 0,1 mL`; `≥ 1 mL → 0,5 mL`) yuvarlanır; varsayılan Mikst Mayi (`na3_primary`) stratejisinde Na ihtiyacı en az hacimle `%3 NaCl` (513 mEq/L) üzerinden karşılanarak dekstroz için en geniş hacim bırakılır (çok düşük GİH'te `%5 D` tabanını aşmamak için `%0,9 NaCl` ile dengelenir); istenirse `na09_only` modu seçilebilir; kalan dekstroz hacmi ardışık iki stokla çaprazlanır (alligation); baz sıvılar toplam hacmi koruyarak yuvarlanır ve nihai 11 bileşen `evaluateFluidCheck` üzerinden doğrulanır.
+- **Güvenlik ve çıktılar:** 4 özet metrik (`Mayi Hacmi ve Hız`, `Gerçekleşen GİH`, `Gerçekleşen Na`, `Damar Yolu Uyumu`), toplam + 500 mL şişe reçete tablosu, hedef vs gerçekleşen tablosu, K/PO₄ limit tabloları, damar yolu uyum tablosu, `< 28 gün` yenidoğan / AAP 2018 / `%3 NaCl` / sapma uyarıları ve HBYS kopyalama özeti.
+- **Etkilenen dosyalar:** `functions/src/shared/constants.ts` (`CALCULATOR_IDS` → 14 araç), `src/lib/pediatrics/{types,registry}.ts`, `src/lib/pediatrics/formulas/fluidCalculator.ts`, `src/lib/pediatrics/tools/fluidCalculator.ts`, `tests/unit/pediatrics/{formulas,tools,registry,CalculatorsWorkspace}.test.{ts,tsx}`, `e2e/calculators.spec.ts`.
+
+---
+
+## 5D. Ek Araç — `pediatric_cbc` (GEN-05) Tam Kan Sayımı (CBC) Sınırları (CALIPER 2020) (Uygulandı, 2026-12-25)
+
+- **Kimlik:** `GEN-05` · `pediatric_cbc` · `Tam Kan Sayımı (CBC) Sınırları (CALIPER 2020)` (Kategori: `anthropometry` / `Genel`)
+- **Kapsam:** Standart **21 IVD CBC parametresi** (Eritrosit 8, Trombosit 2, Lökosit/Formül 11). Yaş aralığı makaleyle birebir **`0 gün–<21 yaş`**. *(Retikülosit parametreleri `GEN-06`'ya bırakılmıştır; 18 RUO araştırma parametresi ve NRBC dahil edilmez.)*
+- **Kaynak:** Tahmasebi H, Higgins V, Bohn MK, Hall A, Adeli K. *Am J Clin Pathol.* 2020;154(3):330–341 (`doi:10.1093/ajcp/aqaa059`, Beckman Coulter DxH 900, `n = 566`).
+- **Çift kullanım modu:** Yalnız `cinsiyet + yaş` (`Yaş gir` / `Tarih`) ile 3 referans tablosu; isteğe bağlı hasta CBC değerleri girildiğinde `Düşük / Normal / Yüksek` sınıflaması, çoklu seri (pansitopeni, anemi+trombositopeni, anemi+lökositoz/trombositoz), ağır eşikler (`Hb < 7`, `PLT < 50`, `ANC < 0,5`), psödotrombositopeni / yüksek MCHC, 6 ay–<6 yaş `Hb < 11,0 g/dL` demir eksikliği tarama eşiği notu ve lökosit `#`/`%` veri kalitesi tutarlılık kontrolleri (`WBC × % ÷ 100` vs `#`, `# > WBC`, 5 alt grup toplamı vs `WBC`, 5 yüzde toplamı `%95–%105`) üretilir.
+- **Hızlı Aktar sekmesi (`quick_import`, Seçenek A + Seçenek C):** `Hesapla` ve `Referans` sekmelerine ek olarak yalnızca `GEN-05` içinde açılır.
+  - **Yerel yol (varsayılan, 0 sunucu çağrısı):** HBYS/e-Nabız metin yapıştırma ve metin katmanlı PDF (`/pdfjs/pdf.worker.min.mjs`) %100 tarayıcı RAM'inde deterministik olarak 21 parametreye ayrıştırılır.
+  - **Bulut görsel okuma (Seçenek C — Vertex AI, özellik bayrağı arkasında):** `config/security.enableCloudCbcImport === true` olduğunda ekran görüntüsü ve taranmış PDF için açılır (güvenli varsayılan: `false`). İstemci tarafında **zorunlu kırpma + siyah kutu karartma + `<canvas>` ile EXIF/üstveri temizleme + hekim kimliksizleştirme teyidi** olmadan görsel gönderilmez. Sunucu (`extractCbcFromImage`, `europe-west1`, MFA + App Check + `panel:calculators`, 5/dk & 50/gün hız sınırı) görseli Storage/Firestore/loglara yazmadan yalnızca RAM'de tutar, kurumsal Vertex AI (`CBC_VERTEX_LOCATION=global`, `CBC_VERTEX_MODEL=gemini-3-flash-preview`; AB'de GA model açıldığında `CBC_VERTEX_LOCATION=europe-west1` yapılabilir) çağrısını 21 parametrelik sıkı izin listesiyle (`zod`) süzüp yalnızca meta bilgili denetim kaydı (`CBC_CLOUD_IMPORT_USED`) yazar.
+  - Motora aktarmadan önce her iki yolda da zorunlu **Onay ve Birim Doğrulama Tablosu** (satır seçimi, değer düzenleme, birim seçimi, canlı `#/%` tutarlılık ön uyarısı) sunulur; yaş/cinsiyet/tarih ve kişisel veriler hiçbir zaman otomatik çıkarılmaz veya üzerine yazılmaz. Kurumsal KVKK/BGYS veri akışı için bkz. [`docs/cbc_cloud_import_kvkk.md`](./cbc_cloud_import_kvkk.md).
+- **Etkilenen dosyalar:** `functions/src/shared/{constants,schemas,security}.ts`, `functions/src/{cbcImportService,rateLimit,config,index}.ts`, `src/lib/firebase/callables.ts`, `src/lib/auth/{types,ClinicSessionContext}.tsx`, `src/lib/pediatrics/data/caliperCbc2020.ts`, `src/lib/pediatrics/formulas/cbc.ts`, `src/lib/pediatrics/tools/pediatricCbc.ts`, `src/lib/pediatrics/parsers/{cbcTextParser,cbcLocalExtractor}.ts`, `src/components/calculators/{CbcImageCropper,CbcQuickImportPanel,CalculatorsWorkspace}.tsx`, `src/app/(protected)/calculators/page.tsx`, `tests/unit/pediatrics/{cbcTextParser,cbcCloudImport,CalculatorsWorkspace}.test.{ts,tsx}`, `functions/test/calculators.test.ts`, `docs/cbc_cloud_import_kvkk.md`.
+
+---
+
+## 5E. Ek Araç — `pediatric_reticulocyte` (GEN-06) Retikülosit Değerlendirme (CALIPER 2020) (Uygulandı, 2026-12-25)
+
+- **Kimlik:** `GEN-06` · `pediatric_reticulocyte` · `Retikülosit Değerlendirme (CALIPER 2020)` (Kategori: `anthropometry` / `Genel`)
+- **Kapsam:** CALIPER 2020 Tablo 1 **4 IVD retikülosit parametresi** (`Ret %`, `Ret #`, `MRV`, `IRF`; cinsiyet farkı yok, `0 gün–<21 yaş`) + `RBC × Ret % × 10` ile türetilmiş `Ret #` + yaş/cinsiyete özgü normal Hct (`GEN-05` `caliperCbc2020` tek kaynaktan) ve Hillman (1969) olgunlaşma süresiyle **CRC / RPI**.
+- **Güvenlik ve veri kalitesi:** `< 28 gün` yenidoğan ve `28 gün–<6 ay` erken süt çocukluğu notları, `RPI ≥ 2,0` vs `< 2,0` (hipoproliferatif) yorumları, yüksek IRF erken rejenerasyon sinyali, yalancı yüksek retikülosit hatırlatması (Tietz 2023) ve `RBC × Ret %` vs girilen `Ret #` tutarlılık uyarısı (`includeInCopy: false`).
+- **Etkilenen dosyalar:** `functions/src/shared/constants.ts` (`CALCULATOR_IDS` → 16 araç), `src/lib/pediatrics/data/caliperReticulocyte2020.ts`, `src/lib/pediatrics/formulas/reticulocyte.ts`, `src/lib/pediatrics/tools/pediatricReticulocyte.ts`, `src/lib/pediatrics/{types,registry}.ts`, `tests/unit/pediatrics/{formulas,tools,registry,CalculatorsWorkspace}.test.{ts,tsx}`, `e2e/calculators.spec.ts`.
+
+---
+
 ## 5B. Ek Araçlar — `bsa_haycock` (GEN-03) ve `ckid_u25_egfr` (NEF-02) (Uygulandı, 2026-12-19)
 
 ### 5B.1 `bsa_haycock` — Vücut Yüzey Alanı (VYA) — Haycock (`GEN-03`)

@@ -46,6 +46,8 @@ describe("üretim CSP'si", () => {
   it("geliştirme ve emülatör istisnaları üretimde yok; geniş jokerler yok", () => {
     const all = Object.values(prod).flat();
     expect(all).not.toContain("'unsafe-eval'");
+    expect(all).not.toContain("'wasm-unsafe-eval'");
+    expect(all.some((s) => /jsdelivr|unpkg|tessdata|generativelanguage/.test(s))).toBe(false);
     expect(all.some((s) => /localhost|127\.0\.0\.1/.test(s))).toBe(false);
     expect(all).not.toContain("https://*.googleapis.com");
     expect(all.some((s) => s.includes("firebaseio.com"))).toBe(false);

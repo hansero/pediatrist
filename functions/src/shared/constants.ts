@@ -176,8 +176,12 @@ export const CALCULATOR_IDS = [
   "bsa_mosteller",
   "bsa_haycock",
   "vital_signs",
+  "pediatric_cbc",
+  "pediatric_reticulocyte",
+  "wbc_counter",
   "iv_maintenance_fluid",
   "fluid_check",
+  "fluid_calculator",
   "schwartz_egfr",
   "ckid_u25_egfr",
   "pediatric_bp",
@@ -187,6 +191,46 @@ export const CALCULATOR_IDS = [
   "lymphocyte_subsets",
 ] as const;
 export type CalculatorId = (typeof CALCULATOR_IDS)[number];
+
+/** GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar izinli 21 parametre kimliği (istemci + sunucu tek kaynak). */
+export const CBC_IMPORT_PARAM_IDS = [
+  "hb",
+  "hct",
+  "rbc",
+  "mcv",
+  "mch",
+  "mchc",
+  "rdw",
+  "rdwSd",
+  "plt",
+  "mpv",
+  "wbc",
+  "neutAbs",
+  "neutPct",
+  "lymphAbs",
+  "lymphPct",
+  "monoAbs",
+  "monoPct",
+  "eosAbs",
+  "eosPct",
+  "basoAbs",
+  "basoPct",
+] as const;
+export type CbcImportParamId = (typeof CBC_IMPORT_PARAM_IDS)[number];
+
+/** GEN-05 çok birimli alanlarının izinli birim kimlikleri. */
+export const CBC_IMPORT_UNIT_IDS = ["g_dl", "g_l", "pct", "l_l", "e9_l", "per_ul"] as const;
+export type CbcImportUnitId = (typeof CBC_IMPORT_UNIT_IDS)[number];
+
+/** GEN-05 bulut görsel okuma (Seçenek C — Vertex AI europe-west1) istek sınırları. */
+export const CBC_CLOUD_IMPORT = {
+  /** Kırpılmış ve EXIF temizlenmiş görselin ham bayt üst sınırı (2 MB). */
+  maxImageBytes: 2 * 1024 * 1024,
+  /** Base64 karşılığı karakter üst sınırı (~2 MB ikili veri). */
+  maxBase64Length: 2_900_000,
+  contentTypes: ["image/jpeg", "image/png", "image/webp"] as const,
+} as const;
+export type CbcCloudImageMimeType = (typeof CBC_CLOUD_IMPORT.contentTypes)[number];
 
 // --- Materyaller -----------------------------------------------------------
 
