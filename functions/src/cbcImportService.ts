@@ -415,11 +415,7 @@ export const extractCbcFromImage = defineCallable("extractCbcFromImage", "panel:
     );
   }
 
-  // 2) Kullanıcı bazlı hız sınırları (dakikada 5, günde 50)
-  await enforceRateLimit(actor, "cbcCloudImportMinute");
-  await enforceRateLimit(actor, "cbcCloudImportDaily");
-
-  // 3) İkili boyut ve sihirli bayt doğrulaması (RAM içi)
+  // 2) İkili boyut ve sihirli bayt doğrulaması (RAM içi; hız sınırı kotası tüketmeden önce)
   const bytes = Buffer.from(data.imageBase64, "base64");
   if (bytes.byteLength === 0 || bytes.byteLength > CBC_CLOUD_IMPORT.maxImageBytes) {
     throw new HttpsError(
@@ -430,6 +426,10 @@ export const extractCbcFromImage = defineCallable("extractCbcFromImage", "panel:
   if (!verifyImageMagicBytes(bytes, data.mimeType)) {
     throw new HttpsError("invalid-argument", "Görsel içeriği bildirilen dosya biçimiyle eşleşmiyor.");
   }
+
+  // 3) Kullanıcı bazlı hız sınırları (dakikada 5, günde 50)
+  await enforceRateLimit(actor, "cbcCloudImportMinute");
+  await enforceRateLimit(actor, "cbcCloudImportDaily");
 
   // 4) Kurumsal Vertex AI (CBC_VERTEX_LOCATION; varsayılan global) çağrısı + sıkı 21 parametrelik izin listesi
   const model = resolveModelName();
