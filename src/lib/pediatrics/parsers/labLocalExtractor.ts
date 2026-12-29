@@ -38,7 +38,14 @@ const MAX_OUTPUT_DIMENSION = 1600;
 const MAX_PDF_TEXT_PAGES = 3;
 const MIN_PDF_TEXT_CHARS = 20;
 
-const SUPPORTED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/bmp"]);
+const SUPPORTED_IMAGE_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/bmp",
+  "image/heic",
+  "image/heif",
+]);
 
 export function isPdfFile(file: File): boolean {
   return file.type === "application/pdf" || file.name.toLocaleLowerCase("tr-TR").endsWith(".pdf");
@@ -46,7 +53,7 @@ export function isPdfFile(file: File): boolean {
 
 export function isImageFile(file: File): boolean {
   if (SUPPORTED_IMAGE_TYPES.has(file.type)) return true;
-  return /\.(?:png|jpe?g|webp|bmp)$/i.test(file.name);
+  return /\.(?:png|jpe?g|webp|bmp|heic|heif)$/i.test(file.name);
 }
 
 export function isSupportedLabFile(file: File): boolean {

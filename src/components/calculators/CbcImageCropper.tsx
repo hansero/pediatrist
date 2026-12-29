@@ -16,7 +16,8 @@ export function CbcImageCropper(props: CbcImageCropperProps) {
   return (
     <LabImageCropper
       {...props}
-      description="Yalnızca hemogram değer tablosunu çerçeve içine alın; hasta adı, TCKN, protokol no, barkod ve tarihi dışarıda bırakın veya siyah kutuyla karartın."
+      enableRotate
+      description="Yatay çekildiyse önce 90° döndürün; yalnızca hemogram değer tablosunu çerçeve içine alın, hasta adı, TCKN, protokol no, barkod ve tarihi dışarıda bırakın veya siyah kutuyla karartın."
       imageAlt="Kırpılacak tam kan sayımı görseli"
     />
   );

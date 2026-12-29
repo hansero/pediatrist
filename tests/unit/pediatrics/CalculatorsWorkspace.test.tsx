@@ -831,4 +831,57 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(nomogramSvg?.getAttribute("aria-label")).toContain("Metabolik Asidoz Bandı");
     expect(screen.getByText(/Venöz \(VBG\) — ABG bantları referans alınmıştır/)).toBeTruthy();
   });
+
+  it("CBC ve Kan Gazı Hızlı Aktar: Kamera ile çek düğmesi yalnızca ilgili bulut görsel okuma bayrağı açıkken görünür ve capture=environment ile kırpma ekranını açar", () => {
+    const createObjUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:camera-test");
+    const revokeObjUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+
+    // 1) Bayraklar kapalıyken kamera düğmesi ve capture girdisi yoktur
+    const { unmount } = renderWorkspace({ cloudCbcImportEnabled: false, cloudBloodGasImportEnabled: false });
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.queryByRole("button", { name: /Kamera ile çek/ })).toBeNull();
+    expect(document.querySelector('input[capture="environment"]')).toBeNull();
+
+    selectTool(/Kan Gazı Analizi/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.queryByRole("button", { name: /Kamera ile çek/ })).toBeNull();
+    expect(document.querySelector('input[capture="environment"]')).toBeNull();
+    unmount();
+
+    // 2) Bayraklar açıkken her iki panelde kamera düğmesi + capture="environment" çalışır ve 90° döndürmeli kırpma ekranını açar
+    renderWorkspace({ cloudCbcImportEnabled: true, cloudBloodGasImportEnabled: true });
+
+    selectTool(/Tam Kan Sayımı \(CBC\)/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.getByRole("button", { name: /Kamera ile çek/ })).toBeTruthy();
+    const cbcCameraInput = screen.getByLabelText("Kamera ile hemogram fotoğrafı çek") as HTMLInputElement;
+    expect(cbcCameraInput.getAttribute("capture")).toBe("environment");
+    expect(cbcCameraInput.getAttribute("accept")).toBe("image/*");
+    fireEvent.change(cbcCameraInput, {
+      target: {
+        files: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "cbc-camera.jpg", { type: "image/jpeg" })],
+      },
+    });
+    expect(screen.getByText("Kırpma ve Kimlik Gizleme Adımı")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /90° Sola/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /90° Sağa/ })).toBeTruthy();
+
+    selectTool(/Kan Gazı Analizi/);
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.getByRole("button", { name: /Kamera ile çek/ })).toBeTruthy();
+    const bgCameraInput = screen.getByLabelText("Kamera ile kan gazı fişi çek") as HTMLInputElement;
+    expect(bgCameraInput.getAttribute("capture")).toBe("environment");
+    expect(bgCameraInput.getAttribute("accept")).toBe("image/*");
+    fireEvent.change(bgCameraInput, {
+      target: {
+        files: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "bg-camera.jpg", { type: "image/jpeg" })],
+      },
+    });
+    expect(screen.getByText("Kırpma ve Kimlik Gizleme Adımı")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /90° Sola/ })).toBeTruthy();
+
+    createObjUrl.mockRestore();
+    revokeObjUrl.mockRestore();
+  });
 });

@@ -288,6 +288,10 @@ export function LabImageCropper({
           className="calc-cropper-img"
           draggable={false}
           onLoad={() => setImageReady(true)}
+          onError={() => {
+            setImageReady(false);
+            setPrepError("Görsel tarayıcıda açılamadı. Lütfen JPEG veya PNG formatında tekrar deneyin.");
+          }}
         />
 
         {/* Kırpma dışı karartma şeritleri */}

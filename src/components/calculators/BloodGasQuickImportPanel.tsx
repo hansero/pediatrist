@@ -86,6 +86,25 @@ function sourceBadgeLabel(source: ImportSourceKind): string {
   return "Metin ayrıştırma (yerel)";
 }
 
+function CameraIcon() {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+      <circle cx={12} cy={13} r={3} />
+    </svg>
+  );
+}
+
 /**
  * GEN-08 Kan Gazı Analizi Hızlı Aktar sekmesi:
  * - Metin yapıştırma (HBYS / e-Nabız / cihaz çıktısı) ve metin katmanlı PDF %100 tarayıcı belleğinde işlenir.
@@ -97,8 +116,10 @@ function sourceBadgeLabel(source: ImportSourceKind): string {
 export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }: BloodGasQuickImportPanelProps) {
   const textareaId = useId();
   const fileInputId = useId();
+  const cameraInputId = useId();
   const tableCaptionId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const [rawText, setRawText] = useState("");
   const [rows, setRows] = useState<EditableImportRow[]>([]);
@@ -322,10 +343,10 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
           aria-label="Fiş fotoğrafı, ekran görüntüsü veya PDF ile aktarım"
         >
           <div className="calc-import-card-head">
-            <h3>1. Fiş fotoğrafı, ekran görüntüsü veya PDF</h3>
+            <h3>1. Fiş fotoğrafı, kamera veya PDF</h3>
             <p className="field-hint">
               {cloudBloodGasImportEnabled
-                ? "Termal kan gazı fişini veya PDF'i yükleyin, sürükleyin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
+                ? "Termal kan gazı fişini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
                 : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
             </p>
           </div>
@@ -365,16 +386,29 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                 type="file"
                 accept={
                   cloudBloodGasImportEnabled
-                    ? "image/png,image/jpeg,image/webp,image/bmp,application/pdf"
+                    ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
                     : "application/pdf"
                 }
                 className="sr-only"
                 onChange={handleFileChange}
                 disabled={busy}
               />
+              {cloudBloodGasImportEnabled && (
+                <input
+                  ref={cameraInputRef}
+                  id={cameraInputId}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  aria-label="Kamera ile kan gazı fişi çek"
+                  onChange={handleFileChange}
+                  disabled={busy}
+                />
+              )}
               <p className="calc-import-drop-title">
                 {cloudBloodGasImportEnabled
-                  ? "PNG, JPG, WebP fiş fotoğrafı veya PDF bırakın ya da Ctrl+V ile yapıştırın"
+                  ? "PNG, JPG, WebP fiş fotoğrafı veya PDF bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
                   : "Metin katmanlı PDF dosyasını buraya bırakın"}
               </p>
               <div className="calc-import-drop-actions">
@@ -388,6 +422,19 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                 >
                   {cloudBloodGasImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
                 </Button>
+                {cloudBloodGasImportEnabled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    <CameraIcon />
+                    Kamera ile çek
+                  </Button>
+                )}
               </div>
             </div>
           )}

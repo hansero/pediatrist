@@ -91,6 +91,25 @@ function sourceBadgeLabel(source: ImportSourceKind): string {
   return "Metin ayrıştırma (yerel)";
 }
 
+function CameraIcon() {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+      <circle cx={12} cy={13} r={3} />
+    </svg>
+  );
+}
+
 /**
  * GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar sekmesi:
  * - Metin yapıştırma (HBYS / e-Nabız) ve metin katmanlı PDF %100 yerel tarayıcı belleğinde ayrıştırılır.
@@ -103,8 +122,10 @@ function sourceBadgeLabel(source: ImportSourceKind): string {
 export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuickImportPanelProps) {
   const textareaId = useId();
   const fileInputId = useId();
+  const cameraInputId = useId();
   const tableCaptionId = useId();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
 
   const [rawText, setRawText] = useState("");
   const [rows, setRows] = useState<EditableImportRow[]>([]);
@@ -328,10 +349,10 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
         {/* Kaynak 1: Görsel (Seçenek C — zorunlu kırpma/karartma) veya PDF */}
         <section className="surface-card calc-import-card" aria-label="Ekran görüntüsü veya PDF ile aktarım">
           <div className="calc-import-card-head">
-            <h3>1. Ekran görüntüsü veya PDF</h3>
+            <h3>1. Ekran görüntüsü, kamera veya PDF</h3>
             <p className="field-hint">
               {cloudCbcImportEnabled
-                ? "Hemogram görselini veya PDF'i yükleyin, sürükleyin ya da Ctrl+V ile yapıştırın; göndermeden önce kırpma ekranı açılır."
+                ? "Hemogram görselini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
                 : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
             </p>
           </div>
@@ -368,16 +389,29 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                 type="file"
                 accept={
                   cloudCbcImportEnabled
-                    ? "image/png,image/jpeg,image/webp,image/bmp,application/pdf"
+                    ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
                     : "application/pdf"
                 }
                 className="sr-only"
                 onChange={handleFileChange}
                 disabled={busy}
               />
+              {cloudCbcImportEnabled && (
+                <input
+                  ref={cameraInputRef}
+                  id={cameraInputId}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  aria-label="Kamera ile hemogram fotoğrafı çek"
+                  onChange={handleFileChange}
+                  disabled={busy}
+                />
+              )}
               <p className="calc-import-drop-title">
                 {cloudCbcImportEnabled
-                  ? "PNG, JPG, WebP veya PDF dosyasını bırakın ya da Ctrl+V ile yapıştırın"
+                  ? "PNG, JPG, WebP veya PDF dosyasını bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
                   : "Metin katmanlı PDF dosyasını buraya bırakın"}
               </p>
               <div className="calc-import-drop-actions">
@@ -391,6 +425,19 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                 >
                   {cloudCbcImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
                 </Button>
+                {cloudCbcImportEnabled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    <CameraIcon />
+                    Kamera ile çek
+                  </Button>
+                )}
               </div>
             </div>
           )}
