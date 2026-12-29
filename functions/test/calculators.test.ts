@@ -1,6 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { updateCalculatorConfig, updateCalculatorFavorites } from "../src/calculatorsService";
+import { bloodGasVertexCaller, extractBloodGasFromImage } from "../src/bloodGasImportService";
 import { cbcVertexCaller, extractCbcFromImage } from "../src/cbcImportService";
 import { CALCULATOR_IDS, LIMITS, REGION } from "../src/shared/constants";
 import { CALLABLES } from "../src/shared/schemas";
@@ -332,5 +333,99 @@ describe("extractCbcFromImage (Seçenek C — Vertex AI europe-west1)", () => {
       )
     );
     expect(denied.code).toBe("permission-denied");
+  });
+});
+
+describe("extractBloodGasFromImage (GEN-08 Seçenek C)", () => {
+  const validJpegBase64 = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+    Buffer.alloc(120, 0xaa),
+  ]).toString("base64");
+  const originalInvoke = bloodGasVertexCaller.invoke;
+
+  beforeEach(async () => {
+    await resetEmulators();
+    await createMember("r1", "user", "active");
+    bloodGasVertexCaller.invoke = async () => ({
+      items: [
+        { paramId: "ph", value: 7.26, unitId: null, unitInferred: false, confidence: "high" },
+        { paramId: "pco2", value: 26, unitId: "mmhg", unitInferred: false, confidence: "high" },
+        { paramId: "hco3", value: 11.5, unitId: null, unitInferred: false, confidence: "high" },
+        { paramId: "be", value: -14.2, unitId: null, unitInferred: false, confidence: "high" },
+        { paramId: "tco2", value: 13.0, unitId: null, unitInferred: false, confidence: "high" },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    bloodGasVertexCaller.invoke = originalInvoke;
+  });
+
+  it("ayrı enableCloudBloodGasImport bayrağı olmadan (CBC bayrağı açık olsa bile) reddedilir; açıkken 16 izinli parametreyi döner", async () => {
+    await setSecurityConfig({ enableCloudCbcImport: true, enableCloudBloodGasImport: false });
+    const blocked = await errorOf(
+      extractBloodGasFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(blocked.code).toBe("failed-precondition");
+
+    await setSecurityConfig({ enableCloudBloodGasImport: true });
+    const res = await extractBloodGasFromImage.run(
+      callableRequest(
+        { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+        asMember("r1")
+      )
+    );
+    const parsed = CALLABLES.extractBloodGasFromImage.response.parse(res);
+    expect(parsed.region).toBe(REGION);
+    expect(parsed.items.map((i) => i.paramId)).toEqual(["ph", "pco2", "hco3", "be"]);
+
+    const auditSnap = await getFirestore()
+      .collection("audit_logs")
+      .where("action", "==", "BLOOD_GAS_CLOUD_IMPORT_USED")
+      .get();
+    expect(auditSnap.size).toBe(1);
+    expect(auditSnap.docs[0].data().metadata).toMatchObject({ itemCount: 4, mimeType: "image/jpeg", region: REGION });
+    expect(JSON.stringify(auditSnap.docs[0].data())).not.toContain(validJpegBase64);
+  });
+
+  it("sahte MIME baytlarını kota tüketmeden reddeder ve hız sınırı aşımını engeller", async () => {
+    await setSecurityConfig({ enableCloudBloodGasImport: true });
+
+    const fakeBytes = Buffer.from("not-a-real-jpeg-image-payload-".repeat(6), "ascii").toString("base64");
+    for (let i = 0; i < 6; i += 1) {
+      const badMagic = await errorOf(
+        extractBloodGasFromImage.run(
+          callableRequest(
+            { imageBase64: fakeBytes, mimeType: "image/jpeg", deidentificationConfirmed: true },
+            asMember("r1")
+          )
+        )
+      );
+      expect(badMagic.code).toBe("invalid-argument");
+    }
+
+    // Sahte istekler kota tüketmediği için 5 geçerli istek sorunsuz geçer; 6. istek hız sınırına takılır
+    for (let i = 0; i < 5; i += 1) {
+      await extractBloodGasFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      );
+    }
+    const limited = await errorOf(
+      extractBloodGasFromImage.run(
+        callableRequest(
+          { imageBase64: validJpegBase64, mimeType: "image/jpeg", deidentificationConfirmed: true },
+          asMember("r1")
+        )
+      )
+    );
+    expect(limited.code).toBe("resource-exhausted");
   });
 });

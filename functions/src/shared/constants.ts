@@ -179,6 +179,7 @@ export const CALCULATOR_IDS = [
   "pediatric_cbc",
   "pediatric_reticulocyte",
   "wbc_counter",
+  "blood_gas_analysis",
   "iv_maintenance_fluid",
   "fluid_check",
   "fluid_calculator",
@@ -191,6 +192,31 @@ export const CALCULATOR_IDS = [
   "lymphocyte_subsets",
 ] as const;
 export type CalculatorId = (typeof CALCULATOR_IDS)[number];
+
+/** GEN-08 Kan Gazı Analizi Hızlı Aktar izinli 16 parametre kimliği (istemci + sunucu tek kaynak). */
+export const BLOOD_GAS_IMPORT_PARAM_IDS = [
+  "ph",
+  "pco2",
+  "hco3",
+  "be",
+  "na",
+  "cl",
+  "k",
+  "ica",
+  "albumin",
+  "lactate",
+  "glucose",
+  "po2",
+  "so2",
+  "fio2",
+  "cohb",
+  "methb",
+] as const;
+export type BloodGasImportParamId = (typeof BLOOD_GAS_IMPORT_PARAM_IDS)[number];
+
+/** GEN-08 çok birimli alanlarının izinli birim kimlikleri. */
+export const BLOOD_GAS_IMPORT_UNIT_IDS = ["mmhg", "kpa", "mmol_l", "mg_dl", "g_dl", "g_l", "pct", "ratio"] as const;
+export type BloodGasImportUnitId = (typeof BLOOD_GAS_IMPORT_UNIT_IDS)[number];
 
 /** GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar izinli 21 parametre kimliği (istemci + sunucu tek kaynak). */
 export const CBC_IMPORT_PARAM_IDS = [

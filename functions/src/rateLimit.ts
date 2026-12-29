@@ -20,6 +20,10 @@ export const RATE_LIMITS = {
   cbcCloudImportMinute: { limit: 5, windowMs: 60_000 },
   /** GEN-05 CBC bulut görsel okuma: günlük kota (üye başına). */
   cbcCloudImportDaily: { limit: 50, windowMs: 86_400_000 },
+  /** GEN-08 Kan Gazı bulut görsel okuma: dakikalık koruma. */
+  bloodGasCloudImportMinute: { limit: 5, windowMs: 60_000 },
+  /** GEN-08 Kan Gazı bulut görsel okuma: günlük kota (üye başına). */
+  bloodGasCloudImportDaily: { limit: 50, windowMs: 86_400_000 },
 } as const;
 export type RateBucket = keyof typeof RATE_LIMITS;
 

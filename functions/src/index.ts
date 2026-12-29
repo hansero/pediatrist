@@ -32,4 +32,5 @@ export {
 export { createMaterial, finalizeMaterialUpload, updateMaterial, deleteMaterial } from "./materialsService";
 export { updateCalculatorConfig, updateCalculatorFavorites } from "./calculatorsService";
 export { extractCbcFromImage } from "./cbcImportService";
+export { extractBloodGasFromImage } from "./bloodGasImportService";
 export { acceptConsent, deleteMember, exportMemberData } from "./privacyService";

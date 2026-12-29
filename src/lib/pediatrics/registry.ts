@@ -1,3 +1,4 @@
+import { bloodGasAnalysisTool } from "./tools/bloodGasAnalysis";
 import { bsaCosteffTool } from "./tools/bsaCosteff";
 import { bsaHaycockTool } from "./tools/bsaHaycock";
 import { bsaMostellerTool } from "./tools/bsaMosteller";
@@ -33,6 +34,7 @@ const TOOLS: Record<PediatricCalculatorId, CalculatorDefinition> = {
   pediatric_cbc: pediatricCbcTool,
   pediatric_reticulocyte: pediatricReticulocyteTool,
   wbc_counter: wbcCounterTool,
+  blood_gas_analysis: bloodGasAnalysisTool,
   iv_maintenance_fluid: ivMaintenanceFluidTool,
   fluid_check: fluidCheckTool,
   fluid_calculator: fluidCalculatorTool,

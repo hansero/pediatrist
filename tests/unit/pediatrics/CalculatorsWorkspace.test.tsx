@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
   updateCalculatorFavorites: vi.fn(),
   updateCalculatorConfig: vi.fn(),
   extractCbcFromImage: vi.fn(),
+  extractBloodGasFromImage: vi.fn(),
   writeText: vi.fn(),
   trackPageView: vi.fn(),
 }));
@@ -21,6 +22,7 @@ vi.mock("@/lib/firebase/callables", () => ({
   updateCalculatorFavorites: (...args: unknown[]) => h.updateCalculatorFavorites(...args),
   updateCalculatorConfig: (...args: unknown[]) => h.updateCalculatorConfig(...args),
   extractCbcFromImage: (...args: unknown[]) => h.extractCbcFromImage(...args),
+  extractBloodGasFromImage: (...args: unknown[]) => h.extractBloodGasFromImage(...args),
   toUserMessage: (err: unknown) => (err instanceof Error ? err.message : "Hata"),
 }));
 
@@ -39,6 +41,7 @@ function renderWorkspace(
     isAdmin?: boolean;
     favoriteIds?: Array<"bsa_costeff" | "iv_maintenance_fluid">;
     cloudCbcImportEnabled?: boolean;
+    cloudBloodGasImportEnabled?: boolean;
   } = {}
 ) {
   return render(
@@ -47,6 +50,7 @@ function renderWorkspace(
         isAdmin={props.isAdmin ?? false}
         favoriteIds={props.favoriteIds ?? []}
         cloudCbcImportEnabled={props.cloudCbcImportEnabled ?? false}
+        cloudBloodGasImportEnabled={props.cloudBloodGasImportEnabled ?? false}
       />
     </ToastProvider>
   );
@@ -57,6 +61,7 @@ beforeEach(() => {
   h.updateCalculatorFavorites.mockReset();
   h.updateCalculatorConfig.mockReset();
   h.extractCbcFromImage.mockReset();
+  h.extractBloodGasFromImage.mockReset();
   h.writeText.mockReset().mockResolvedValue(undefined);
   h.trackPageView.mockReset();
   window.history.replaceState(null, "", "/calculators");
@@ -380,7 +385,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(within(refPanel).getAllByText(/\(Erişim: 19\.12\.2026\)/).length).toBeGreaterThanOrEqual(11);
   });
 
-  it("yenidoğan araçları arşivlendikten sonra katalog 17 araç ve 5 kategori gösterir; eski ?tool= URL'si temizlenir", () => {
+  it("yenidoğan araçları arşivlendikten sonra katalog 18 araç ve 5 kategori gösterir; eski ?tool= URL'si temizlenir", () => {
     window.history.replaceState(null, "", "/calculators?tool=corrected_age");
     renderWorkspace({
       favoriteIds: ["corrected_age" as unknown as "bsa_costeff"],
@@ -391,7 +396,7 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(window.location.search).toBe("?tool=bsa_costeff");
 
     // Katalog sayısı ve kategori çipleri yenidoğan araçları/kategorisi olmadan güncellenir
-    expect(screen.getByText("17 aktif araç")).toBeTruthy();
+    expect(screen.getByText("18 aktif araç")).toBeTruthy();
     const categoryGroup = screen.getByRole("group", { name: "Kategori süzgeci" });
     expect(
       within(categoryGroup)
@@ -400,10 +405,10 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     ).toEqual(["Tümü", "Genel", "Sıvı ve Elektrolit", "Nefroloji", "İmmünoloji", "Acil ve Skorlar"]);
     expect(within(categoryGroup).queryByRole("button", { name: "Neonatoloji" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /^Tüm araçlar \(17\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tüm araçlar \(18\)/ }));
     const panel = document.querySelector(".calc-catalog-panel") as HTMLElement;
     expect(panel.querySelectorAll(".calc-catalog-group")).toHaveLength(5);
-    expect(panel.querySelectorAll(".calc-tool-btn")).toHaveLength(17);
+    expect(panel.querySelectorAll(".calc-tool-btn")).toHaveLength(18);
   });
 
   it("mobilde (< 960px) arşivlenmiş ?tool= URL'si kataloğu açar ve eski parametreyi kaldırır", () => {
@@ -795,5 +800,35 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     expect(h.trackPageView).toHaveBeenLastCalledWith("/calculators/iv_maintenance_fluid/tab/reference");
     expect(JSON.stringify(h.trackPageView.mock.calls)).not.toContain("12,5");
     expect(JSON.stringify(h.trackPageView.mock.calls)).not.toContain("12.5");
+  });
+
+  it("GEN-08 Kan Gazı Analizi: Hızlı Aktar yerel metin ayrıştırır, örnek türünü korur ve vektörize Yonca Yaprağı SVG çizer", () => {
+    renderWorkspace({ cloudBloodGasImportEnabled: false });
+    selectTool(/Kan Gazı Analizi/);
+
+    // Örnek türünü Venöz seç → Hızlı Aktar bunu asla değiştirmemeli
+    fireEvent.click(screen.getByRole("radio", { name: "Venöz (VBG)" }));
+
+    // Hızlı Aktar sekmesine geç ve cihaz çıktısı yapıştır
+    fireEvent.click(screen.getByRole("tab", { name: "Hızlı Aktar" }));
+    expect(screen.getByText(/Kan gazı bulut görsel okuma şu an kapalı/)).toBeTruthy();
+
+    const textarea = screen.getByLabelText("Kan gazı metin çıktısı");
+    fireEvent.change(textarea, {
+      target: {
+        value: "pH\t7,26\npCO2\t26,0\tmmHg\ncHCO3-(P)\t11,5\tmmol/L\ntCO2\t13,2\nSBC\t15,0\ncNa+\t136\ncCl-\t100",
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Metni ayrıştır" }));
+
+    expect(screen.getByText(/Onay ve Birim Doğrulama Tablosu/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Onayla ve Hesapla'ya Aktar/ }));
+
+    // Hesapla sekmesine döndü, Venöz (VBG) seçimi korundu ve vektörize Yonca Yaprağı SVG çizildi
+    expect((screen.getByRole("radio", { name: "Venöz (VBG)" }) as HTMLInputElement).checked).toBe(true);
+    const nomogramSvg = document.querySelector(".calc-nomogram-svg");
+    expect(nomogramSvg).toBeTruthy();
+    expect(nomogramSvg?.getAttribute("aria-label")).toContain("Metabolik Asidoz Bandı");
+    expect(screen.getByText(/Venöz \(VBG\) — ABG bantları referans alınmıştır/)).toBeTruthy();
   });
 });

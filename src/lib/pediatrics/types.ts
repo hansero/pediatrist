@@ -1,7 +1,7 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Pediatri hesaplama motorunun 17 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 18 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;
@@ -137,8 +137,18 @@ export interface OutputTable {
   highlightColumns?: number[];
 }
 
+export type AcidBaseNomogramRegionId =
+  | "normal"
+  | "acute_resp_acidosis"
+  | "chronic_resp_acidosis"
+  | "metabolic_acidosis"
+  | "metabolic_alkalosis"
+  | "acute_resp_alkalosis"
+  | "chronic_resp_alkalosis"
+  | "mixed_or_borderline";
+
 /**
- * Faz 1 görsel tipleri (`O-10`: `chart2d` Faz 2 Bilirubin/Persentil eğrileriyle birlikte eklenecektir).
+ * Hesaplayıcı görsel tipleri (saf erişilebilir SVG; harici grafik kütüphanesi kullanılmaz).
  */
 export type OutputVisual =
   | {
@@ -174,6 +184,21 @@ export type OutputVisual =
         color: string;
         detailText: string;
       }>;
+      note?: string;
+    }
+  | {
+      kind: "acidBaseNomogram";
+      title: string;
+      sampleType: "arterial" | "venous" | "capillary";
+      ph: number;
+      hco3: number;
+      pco2: number;
+      hhHco3: number;
+      hhMismatch: boolean;
+      regionId: AcidBaseNomogramRegionId;
+      regionLabel: string;
+      regionSummary: string;
+      outOfBounds: boolean;
       note?: string;
     };
 

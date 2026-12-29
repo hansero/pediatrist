@@ -2078,6 +2078,90 @@
   overflow-wrap: anywhere;
 }
 
+/* --- GEN-08 Vektörize Asit-Baz Nomogramı ("Yonca Yaprağı") --- */
+
+.calc-nomogram-card {
+  gap: var(--space-3);
+}
+
+.calc-nomogram-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.calc-nomogram-sample-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+}
+
+.calc-nomogram-svg {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+}
+
+.calc-nomogram-band {
+  fill: var(--status-success);
+  fill-opacity: 0.22;
+  stroke: var(--status-success);
+  stroke-opacity: 0.55;
+  stroke-width: 0.9;
+  transition: fill-opacity 0.15s ease, stroke-width 0.15s ease;
+}
+
+.calc-nomogram-band.is-active {
+  fill: var(--clinical-primary);
+  fill-opacity: 0.32;
+  stroke: var(--clinical-primary);
+  stroke-opacity: 0.95;
+  stroke-width: 1.7;
+}
+
+.calc-nomogram-normal {
+  fill: var(--bg-surface);
+  fill-opacity: 0.95;
+  stroke: var(--text-primary);
+  stroke-width: 1.1;
+}
+
+.calc-nomogram-normal.is-active {
+  fill: var(--status-success-bg);
+  stroke: var(--status-success);
+  stroke-width: 2;
+}
+
+.calc-nomogram-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.calc-nomogram-region-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.calc-nomogram-coords {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
 .calc-donut-legend-val {
   color: var(--text-secondary);
   font-size: 0.82rem;

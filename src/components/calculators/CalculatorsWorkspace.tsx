@@ -26,6 +26,7 @@ import { CalculatorOutputPanel } from "./CalculatorOutputPanel";
 import { CalculatorReferencePanel, NoteDialog } from "./CalculatorReferencePanel";
 import { WbcCounterInputPanel } from "./WbcCounterInputPanel";
 import { CbcQuickImportPanel, type CbcQuickImportApplyPayload } from "./CbcQuickImportPanel";
+import { BloodGasQuickImportPanel, type BloodGasQuickImportApplyPayload } from "./BloodGasQuickImportPanel";
 
 const TOOL_PARAM = "tool";
 
@@ -34,6 +35,8 @@ export interface CalculatorsWorkspaceProps {
   favoriteIds: readonly CalculatorId[];
   /** `config/security.enableCloudCbcImport` — GEN-05 bulut görsel okuma bayrağı (varsayılan `false`). */
   cloudCbcImportEnabled?: boolean;
+  /** `config/security.enableCloudBloodGasImport` — GEN-08 bulut görsel okuma bayrağı (varsayılan `false`). */
+  cloudBloodGasImportEnabled?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export function CalculatorsWorkspace({
   isAdmin,
   favoriteIds,
   cloudCbcImportEnabled = false,
+  cloudBloodGasImportEnabled = false,
 }: CalculatorsWorkspaceProps) {
   const notes = useCalculatorNotes();
   const toast = useToast();
@@ -172,6 +176,7 @@ export function CalculatorsWorkspace({
               notesLoading={notes.status === "loading"}
               isAdmin={isAdmin}
               cloudCbcImportEnabled={cloudCbcImportEnabled}
+              cloudBloodGasImportEnabled={cloudBloodGasImportEnabled}
               onEditNote={isAdmin ? () => setEditing(selectedTool) : undefined}
             />
           </div>
@@ -199,6 +204,7 @@ function ActiveToolWorkspace({
   notesLoading,
   isAdmin,
   cloudCbcImportEnabled,
+  cloudBloodGasImportEnabled,
   onEditNote,
 }: {
   tool: CalculatorDefinition;
@@ -209,6 +215,7 @@ function ActiveToolWorkspace({
   notesLoading: boolean;
   isAdmin: boolean;
   cloudCbcImportEnabled: boolean;
+  cloudBloodGasImportEnabled: boolean;
   onEditNote?: () => void;
 }) {
   const [rawValues, setRawValues] = useState<RawInputValues>(() => createInitialRawInputs(tool));
@@ -286,6 +293,40 @@ function ActiveToolWorkspace({
         : `${allowedEntries.length} CBC parametresi Hesapla sekmesine aktarıldı.`,
       { tone: "success" }
     );
+  }
+
+  function handleApplyBloodGasImport(payload: BloodGasQuickImportApplyPayload) {
+    const protectedFields = new Set(["sampleType", "respDuration", "ageGroup"]);
+    const allowedEntries = payload.entries.filter((e) => !protectedFields.has(e.paramId));
+    if (allowedEntries.length === 0) return;
+
+    setRawValues((prev) => {
+      const next: RawInputValues = { ...prev };
+      for (const entry of allowedEntries) {
+        next[entry.paramId] = {
+          raw: entry.raw,
+          ...(entry.unitId
+            ? { unitId: entry.unitId }
+            : prev[entry.paramId]?.unitId
+              ? { unitId: prev[entry.paramId].unitId }
+              : {}),
+        };
+      }
+      return next;
+    });
+
+    setTouched((prev) => {
+      const next = { ...prev };
+      for (const entry of allowedEntries) {
+        next[entry.paramId] = true;
+      }
+      return next;
+    });
+
+    setActiveTab("compute");
+    toast.show(`${allowedEntries.length} kan gazı parametresi aktarıldı. Örnek türünü (ABG/VBG/CBG) doğrulayın.`, {
+      tone: "success",
+    });
   }
 
   return (
@@ -377,7 +418,20 @@ function ActiveToolWorkspace({
                   ),
                 },
               ]
-            : []),
+            : tool.id === "blood_gas_analysis"
+              ? [
+                  {
+                    id: "quick_import",
+                    label: "Hızlı Aktar",
+                    content: (
+                      <BloodGasQuickImportPanel
+                        cloudBloodGasImportEnabled={cloudBloodGasImportEnabled}
+                        onApply={handleApplyBloodGasImport}
+                      />
+                    ),
+                  },
+                ]
+              : []),
           {
             id: "reference",
             label: "Referans",

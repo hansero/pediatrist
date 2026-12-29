@@ -26,7 +26,12 @@ export async function resetEmulators() {
  * yalnızca sınadığı şartı açar. `null` dokümanı siler (güvenli varsayılan: her şey zorunlu).
  */
 export async function setSecurityConfig(
-  config: { requireMfa?: unknown; requireEmailVerified?: unknown; enableCloudCbcImport?: unknown } | null
+  config: {
+    requireMfa?: unknown;
+    requireEmailVerified?: unknown;
+    enableCloudCbcImport?: unknown;
+    enableCloudBloodGasImport?: unknown;
+  } | null
 ) {
   const ref = getFirestore().collection("config").doc("security");
   if (config === null) await ref.delete();

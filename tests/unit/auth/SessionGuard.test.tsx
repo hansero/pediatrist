@@ -25,6 +25,7 @@ const session = (status: "active" | "pending"): ClinicMemberSession => ({
   mfaRequired: true,
   emailVerificationRequired: false,
   cloudCbcImportEnabled: false,
+  cloudBloodGasImportEnabled: false,
   consentVersion: KVKK_NOTICE_VERSION,
   favoriteCalculators: [],
   panelAccess: { materials: true, calculators: true, attendance: true, quizzes: true },

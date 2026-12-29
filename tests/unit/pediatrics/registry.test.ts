@@ -10,7 +10,7 @@ import { CALCULATOR_CATEGORIES, PEDIATRIC_CALCULATOR_IDS, type CalculatorResult 
 
 describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
   it("PEDIATRIC_CALCULATOR_IDS ile 1-1 eşleşir, benzersiz ID ve kod taşır", () => {
-    expect(PEDIATRIC_CALCULATORS).toHaveLength(17);
+    expect(PEDIATRIC_CALCULATORS).toHaveLength(18);
     expect(PEDIATRIC_CALCULATORS.map((c) => c.id)).toEqual([...PEDIATRIC_CALCULATOR_IDS]);
     expect(CALCULATOR_CATEGORIES.map((c) => c.id)).toEqual([
       "anthropometry",
@@ -79,6 +79,10 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(filterCalculators("comak").map((c) => c.id)).toEqual(["wbc_counter"]);
     expect(filterCalculators("nrbc").map((c) => c.id)).toEqual(["wbc_counter"]);
     expect(filterCalculators("wbc").map((c) => c.id)).toEqual(["pediatric_cbc", "wbc_counter"]);
+    expect(filterCalculators("kan gazi").map((c) => c.id)).toEqual(["blood_gas_analysis"]);
+    expect(filterCalculators("yonca").map((c) => c.id)).toEqual(["blood_gas_analysis"]);
+    expect(filterCalculators("winters").map((c) => c.id)).toEqual(["blood_gas_analysis"]);
+    expect(filterCalculators("abg").map((c) => c.id)).toEqual(["blood_gas_analysis"]);
     expect(filterCalculators("krup").map((c) => c.id)).toEqual(["westley_croup"]);
     expect(filterCalculators("gks").map((c) => c.id)).toEqual(["pediatric_gcs"]);
     expect(filterCalculators("immunglobulin").map((c) => c.id)).toEqual(["immunoglobulins"]);
@@ -99,6 +103,7 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
       "pediatric_cbc",
       "pediatric_reticulocyte",
       "wbc_counter",
+      "blood_gas_analysis",
     ]);
     expect(filterCalculators("", "nephrology").map((c) => c.id)).toEqual([
       "schwartz_egfr",
@@ -199,5 +204,12 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(wbcInit.nrbc).toEqual({ raw: "0" });
     expect(wbcInit.nrbcMode).toEqual({ raw: "excluded" });
     expect(wbcInit.wbc).toEqual({ raw: "", unitId: "per_ul" });
+
+    const bgInit = createInitialRawInputs(getCalculatorById("blood_gas_analysis")!);
+    expect(bgInit.sampleType).toEqual({ raw: "arterial" });
+    expect(bgInit.respDuration).toEqual({ raw: "acute" });
+    expect(bgInit.ageGroup).toEqual({ raw: "child" });
+    expect(bgInit.pco2).toEqual({ raw: "", unitId: "mmhg" });
+    expect(bgInit.fio2).toEqual({ raw: "", unitId: "pct" });
   });
 });

@@ -17,6 +17,8 @@ import { z } from "./zod";
 import { QuizQuestionInput } from "./quizQuestion";
 import { AUDIENCE_REQUIRED_MESSAGE, hasAudience, normalizeLabel, normalizeLabels } from "./materials";
 import {
+  BLOOD_GAS_IMPORT_PARAM_IDS,
+  BLOOD_GAS_IMPORT_UNIT_IDS,
   CALCULATOR_IDS,
   CBC_CLOUD_IMPORT,
   CBC_IMPORT_PARAM_IDS,
@@ -251,6 +253,27 @@ export const CbcExtractedItemSchema = z.object({
 
 export const ExtractCbcFromImageResponse = z.object({
   items: z.array(CbcExtractedItemSchema).max(CBC_IMPORT_PARAM_IDS.length),
+  model: z.string().min(1).max(80),
+  region: z.literal(REGION),
+});
+
+/**
+ * GEN-08 Kan Gazı Analizi bulut görsel okuma (Seçenek C — Vertex AI).
+ * Yalnızca kırpılmış, EXIF'ten arındırılmış görsel ve kimliksizleştirme teyidi kabul edilir;
+ * yanıt sıkı 16 parametrelik izin listesiyle döner (serbest metin veya kimlik alanı içermez).
+ */
+export const ExtractBloodGasFromImageRequest = ExtractCbcFromImageRequest;
+
+export const BloodGasExtractedItemSchema = z.object({
+  paramId: z.enum(BLOOD_GAS_IMPORT_PARAM_IDS),
+  value: z.number().finite().min(-50).max(5000),
+  unitId: z.enum(BLOOD_GAS_IMPORT_UNIT_IDS).nullable().optional(),
+  unitInferred: z.boolean(),
+  confidence: z.enum(["high", "medium"]),
+});
+
+export const ExtractBloodGasFromImageResponse = z.object({
+  items: z.array(BloodGasExtractedItemSchema).max(BLOOD_GAS_IMPORT_PARAM_IDS.length),
   model: z.string().min(1).max(80),
   region: z.literal(REGION),
 });
@@ -663,6 +686,10 @@ export const CALLABLES = {
   extractCbcFromImage: {
     request: ExtractCbcFromImageRequest,
     response: ExtractCbcFromImageResponse,
+  },
+  extractBloodGasFromImage: {
+    request: ExtractBloodGasFromImageRequest,
+    response: ExtractBloodGasFromImageResponse,
   },
   acceptConsent: { request: AcceptConsentRequest, response: AcceptConsentResponse },
   deleteMember: { request: DeleteMemberRequest, response: DeleteMemberResponse },
