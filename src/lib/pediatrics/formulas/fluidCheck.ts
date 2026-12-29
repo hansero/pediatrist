@@ -1,12 +1,17 @@
 import { costeffBsa } from "./bsa";
-import { POTASSIUM_LIMITS, hollidaySegarMaintenance } from "./fluids";
+import {
+  DEXTROSE_ANHYDROUS_MW,
+  DEXTROSE_MONOHYDRATE_MW,
+  MAINTENANCE_ADULT_CAP_ML,
+  POTASSIUM_LIMITS,
+  hollidaySegarMaintenance,
+} from "./fluids";
 
-export { POTASSIUM_LIMITS };
+export { DEXTROSE_ANHYDROUS_MW, DEXTROSE_MONOHYDRATE_MW, MAINTENANCE_ADULT_CAP_ML, POTASSIUM_LIMITS };
 
 export const FLUID_CHECK_MAX_DAILY_ML = 4000;
 export const FLUID_CHECK_MAX_BSA_M2 = 2;
 export const FLUID_CHECK_VOLUME_EPSILON_ML = 0.1;
-export const DEXTROSE_MONOHYDRATE_MW = 198.17;
 /** B. Braun Enjeksiyonluk Potasyum Fosfat (Kaliphos, 20 mL ampul): 1 mL = 1 mmol (1 mEq) K⁺ + 0,6 mmol PO₄. */
 export const KPO4_K_MEQ_PER_ML = 1;
 export const KPO4_PO4_MMOL_PER_ML = 0.6;
@@ -288,13 +293,13 @@ export function evaluateFluidCheck(input: FluidCheckInput): FluidCheckOutput {
     },
   };
 
-  // Glukoz, GİH ve tahmini ozmolarite (yalnız mayi içi; Kaliphos 1,6 mOsm/mL = 1,0 K⁺ + 0,6 PO₄)
+  // Glukoz, GİH ve tahmini ozmolarite (yalnız mayi içi; Kaliphos 1,6 mOsm/mL = 1,0 K⁺ + 0,6 PO₄; koruyucu susuz dekstroz MA 180,16)
   const glucoseG = dex5Ml * 0.05 + dex10Ml * 0.1 + dex20Ml * 0.2 + dex30Ml * 0.3 + dex50Ml * 0.5;
   const dextrosePct = (glucoseG * 100) / bagVolumeMl;
   const infusionGihMgKgMin = (glucoseG * 1000) / (weightKg * infusionHours * 60);
   const avg24hGihMgKgMin = (glucoseG * 1000) / (weightKg * 1440);
   const osmolarityMosmL =
-    ((2 * (naMeq + kclKMeq) + kpo4KMeq + po4Mmol + (glucoseG * 1000) / DEXTROSE_MONOHYDRATE_MW) * 1000) / bagVolumeMl;
+    ((2 * (naMeq + kclKMeq) + kpo4KMeq + po4Mmol + (glucoseG * 1000) / DEXTROSE_ANHYDROUS_MW) * 1000) / bagVolumeMl;
 
   // Damar yolu uyum sınıflaması (en kötü sınıf)
   const dextroseClass: VascularAccessClass =

@@ -11,7 +11,7 @@ export interface CbcImageCropperProps {
   onCancel: () => void;
 }
 
-/** GEN-05 Tam Kan Sayımı (CBC) kırpma/karartma ekranı — ortak `LabImageCropper` sarmalayıcısı. */
+/** GEN-03 Tam Kan Sayımı (CBC) kırpma/karartma ekranı — ortak `LabImageCropper` sarmalayıcısı. */
 export function CbcImageCropper(props: CbcImageCropperProps) {
   return (
     <LabImageCropper

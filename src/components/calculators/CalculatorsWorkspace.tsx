@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { CalculatorId } from "@shared/constants";
+import { useEffect, useRef, useState } from "react";
+import { resolveCalculatorTarget, type CalculatorId } from "@shared/constants";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { StatusChip } from "@/components/ui/StatusChip";
@@ -33,9 +33,9 @@ const TOOL_PARAM = "tool";
 export interface CalculatorsWorkspaceProps {
   isAdmin: boolean;
   favoriteIds: readonly CalculatorId[];
-  /** `config/security.enableCloudCbcImport` — GEN-05 bulut görsel okuma bayrağı (varsayılan `false`). */
+  /** `config/security.enableCloudCbcImport` — GEN-03 bulut görsel okuma bayrağı (varsayılan `false`). */
   cloudCbcImportEnabled?: boolean;
-  /** `config/security.enableCloudBloodGasImport` — GEN-08 bulut görsel okuma bayrağı (varsayılan `false`). */
+  /** `config/security.enableCloudBloodGasImport` — GEN-06 bulut görsel okuma bayrağı (varsayılan `false`). */
   cloudBloodGasImportEnabled?: boolean;
 }
 
@@ -58,16 +58,21 @@ export function CalculatorsWorkspace({
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<CalculatorCategory | "all">("all");
   const [selectedId, setSelectedId] = useState<CalculatorId | null>(null);
+  const [initialMethod, setInitialMethod] = useState<string | undefined>(undefined);
+  const [shouldFocusHeading, setShouldFocusHeading] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [editing, setEditing] = useState<CalculatorDefinition | null>(null);
 
   useEffect(() => {
     function syncFromUrl() {
       const param = new URLSearchParams(window.location.search).get(TOOL_PARAM);
-      const matched = param ? getCalculatorById(param) : undefined;
-      if (matched) {
+      const target = param ? resolveCalculatorTarget(param) : undefined;
+      const matched = target ? getCalculatorById(target.id) : undefined;
+      if (matched && target) {
         setSelectedId(matched.id);
+        setInitialMethod(target.initialMethod);
         setCatalogOpen(false);
+        if (param !== matched.id) updateUrlTool(matched.id);
         trackPageView(`/calculators/${matched.id}`);
         return;
       }
@@ -77,10 +82,12 @@ export function CalculatorsWorkspace({
         const firstFav = favoriteIds.find((id) => getCalculatorById(id));
         const fallbackId = firstFav ?? PEDIATRIC_CALCULATORS[0].id;
         setSelectedId(fallbackId);
+        setInitialMethod(undefined);
         setCatalogOpen(false);
         if (param !== null) updateUrlTool(fallbackId);
       } else {
         setSelectedId(null);
+        setInitialMethod(undefined);
         setCatalogOpen(true);
         if (param !== null) updateUrlTool(null);
       }
@@ -103,6 +110,8 @@ export function CalculatorsWorkspace({
   function selectTool(id: CalculatorId) {
     if (id !== selectedId) trackPageView(`/calculators/${id}`);
     setSelectedId(id);
+    setInitialMethod(undefined);
+    setShouldFocusHeading(true);
     updateUrlTool(id);
     setCatalogOpen(false);
     setSearch("");
@@ -167,8 +176,10 @@ export function CalculatorsWorkspace({
         {selectedTool && (
           <div className="calc-detail">
             <ActiveToolWorkspace
-              key={selectedTool.id}
+              key={`${selectedTool.id}:${initialMethod ?? ""}`}
               tool={selectedTool}
+              initialMethod={initialMethod}
+              focusHeadingOnMount={shouldFocusHeading}
               isFavorite={favoriteIds.includes(selectedTool.id)}
               favoritePending={favAction.pending}
               onToggleFavorite={() => toggleFavorite(selectedTool.id)}
@@ -197,6 +208,8 @@ export function CalculatorsWorkspace({
 
 function ActiveToolWorkspace({
   tool,
+  initialMethod,
+  focusHeadingOnMount,
   isFavorite,
   favoritePending,
   onToggleFavorite,
@@ -208,6 +221,8 @@ function ActiveToolWorkspace({
   onEditNote,
 }: {
   tool: CalculatorDefinition;
+  initialMethod?: string;
+  focusHeadingOnMount?: boolean;
   isFavorite: boolean;
   favoritePending: boolean;
   onToggleFavorite: () => void;
@@ -218,10 +233,20 @@ function ActiveToolWorkspace({
   cloudBloodGasImportEnabled: boolean;
   onEditNote?: () => void;
 }) {
-  const [rawValues, setRawValues] = useState<RawInputValues>(() => createInitialRawInputs(tool));
+  const [rawValues, setRawValues] = useState<RawInputValues>(() =>
+    createInitialRawInputs(tool, undefined, initialMethod ? { method: initialMethod } : undefined)
+  );
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [activeTab, setActiveTab] = useState("compute");
+  const [importResetKey, setImportResetKey] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const toast = useToast();
+
+  useEffect(() => {
+    if (focusHeadingOnMount) {
+      headingRef.current?.focus({ preventScroll: true });
+    }
+  }, [focusHeadingOnMount]);
 
   const validation = tool.validate(rawValues);
   const result = validation.ok ? tool.compute(validation.canonical) : null;
@@ -250,6 +275,10 @@ function ActiveToolWorkspace({
   function handleReset() {
     setRawValues(createInitialRawInputs(tool));
     setTouched({});
+    setImportResetKey((k) => k + 1);
+    if (tool.inputs.length > 6) {
+      toast.show("Girdiler temizlendi.", { tone: "info" });
+    }
   }
 
   function handleApplyCbcImport(payload: CbcQuickImportApplyPayload) {
@@ -335,11 +364,12 @@ function ActiveToolWorkspace({
         <div className="calc-tool-header-top">
           <div>
             <div className="calc-tool-badges">
-              <StatusChip tone="info">{tool.categoryLabel}</StatusChip>
+              <StatusChip>{tool.categoryLabel}</StatusChip>
               <span className="calc-tool-code">{tool.code}</span>
             </div>
-            <h2>{tool.title}</h2>
-            <p className="page-header-subtitle">{tool.summary}</p>
+            <h2 ref={headingRef} tabIndex={-1}>
+              {tool.title}
+            </h2>
           </div>
 
           <Button
@@ -366,17 +396,6 @@ function ActiveToolWorkspace({
             label: "Hesapla",
             content: (
               <div className="calc-compute-stack">
-                {note && (
-                  <Alert tone="info" title="Kurum protokol notu mevcut">
-                    <div className="calc-note-banner">
-                      <span>Ayrıntılar Referans sekmesinde yer almaktadır.</span>
-                      <Button size="sm" variant="secondary" onClick={() => setActiveTab("reference")}>
-                        Notu gör
-                      </Button>
-                    </div>
-                  </Alert>
-                )}
-
                 <div className="calc-compute-grid">
                   {tool.inputMode === "wbc_counter" ? (
                     <WbcCounterInputPanel
@@ -414,7 +433,11 @@ function ActiveToolWorkspace({
                   id: "quick_import",
                   label: "Hızlı Aktar",
                   content: (
-                    <CbcQuickImportPanel cloudCbcImportEnabled={cloudCbcImportEnabled} onApply={handleApplyCbcImport} />
+                    <CbcQuickImportPanel
+                      key={importResetKey}
+                      cloudCbcImportEnabled={cloudCbcImportEnabled}
+                      onApply={handleApplyCbcImport}
+                    />
                   ),
                 },
               ]
@@ -425,6 +448,7 @@ function ActiveToolWorkspace({
                     label: "Hızlı Aktar",
                     content: (
                       <BloodGasQuickImportPanel
+                        key={importResetKey}
                         cloudBloodGasImportEnabled={cloudBloodGasImportEnabled}
                         onApply={handleApplyBloodGasImport}
                       />
@@ -434,7 +458,13 @@ function ActiveToolWorkspace({
               : []),
           {
             id: "reference",
-            label: "Referans",
+            label: note ? (
+              <span className="calc-tab-label-badge">
+                Referans <span className="calc-tab-pill">Kurum notu</span>
+              </span>
+            ) : (
+              "Referans"
+            ),
             content: (
               <CalculatorReferencePanel
                 tool={tool}

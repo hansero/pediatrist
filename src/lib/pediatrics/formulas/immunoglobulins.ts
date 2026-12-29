@@ -273,8 +273,14 @@ export function evaluateImmunoglobulins(input: EvaluateImmunoglobulinsInput): Ig
       if (entry.erratumNote) errataSet.add(entry.erratumNote);
 
       const primaryRangeText = fmtRange(entry.sd2Low, entry.sd2High, 1);
+      const effectiveSd3High =
+        entry.erratumInvalidSd3High || (entry.sd3High !== undefined && entry.sd3High < entry.sd2High)
+          ? undefined
+          : entry.sd3High;
       const secondaryRangeText =
-        entry.sd3Low !== undefined && entry.sd3High !== undefined ? fmtRange(entry.sd3Low, entry.sd3High, 1) : "—";
+        entry.sd3Low !== undefined && entry.sd3High !== undefined
+          ? `${fmtRange(entry.sd3Low, entry.sd3High, 1)}${effectiveSd3High === undefined ? "†" : ""}`
+          : "—";
       const centerText = `${formatTrClean(entry.mean, 1)}${entry.erratumNote ? "†" : ""}`;
 
       if (val === null) {
@@ -295,7 +301,7 @@ export function evaluateImmunoglobulins(input: EvaluateImmunoglobulinsInput): Ig
         continue;
       }
 
-      const judged = classifyAgainstBounds(val, entry.sd2Low, entry.sd2High, entry.sd3Low, entry.sd3High);
+      const judged = classifyAgainstBounds(val, entry.sd2Low, entry.sd2High, entry.sd3Low, effectiveSd3High);
       rows.push({
         markerId,
         label: markerMeta.label,

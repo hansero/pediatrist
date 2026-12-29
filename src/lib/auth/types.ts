@@ -23,9 +23,9 @@ export interface ClinicMemberSession {
   mfaRequired: boolean;
   /** Ortamda e-posta doğrulaması zorunlu mu? (`config/security`, D21) */
   emailVerificationRequired: boolean;
-  /** GEN-05 CBC bulut görsel okuma (`europe-west1` Vertex AI) açık mı? (`config/security`) */
+  /** GEN-03 CBC bulut görsel okuma (`europe-west1` Vertex AI) açık mı? (`config/security`) */
   cloudCbcImportEnabled: boolean;
-  /** GEN-08 Kan Gazı bulut görsel okuma (`europe-west1` Vertex AI) açık mı? (`config/security`) */
+  /** GEN-06 Kan Gazı bulut görsel okuma (`europe-west1` Vertex AI) açık mı? (`config/security`) */
   cloudBloodGasImportEnabled: boolean;
   /** Onayladığı KVKK aydınlatma metni sürümü; hiç onaylamadıysa `null` (F9.1: güncel değilse onay istenir). */
   consentVersion: string | null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluateBloodGas, type BloodGasInput } from "@/lib/pediatrics/formulas/bloodGas";
+import { BLOOD_GAS_REFERENCES, evaluateBloodGas, type BloodGasInput } from "@/lib/pediatrics/formulas/bloodGas";
 import {
   calculateHhHco3,
   calculateHhPh,
@@ -195,7 +195,52 @@ describe("evaluateBloodGas — pediatrik klinik senaryolar", () => {
   });
 });
 
-describe("blood_gas_analysis (GEN-08) araç sözleşmesi ve birim dönüşümleri", () => {
+describe("blood_gas_analysis (GEN-06) araç sözleşmesi ve birim dönüşümleri", () => {
+  it("ISPAD 2022 DKA eşiği (HCO₃⁻ < 18), CBG pO₂/sO₂ güvenilir değil satırı ve VBG kompansasyon uyarısı", () => {
+    const ispadDka = evaluateBloodGas(
+      baseInput({ sampleType: "venous", ph: 7.31, pco2: 32, hco3: 16, glucose: 350 })
+    );
+    expect(ispadDka.flags.dkaPattern).toBe(true);
+
+    expect(BLOOD_GAS_REFERENCES.capillary.po2).toBeNull();
+    expect(BLOOD_GAS_REFERENCES.capillary.so2).toBeNull();
+
+    const cbgRes = runTool({
+      sampleType: { raw: "capillary" },
+      respDuration: { raw: "acute" },
+      ageGroup: { raw: "child" },
+      ph: { raw: "7,38" },
+      pco2: { raw: "40", unitId: "mmhg" },
+      hco3: { raw: "23" },
+      po2: { raw: "55", unitId: "mmhg" },
+      so2: { raw: "88" },
+    });
+    const extraTable = cbgRes.tables?.[1];
+    expect(extraTable?.rows).toContainEqual([
+      "pO₂ (CBG)",
+      "55,0 mmHg",
+      "Güvenilir değil",
+      "Güvenilir değil (ABG / SpO₂ kullanın)",
+    ]);
+    expect(extraTable?.rows).toContainEqual([
+      "sO₂ (CBG)",
+      "%88,0",
+      "Güvenilir değil",
+      "Güvenilir değil (ABG / SpO₂ kullanın)",
+    ]);
+
+    const vbgComp = runTool({
+      sampleType: { raw: "venous" },
+      respDuration: { raw: "acute" },
+      ageGroup: { raw: "child" },
+      ph: { raw: "7,25" },
+      pco2: { raw: "38", unitId: "mmhg" },
+      hco3: { raw: "16" },
+    });
+    expect(vbgComp.metrics.find((m) => m.id === "compensation")?.label).toBe("Beklenen Kompansasyon (ABG eşiği)");
+    expect(vbgComp.warnings.find((w) => w.id === "bg_non_arterial_note")?.severity).toBe("warning");
+  });
+
   it("kPa, mmol/L glukoz, g/L albümin, % FiO₂ dönüşümlerini ve vektörize Yonca Yaprağı çıktısını üretir", () => {
     const res = runTool({
       sampleType: { raw: "arterial" },
@@ -224,7 +269,12 @@ describe("blood_gas_analysis (GEN-08) araç sözleşmesi ve birim dönüşümler
     expect(res.warnings.some((w) => w.id === "bg_neonate_note")).toBe(true);
     expect(res.warnings.some((w) => w.id === "bg_dka_pattern")).toBe(true);
     expect(res.tables?.some((t) => t.rows.some((r) => r[0].includes("Stewart SID")))).toBe(true);
-    expect(res.summaryLine).toContain("Kan Gazı (ABG)");
+    expect(res.metrics[0].valueText).toBe("pH 7,280");
+    expect(res.summaryLine).toContain("Kan Gazı (ABG): pH 7,280");
+    expect(res.summaryLine).toContain("Laktat 2,40");
+    expect(res.summaryLine).toContain("Na⁺ 136,0");
+    expect(res.summaryLine).toContain("K⁺ 4,50");
+    expect(res.summaryLine).toContain("pO₂ 90,0");
     expect(res.summaryLine).toContain("Metabolik Asidoz");
   });
 });

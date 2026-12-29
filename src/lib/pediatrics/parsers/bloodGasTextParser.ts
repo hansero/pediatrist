@@ -1,11 +1,18 @@
-import type { BloodGasImportParamId, BloodGasImportUnitId } from "@shared/constants";
+import {
+  BLOOD_GAS_UNIT_FACTORS,
+  resolveUnitlessBloodGasUnit,
+  type BloodGasImportParamId,
+  type BloodGasImportUnitId,
+} from "@shared/constants";
 import { calculateHhHco3, calculateHhPh } from "../formulas/bloodGasNomogram";
 import { formatTrClean, formatTrFixed, parseDecimalInput } from "../units";
 
-const KPA_TO_MMHG = 7.50062;
-const GLUCOSE_MMOL_TO_MGDL = 18.0182;
-const LACTATE_MGDL_TO_MMOL = 1 / 9.008;
-const ICA_MGDL_TO_MMOL = 1 / 4.008;
+const {
+  kpaToMmhg: KPA_TO_MMHG,
+  glucoseMmolToMgdl: GLUCOSE_MMOL_TO_MGDL,
+  lactateMgdlToMmol: LACTATE_MGDL_TO_MMOL,
+  icaMgdlToMmol: ICA_MGDL_TO_MMOL,
+} = BLOOD_GAS_UNIT_FACTORS;
 
 export interface BloodGasImportUnitOption {
   id: BloodGasImportUnitId;
@@ -54,7 +61,7 @@ const FIO2_UNITS: readonly BloodGasImportUnitOption[] = [
   { id: "ratio", label: "oran", toCanonical: (v) => v },
 ];
 
-/** GEN-08 (blood_gas_analysis) 16 izinli kan gazı parametresi — form sırasıyla. */
+/** GEN-06 (blood_gas_analysis) 16 izinli kan gazı parametresi — form sırasıyla. */
 export const BLOOD_GAS_IMPORT_PARAM_META: readonly BloodGasImportParamMeta[] = [
   { id: "ph", label: "pH", canonicalUnit: "", hardMin: 6.5, hardMax: 8.0, decimals: 3 },
   {
@@ -150,6 +157,8 @@ export interface ParsedBloodGasCandidate {
   rawValue: string;
   unitId?: BloodGasImportUnitId;
   unitInferred: boolean;
+  /** Birim metinde yok ve sayısal değer iki farklı birim arasında çakışıyor (örn. pCO₂ ≤ 14, Glukoz < 30). */
+  unitAmbiguous?: boolean;
   confidence: "high" | "medium";
   occurrenceCount: number;
   priority: number;
@@ -179,10 +188,10 @@ interface AliasRule {
  * - pH(T) yalnızca standart pH yoksa medium güvenle alınır
  */
 const EXCLUDED_LINE_PATTERNS: readonly RegExp[] = [
-  /\b(?:ctco2|tco2|total\s*co2|toplam\s*co2)\b/i,
-  /\b(?:sbc|hco3\s*\(\s*std\s*\)|hco3std|chco3-?\s*\(\s*p\s*,\s*st\s*\)|standart\s*bikarbonat|standard\s*bicarbonate)\b/i,
-  /\b(?:p50|a-?a\s*do2|pao2\s*\/\s*fio2|anion\s*gap|anyon\s*gap|hba1c|bilirubin|tbil|ctbil|thb|cthb|hct|hematokrit|hb|hemoglobin|osm|mOsm)\b/i,
-  /\b(?:hasta|ad\s*soyad|tckn|tc\s*kimlik|protokol|doğum|dogum|cinsiyet|yaş|yas|barkod|tarih|saat)\b/i,
+  /(?:^|[\s|:=])(?:ctco2|tco2|total\s*co2|toplam\s*co2)(?=$|[\s:=|])/i,
+  /(?:^|[\s|:=])(?:sbc|c?hco3-?\s*\(\s*(?:std|p\s*,\s*st)\s*\)|hco3std|standart\s*bikarbonat|standard\s*bicarbonate)(?=$|[\s:=|])/i,
+  /(?:^|[\s|:=])(?:p50|a-?a\s*do2|pao2\s*\/\s*fio2|anion\s*gap|anyon\s*gap|hba1c|bilirubin|tbil|ctbil|thb|cthb|hct|hematokrit|hb|hemoglobin|osm|mosm)(?=$|[\s:=|])/i,
+  /(?:^|[\s|:=])(?:hasta|ad\s*soyad|tckn|tc\s*kimlik|protokol|doğum|dogum|cinsiyet|yaş|yas|barkod|tarih|saat)(?=$|[\s:=|])/i,
 ];
 
 const ALIAS_RULES: readonly AliasRule[] = [
@@ -285,46 +294,21 @@ function detectUnit(paramId: BloodGasImportParamId, tail: string): BloodGasImpor
   return undefined;
 }
 
-function inferUnit(paramId: BloodGasImportParamId, numericVal: number): BloodGasImportUnitId | undefined {
-  if (paramId === "pco2") {
-    return numericVal > 0 && numericVal <= 14 ? "kpa" : "mmhg";
-  }
-  if (paramId === "po2") {
-    return numericVal > 0 && numericVal <= 20 ? "kpa" : "mmhg";
-  }
-  if (paramId === "albumin") {
-    return numericVal > 10 ? "g_l" : "g_dl";
-  }
-  if (paramId === "lactate") {
-    return numericVal > 35 ? "mg_dl" : "mmol_l";
-  }
-  if (paramId === "glucose") {
-    return numericVal > 0 && numericVal < 30 ? "mmol_l" : "mg_dl";
-  }
-  if (paramId === "ica") {
-    return numericVal > 3.0 ? "mg_dl" : "mmol_l";
-  }
-  if (paramId === "fio2") {
-    return numericVal <= 1.05 ? "ratio" : "pct";
-  }
-  return undefined;
-}
-
 /**
- * Satırın kalan bölümünden referans aralıklarını (`7,35 - 7,45`, `(-2)-(+2)`) ayıklayıp ilk geçerli hasta değerini çıkarır.
+ * Satırın kalan bölümünden referans aralıklarını (`7,35 - 7,45`, `(35-45 mmHg)`, `(-2)-(+2)`) ayıklayıp ilk geçerli hasta değerini çıkarır.
  */
 function extractFirstValue(tail: string, allowNegative: boolean): { value: number; afterNumber: string } | null {
-  // Referans aralığı parantezlerini sil (örn. "(7,35-7,45)")
+  // Referans aralığı parantezlerini (içinde birim olsa bile) sil
   const cleaned = tail
-    .replace(/\(\s*[+-]?\d+(?:[.,]\d+)?\s*[-–~]\s*[+-]?\d+(?:[.,]\d+)?\s*\)/g, " ")
-    .replace(/\[\s*[+-]?\d+(?:[.,]\d+)?\s*[-–~]\s*[+-]?\d+(?:[.,]\d+)?\s*\]/g, " ");
+    .replace(/\(\s*[+-]?\d+(?:[.,]\d+)?\s*[-–~]\s*[+-]?\d+(?:[.,]\d+)?[^)]*\)/g, " ")
+    .replace(/\[\s*[+-]?\d+(?:[.,]\d+)?\s*[-–~]\s*[+-]?\d+(?:[.,]\d+)?[^\]]*\]/g, " ");
 
-  const re = allowNegative ? /([+-]?\d+(?:[.,]\d+)?)/ : /(\d+(?:[.,]\d+)?)/;
+  const re = allowNegative ? /([+-]\s*\d+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)/ : /(\d+(?:[.,]\d+)?)/;
   const match = re.exec(cleaned);
   if (!match) return null;
 
   const rawNum = match[1];
-  const parsed = parseDecimalInput(rawNum);
+  const parsed = parseDecimalInput(rawNum.replace(/\s+/g, ""));
   if (parsed === null || !Number.isFinite(parsed)) return null;
 
   const afterNumber = cleaned.slice(match.index + rawNum.length);
@@ -375,26 +359,38 @@ export function parseBloodGasText(rawText: string): ParsedBloodGasTextResult {
 
     const meta = BLOOD_GAS_IMPORT_PARAM_MAP.get(matchedRule.paramId)!;
     const explicitUnit = meta.units ? detectUnit(matchedRule.paramId, extracted.afterNumber) : undefined;
-    const unitId = meta.units ? (explicitUnit ?? inferUnit(matchedRule.paramId, extracted.value)) : undefined;
+    const unitResolution =
+      meta.units && !explicitUnit ? resolveUnitlessBloodGasUnit(matchedRule.paramId, extracted.value) : null;
+    const unitId = meta.units ? (explicitUnit ?? unitResolution?.unitId) : undefined;
     const unitInferred = Boolean(meta.units && !explicitUnit);
+    const unitAmbiguous = Boolean(unitResolution?.ambiguous);
 
-    const unitObj = unitId ? meta.units?.find((u) => u.id === unitId) : undefined;
-    const canonicalVal = unitObj ? unitObj.toCanonical(extracted.value) : extracted.value;
+    // Kesin fizyolojik sınır kontrolü (1.25× gevşekliği kaldırıldı); belirsiz birimde en az bir geçerli birim olmalı
+    const inRange = unitAmbiguous && meta.units
+      ? meta.units.some((u) => {
+          const v = u.toCanonical(extracted.value);
+          return v >= meta.hardMin - 1e-6 && v <= meta.hardMax + 1e-6;
+        })
+      : (() => {
+          const unitObj = unitId ? meta.units?.find((u) => u.id === unitId) : undefined;
+          const canonicalVal = unitObj ? unitObj.toCanonical(extracted.value) : extracted.value;
+          return canonicalVal >= meta.hardMin - 1e-6 && canonicalVal <= meta.hardMax + 1e-6;
+        })();
 
-    // İmkansız sapmalar (ör. referans veya yanlış sütun okuma) atılır
-    if (canonicalVal < meta.hardMin - 1e-6 || canonicalVal > meta.hardMax * 1.25 + 1e-6) {
+    if (!inRange) {
       unmatchedLines.push(originalLine);
       continue;
     }
 
     const confidence: "high" | "medium" =
-      matchedRule.confidenceOverride === "medium" || unitInferred ? "medium" : "high";
+      matchedRule.confidenceOverride === "medium" || unitInferred || unitAmbiguous ? "medium" : "high";
 
     const candidate: ParsedBloodGasCandidate = {
       paramId: matchedRule.paramId,
       rawValue: formatTrClean(extracted.value, Math.max(meta.decimals, 2)),
       ...(unitId ? { unitId } : {}),
       unitInferred,
+      ...(unitAmbiguous ? { unitAmbiguous: true } : {}),
       confidence,
       occurrenceCount: 1,
       priority: matchedRule.priority,

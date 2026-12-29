@@ -1687,17 +1687,18 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
     placeholder: "ör. 110",
     sourceId: "garcia_prat_2019",
     panelId: "t_helper_reg",
-    byAge: series(
-      [
-        [0.15, 0.1, 0.4],
-        [0.11, 0.1, 0.2],
-        [0.1, 0.1, 0.2],
-        [0.1, 0.1, 0.2],
-        [0.1, 0.1, 0.1],
-        [0.11, 0.1, 0.2],
-      ],
-      1000
-    ),
+    byAge: [
+      r(0.15, 0.1, 0.4, 1000),
+      r(0.11, 0.1, 0.2, 1000),
+      r(0.1, 0.1, 0.2, 1000),
+      r(0.1, 0.1, 0.2, 1000),
+      r(0.1, 0.1, 0.1, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 9–13 yaş Th2 mutlak P10=P90=0,1 (×10⁹/L) tek ondalık yuvarlama nedeniyle 100–100 /µL aralığına çökmüştür (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığıyla yorumlayın.",
+      }),
+      r(0.11, 0.1, 0.2, 1000),
+    ],
   },
   {
     id: "g_th1_17_abs",
@@ -1727,17 +1728,22 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
     placeholder: "ör. 60",
     sourceId: "garcia_prat_2019",
     panelId: "t_helper_reg",
-    byAge: series(
-      [
-        [0.08, 0, 0.1],
-        [0.06, 0, 0.1],
-        [0.06, 0, 0.1],
-        [0.06, 0, 0.1],
-        [0.07, 0.1, 0.1],
-        [0.08, 0.1, 0.2],
-      ],
-      1000
-    ),
+    byAge: [
+      r(0.08, 0, 0.1, 1000),
+      r(0.06, 0, 0.1, 1000),
+      r(0.06, 0, 0.1, 1000),
+      r(0.06, 0, 0.1, 1000),
+      r(0.07, 0.1, 0.1, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 9–13 yaş Th17 mutlak P10–P90 (0,1–0,1 ×10⁹/L) tek ondalık yuvarlama nedeniyle medyanı (70 /µL) dışarıda bırakmaktadır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığıyla yorumlayın.",
+      }),
+      r(0.08, 0.1, 0.2, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 14–18 yaş Th17 mutlak P10 (0,1 ×10⁹/L) tek ondalık yuvarlama nedeniyle medyanın (80 /µL) üzerinde kalmaktadır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığıyla yorumlayın.",
+      }),
+    ],
   },
   {
     id: "g_rte_abs",
@@ -1769,17 +1775,34 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
     placeholder: "ör. 20",
     sourceId: "garcia_prat_2019",
     panelId: "t_helper_reg",
-    byAge: series(
-      [
-        [0.02, 0, 0.1],
-        [0.02, 0, 0],
-        [0.01, 0, 0],
-        [0.02, 0, 0],
-        [0.02, 0, 0],
-        [0.02, 0, 0],
-      ],
-      1000
-    ),
+    byAge: [
+      r(0.02, 0, 0.1, 1000),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 3–18 yaş Treg mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.01, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 3–18 yaş Treg mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 3–18 yaş Treg mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 3–18 yaş Treg mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 2'de 3–18 yaş Treg mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+    ],
   },
   // Table 3 — B cell subsets (% & /µL)
   {
@@ -1909,7 +1932,11 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
       r(0.06, 0, 0.1, 1000),
       r(0.04, 0, 0.1, 1000),
       r(0.03, 0, 0.1, 1000),
-      r(0.02, 0, 0, 1000),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te 14–18 yaş Transizyonel B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (20 /µL) ile yorumlayın.",
+      }),
     ],
   },
   {
@@ -1942,17 +1969,18 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
     placeholder: "ör. 50",
     sourceId: "garcia_prat_2019",
     panelId: "b_cells",
-    byAge: series(
-      [
-        [0.06, 0, 0.1],
-        [0.05, 0, 0.1],
-        [0.05, 0, 0.1],
-        [0.03, 0, 0.1],
-        [0.02, 0, 0.1],
-        [0.02, 0, 0],
-      ],
-      1000
-    ),
+    byAge: [
+      r(0.06, 0, 0.1, 1000),
+      r(0.05, 0, 0.1, 1000),
+      r(0.05, 0, 0.1, 1000),
+      r(0.03, 0, 0.1, 1000),
+      r(0.02, 0, 0.1, 1000),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te 14–18 yaş Pre-switched Bellek B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (20 /µL) ile yorumlayın.",
+      }),
+    ],
   },
   {
     id: "g_bsw_abs",
@@ -1984,17 +2012,30 @@ const GARCIA_MARKERS: readonly LymphMarkerDef[] = [
     placeholder: "ör. 20",
     sourceId: "garcia_prat_2019",
     panelId: "b_cells",
-    byAge: series(
-      [
-        [0.03, 0, 0.1],
-        [0.02, 0, 0],
-        [0.02, 0, 0.1],
-        [0.02, 0, 0],
-        [0.01, 0, 0],
-        [0.01, 0, 0],
-      ],
-      1000
-    ),
+    byAge: [
+      r(0.03, 0, 0.1, 1000),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te CD21low B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.02, 0, 0.1, 1000),
+      r(0.02, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te CD21low B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.01, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te CD21low B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+      r(0.01, 0, 0, 1000, {
+        erratumInvalidRange: true,
+        erratumNote:
+          "Garcia-Prat (2019) Tablo 3'te CD21low B mutlak P10–P90 değerleri ×10⁹/L cinsinden 0,0–0,0'a yuvarlanmıştır (<100/µL yuvarlama belirsizliği); otomatik sınıflama devre dışıdır, yüzde (%) karşılığı ve medyan (10–20 /µL) ile yorumlayın.",
+      }),
+    ],
   },
   // Table 3 — NK Bright/Dim, Monocytes, DC & TREC
   {

@@ -69,7 +69,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 /**
- * Etkileşimli Periferik Yayma Lökosit Sayacı (GEN-07):
+ * Etkileşimli Periferik Yayma Lökosit Sayacı (GEN-05):
  * - 3×3 dokunmatik/tıklamalı hücre ızgarası + Numpad (1–9) mikroskop klavye kısayolları.
  * - 50 / 100 / 200 ilerleme halkaları ve seçilebilir hedef uyarısı.
  * - Artır/Azalt modu, Geri Al (Undo) yığını, Doğrudan Sayı Girişi, özelleştirilebilir Diğer 1/2 etiketi.
@@ -89,6 +89,7 @@ export function WbcCounterInputPanel({
 }: WbcCounterInputPanelProps) {
   const baseId = useId();
   const [direction, setDirection] = useState<"up" | "down">("up");
+  const [editMode, setEditMode] = useState(false);
   const [undoStack, setUndoStack] = useState<UndoEntry[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -292,6 +293,14 @@ export function WbcCounterInputPanel({
         <div className="wbc-card-actions">
           <Button
             size="sm"
+            variant={editMode ? "primary" : "secondary"}
+            aria-pressed={editMode}
+            onClick={() => setEditMode((prev) => !prev)}
+          >
+            {editMode ? "Düzenleme açık" : "Elle düzelt"}
+          </Button>
+          <Button
+            size="sm"
             variant={settingsOpen ? "primary" : "secondary"}
             aria-expanded={settingsOpen}
             aria-controls={`${baseId}-settings`}
@@ -318,14 +327,18 @@ export function WbcCounterInputPanel({
             const circumference = 2 * Math.PI * radius;
             const offset = circumference * (1 - pct);
             return (
-              <div
+              <button
                 key={target}
+                type="button"
                 className={cx("wbc-milestone-item", reached && "reached", alertOn && "alert-on")}
+                aria-pressed={alertOn}
+                aria-label={`${target} hedef bildirimi ${alertOn ? "açık" : "kapalı"}${reached ? " (ulaşıldı)" : ""}`}
                 title={
                   alertOn
-                    ? `${target} hedef bildirimi açık (%${formatTrFixed(pct * 100, 0)})`
-                    : `${target} hedef bildirimi kapalı (%${formatTrFixed(pct * 100, 0)})`
+                    ? `${target} hedef bildirimi açık (%${formatTrFixed(pct * 100, 0)}) — kapatmak için tıklayın`
+                    : `${target} hedef bildirimi kapalı (%${formatTrFixed(pct * 100, 0)}) — açmak için tıklayın`
                 }
+                onClick={() => setMilestoneAlerts((prev) => ({ ...prev, [target]: !prev[target] }))}
               >
                 <svg viewBox="0 0 42 42" className="wbc-milestone-ring" aria-hidden="true">
                   <circle cx="21" cy="21" r={radius} className="wbc-ring-track" />
@@ -339,8 +352,10 @@ export function WbcCounterInputPanel({
                     transform="rotate(-90 21 21)"
                   />
                 </svg>
-                <span className="wbc-milestone-label mono-num">{target}</span>
-              </div>
+                <span className="wbc-milestone-label mono-num">
+                  {reached ? `✓${target}` : target}
+                </span>
+              </button>
             );
           })}
         </div>
@@ -458,19 +473,19 @@ export function WbcCounterInputPanel({
         )}
 
         {/* 3×3 Hücre Düğme Izgarası */}
-        <div className="wbc-cell-grid" role="group" aria-label="Hücre sayım düğmeleri">
+        <div className={cx("wbc-cell-grid", editMode && "is-edit-mode")} role="group" aria-label="Hücre sayım düğmeleri">
           {WBC_GRID_ORDER.map((cellId) => {
             const meta = WBC_CELL_META[cellId];
             const count = counts[cellId];
             const label = getCellShortLabel(cellId);
-            const actionVerb = direction === "up" ? "artır" : "azalt";
+            const actionVerb = editMode ? "doğrudan düzenle" : direction === "up" ? "artır" : "azalt";
             return (
               <div key={cellId} className={cx("wbc-cell-tile", count > 0 && "has-count")}>
                 <button
                   type="button"
-                  className={cx("wbc-cell-btn", direction === "down" && "mode-down")}
+                  className={cx("wbc-cell-btn", direction === "down" && "mode-down", editMode && "mode-edit")}
                   aria-label={`${label} (${meta.codeLabel}): ${count} — ${actionVerb} (tuş ${meta.hotkey})`}
-                  onClick={() => handleCellTap(cellId)}
+                  onClick={() => (editMode ? openDirectDialog(cellId) : handleCellTap(cellId))}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     openDirectDialog(cellId);
@@ -500,6 +515,11 @@ export function WbcCounterInputPanel({
             );
           })}
         </div>
+
+        <p className="ui-field-hint wbc-hotkey-bar">
+          Kısayol: <code>1–9</code> say · <code>-</code> artır/azalt · <code>Backspace</code> geri al · hedef halkasına
+          tıklayarak bildirim aç/kapat.
+        </p>
 
         {/* İsteğe bağlı Toplam WBC girişi (/µL ↔ 10⁹/L) */}
         {wbcField && wbcField.kind === "number" && (

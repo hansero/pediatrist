@@ -20,8 +20,9 @@ export interface CalculatorOutputPanelProps {
 }
 
 /**
- * Çıktı Ekranı: klinik güvenlik uyarıları, HBYS / Epikriz özeti (kopyalanabilir),
- * değerlendirme özeti ve kaynak notu, saf SVG görseller ve vurgulu referans tabloları.
+ * Çıktı Ekranı: kritik/uyarı bildirimleri (`critical → warning`), birincil metrik kartları,
+ * değerlendirme özeti ve kaynak notu, saf SVG görseller, vurgulu referans tabloları,
+ * HBYS / Epikriz özeti (başlıkta hızlı kopyalama + tam `<pre>` blok) ve katlanır klinik notlar (`info`).
  */
 export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOutputPanelProps) {
   const toast = useToast();
@@ -52,6 +53,11 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
 
   const copySummary = formatClinicalCopySummary(result);
 
+  const criticalWarnings = result.warnings.filter((w) => w.severity === "critical");
+  const warningAlerts = result.warnings.filter((w) => w.severity === "warning");
+  const topWarnings = [...criticalWarnings, ...warningAlerts];
+  const infoNotes = result.warnings.filter((w) => w.severity === "info");
+
   const metricsBlock =
     result.metrics.length > 0 ? (
       <div className="calc-metrics-grid">
@@ -80,6 +86,7 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
 
   const evalSection = hasEvalSection ? (
     <section className="calc-eval-section" aria-label="Değerlendirme özeti ve kaynak notu">
+      {metricsBlock}
       {result.interpretation && (
         <div className={cx("calc-interpretation", result.interpretation.tone && `tone-${result.interpretation.tone}`)}>
           {result.interpretation.title && <strong>{result.interpretation.title}</strong>}
@@ -90,7 +97,6 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
       {!result.interpretation && result.sourceNote && (
         <p className="calc-source-note calc-source-note-standalone">{result.sourceNote}</p>
       )}
-      {metricsBlock}
       {visualsBlock}
     </section>
   ) : null;
@@ -130,12 +136,34 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
     </section>
   );
 
+  const infoNotesBlock =
+    infoNotes.length > 0 ? (
+      <details className="calc-info-notes">
+        <summary className="calc-info-notes-summary">Klinik notlar ({infoNotes.length})</summary>
+        <div className="calc-info-notes-list">
+          {infoNotes.map((w) => (
+            <Alert key={w.id} tone="info" title={w.title}>
+              {w.message}
+            </Alert>
+          ))}
+        </div>
+      </details>
+    ) : null;
+
   return (
-    <Card title="Hesaplama çıktısı" headingLevel={3}>
+    <Card
+      title="Hesaplama çıktısı"
+      headingLevel={3}
+      actions={
+        <Button size="sm" variant="secondary" onClick={() => copyText(copySummary, "Klinik özet")}>
+          Özeti kopyala
+        </Button>
+      }
+    >
       <div className="calc-output-stack">
-        {result.warnings.length > 0 && (
+        {topWarnings.length > 0 && (
           <div className="calc-warnings-stack">
-            {result.warnings.map((w) => (
+            {topWarnings.map((w) => (
               <Alert key={w.id} tone={w.severity} title={w.title}>
                 {w.message}
               </Alert>
@@ -143,9 +171,10 @@ export function CalculatorOutputPanel({ result, emptyDescription }: CalculatorOu
           </div>
         )}
 
-        {copyBox}
         {evalSection}
         {tablesBlock}
+        {copyBox}
+        {infoNotesBlock}
 
         <p className="calc-disclaimer">{DISCLAIMER}</p>
       </div>

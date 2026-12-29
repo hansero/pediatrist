@@ -19,7 +19,7 @@ function expectInvalid(tool: CalculatorDefinition, raw: RawInputValues, fieldId:
   }
 }
 
-describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
+describe("15 aktif pediatri aracı — tam doğrulama, çıktı ve guardrail testleri", () => {
   it("her aracın adım, formül özeti, geçerlilik kısıtı ve referans dizisi doludur", () => {
     for (const tool of PEDIATRIC_CALCULATORS) {
       expect(tool.formulaSummary.length).toBeGreaterThanOrEqual(1);
@@ -28,85 +28,92 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     }
   });
 
-  it("bsa_costeff: gram birimi, virgüllü ondalık, sert sınır ve 1,5–100 kg uyarısı", () => {
-    const res12 = runTool("bsa_costeff", { weight: { raw: "12,0", unitId: "kg" } });
+  it("pediatric_bsa (GEN-01): Costeff (varsayılan), Mosteller ve Haycock geçişleri, gram birimi, VKİ, Lopez 2024 ve sert sınırlar", () => {
+    const tool = getCalculatorById("pediatric_bsa")!;
+    expect(tool.code).toBe("GEN-01");
+    expect(tool.references.some((r) => r.doi === "10.1016/j.echo.2023.11.015")).toBe(true);
+
+    // 1) Costeff (varsayılan)
+    const res12 = runTool("pediatric_bsa", { method: { raw: "costeff" }, weight: { raw: "12,0", unitId: "kg" } });
     expect(res12.metrics[0].valueText).toBe("0,54");
     expect(res12.warnings).toHaveLength(0);
     expect(res12.steps).toHaveLength(3);
 
-    const res3500g = runTool("bsa_costeff", { weight: { raw: "3500", unitId: "g" } });
+    const res3500g = runTool("pediatric_bsa", { method: { raw: "costeff" }, weight: { raw: "3500", unitId: "g" } });
     expect(res3500g.metrics[0].valueText).toBe("0,22");
     expect(res3500g.summaryLine).toBe("VYA (Costeff, 3,5 kg): 0,22 m²");
 
-    const lowW = runTool("bsa_costeff", { weight: { raw: "1,2", unitId: "kg" } });
+    const lowW = runTool("pediatric_bsa", { method: { raw: "costeff" }, weight: { raw: "1,2", unitId: "kg" } });
     expect(lowW.warnings[0]?.severity).toBe("warning");
 
-    const highW = runTool("bsa_costeff", { weight: { raw: "110", unitId: "kg" } });
+    const highW = runTool("pediatric_bsa", { method: { raw: "costeff" }, weight: { raw: "110", unitId: "kg" } });
     expect(highW.warnings[0]?.severity).toBe("warning");
 
-    const tool = getCalculatorById("bsa_costeff")!;
-    expectInvalid(tool, { weight: { raw: "0", unitId: "kg" } }, "weight");
-    expectInvalid(tool, { weight: { raw: "-2", unitId: "kg" } }, "weight");
-    expectInvalid(tool, { weight: { raw: "251", unitId: "kg" } }, "weight");
-  });
+    expectInvalid(tool, { method: { raw: "costeff" }, weight: { raw: "0", unitId: "kg" } }, "weight");
+    expectInvalid(tool, { method: { raw: "costeff" }, weight: { raw: "-2", unitId: "kg" } }, "weight");
+    expectInvalid(tool, { method: { raw: "costeff" }, weight: { raw: "251", unitId: "kg" } }, "weight");
 
-  it("bsa_mosteller: boy+ağırlık, VKİ ve yenidoğan/erişkin uyarıları", () => {
-    const res = runTool("bsa_mosteller", {
+    // 2) Mosteller
+    const resMost = runTool("pediatric_bsa", {
+      method: { raw: "mosteller" },
       heightCm: { raw: "100" },
       weight: { raw: "16", unitId: "kg" },
     });
-    expect(res.metrics[0].valueText).toBe("0,67");
-    expect(res.metrics[1].valueText).toBe("16,0");
-    expect(res.summaryLine).toBe("VYA (Mosteller, 100 cm / 16 kg): 0,67 m²");
+    expect(resMost.metrics[0].valueText).toBe("0,67");
+    expect(resMost.metrics[1].valueText).toBe("16,0");
+    expect(resMost.summaryLine).toBe("VYA (Mosteller, 100 cm / 16 kg): 0,67 m²");
 
-    const tiny = runTool("bsa_mosteller", {
+    const tinyMost = runTool("pediatric_bsa", {
+      method: { raw: "mosteller" },
       heightCm: { raw: "38" },
       weight: { raw: "1500", unitId: "g" },
     });
-    expect(tiny.warnings.some((w) => w.severity === "warning")).toBe(true);
+    expect(tinyMost.warnings.some((w) => w.severity === "warning")).toBe(true);
 
-    const large = runTool("bsa_mosteller", {
+    const largeMost = runTool("pediatric_bsa", {
+      method: { raw: "mosteller" },
       heightCm: { raw: "205" },
       weight: { raw: "125", unitId: "kg" },
     });
-    expect(large.warnings.some((w) => w.severity === "info")).toBe(true);
+    expect(largeMost.warnings.some((w) => w.severity === "info")).toBe(true);
 
-    const tool = getCalculatorById("bsa_mosteller")!;
-    expectInvalid(tool, { heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
-    expectInvalid(tool, { heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
-  });
+    expectInvalid(tool, { method: { raw: "mosteller" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+    expectInvalid(tool, { method: { raw: "mosteller" }, heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
 
-  it("bsa_haycock: boy+ağırlık, gram birimi, VKİ, yenidoğan/erişkin uyarıları ve sert sınırlar", () => {
-    const res = runTool("bsa_haycock", {
+    // 3) Haycock
+    const resHay = runTool("pediatric_bsa", {
+      method: { raw: "haycock" },
       heightCm: { raw: "100" },
       weight: { raw: "16", unitId: "kg" },
     });
-    expect(res.metrics[0].valueText).toBe("0,67");
-    expect(res.metrics[1].valueText).toBe("16,0");
-    expect(res.steps).toHaveLength(3);
-    expect(res.summaryLine).toBe("VYA (Haycock, 100 cm / 16 kg): 0,67 m²");
+    expect(resHay.metrics[0].valueText).toBe("0,67");
+    expect(resHay.metrics[1].valueText).toBe("16,0");
+    expect(resHay.steps).toHaveLength(3);
+    expect(resHay.summaryLine).toBe("VYA (Haycock, 100 cm / 16 kg): 0,67 m²");
 
-    const grams = runTool("bsa_haycock", {
+    const gramsHay = runTool("pediatric_bsa", {
+      method: { raw: "haycock" },
       heightCm: { raw: "50" },
       weight: { raw: "3500", unitId: "g" },
     });
-    expect(grams.metrics[0].valueText).toBe("0,22");
+    expect(gramsHay.metrics[0].valueText).toBe("0,22");
 
-    const tiny = runTool("bsa_haycock", {
+    const tinyHay = runTool("pediatric_bsa", {
+      method: { raw: "haycock" },
       heightCm: { raw: "38" },
       weight: { raw: "1500", unitId: "g" },
     });
-    expect(tiny.warnings.some((w) => w.id === "haycock_preterm" && w.severity === "warning")).toBe(true);
+    expect(tinyHay.warnings.some((w) => w.id === "haycock_preterm" && w.severity === "warning")).toBe(true);
 
-    const large = runTool("bsa_haycock", {
+    const largeHay = runTool("pediatric_bsa", {
+      method: { raw: "haycock" },
       heightCm: { raw: "205" },
       weight: { raw: "125", unitId: "kg" },
     });
-    expect(large.warnings.some((w) => w.id === "haycock_adult_range" && w.severity === "info")).toBe(true);
+    expect(largeHay.warnings.some((w) => w.id === "haycock_adult_range" && w.severity === "info")).toBe(true);
 
-    const tool = getCalculatorById("bsa_haycock")!;
-    expectInvalid(tool, { heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
-    expectInvalid(tool, { heightCm: { raw: "100" }, weight: { raw: "0", unitId: "kg" } }, "weight");
+    expectInvalid(tool, { method: { raw: "haycock" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+    expectInvalid(tool, { method: { raw: "haycock" }, heightCm: { raw: "100" }, weight: { raw: "0", unitId: "kg" } }, "weight");
   });
 
   it("iv_maintenance_fluid: HBYS-first, 3 hacim yöntemi, jenerik ürünler, KCl limitleri, çift K ve zorunlu idrar uyarısı", () => {
@@ -290,8 +297,13 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(tool.references.filter((r) => r.accessedDate === "19.12.2026").length).toBeGreaterThanOrEqual(11);
   });
 
-  it("schwartz_egfr: µmol/L dönüşümü, KDIGO evreleri ve O-03 yaş uyarısı birleştirme", () => {
-    const resUmol = runTool("schwartz_egfr", {
+  it("pediatric_egfr (NEF-01): Bedside Schwartz (varsayılan) ve CKiD U25 geçişleri, µmol/L, sistatin C ve <2 yaş kopyalama uyarısı", () => {
+    const tool = getCalculatorById("pediatric_egfr")!;
+    expect(tool.code).toBe("NEF-01");
+
+    // 1) Bedside Schwartz (varsayılan)
+    const resUmol = runTool("pediatric_egfr", {
+      method: { raw: "schwartz" },
       heightCm: { raw: "120" },
       creatinine: { raw: "53,04", unitId: "umol_l" },
     });
@@ -299,7 +311,8 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(resUmol.metrics[1].valueText).toBe("G2");
     expect(resUmol.visuals?.[0]?.kind).toBe("gauge");
 
-    const g5 = runTool("schwartz_egfr", {
+    const g5 = runTool("pediatric_egfr", {
+      method: { raw: "schwartz" },
       heightCm: { raw: "90" },
       creatinine: { raw: "2,5", unitId: "mg_dl" },
     });
@@ -307,8 +320,9 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(g5.metrics[1].valueText).toBe("G5");
     expect(formatClinicalCopySummary(g5)).toContain("[UYARI: KDIGO G5");
 
-    // O-03: age < 1 yıl iken tek birleşik yaş uyarısı
-    const infant = runTool("schwartz_egfr", {
+    // O-03: age < 1 yıl iken tek birleşik yaş uyarısı ve includeInCopy: true
+    const infant = runTool("pediatric_egfr", {
+      method: { raw: "schwartz" },
       heightCm: { raw: "65" },
       creatinine: { raw: "0,3", unitId: "mg_dl" },
       age: { raw: "6", unitId: "months" },
@@ -316,24 +330,28 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     const ageWarnings = infant.warnings.filter((w) => w.id.startsWith("schwartz_age_"));
     expect(ageWarnings).toHaveLength(1);
     expect(ageWarnings[0].id).toBe("schwartz_age_under_1");
+    expect(ageWarnings[0].includeInCopy).toBe(true);
+    expect(formatClinicalCopySummary(infant)).toContain("[UYARI: Süt çocuğu / yenidoğan yaş kısıtı");
 
-    const toddler = runTool("schwartz_egfr", {
+    const toddler = runTool("pediatric_egfr", {
+      method: { raw: "schwartz" },
       heightCm: { raw: "82" },
       creatinine: { raw: "0,35", unitId: "mg_dl" },
       age: { raw: "1,5", unitId: "years" },
     });
-    expect(toddler.warnings.some((w) => w.id === "schwartz_age_under_2")).toBe(true);
+    expect(toddler.warnings.some((w) => w.id === "schwartz_age_under_2" && w.includeInCopy)).toBe(true);
 
-    const adultAge = runTool("schwartz_egfr", {
+    const adultAge = runTool("pediatric_egfr", {
+      method: { raw: "schwartz" },
       heightCm: { raw: "170" },
       creatinine: { raw: "0,8", unitId: "mg_dl" },
       age: { raw: "18", unitId: "years" },
     });
     expect(adultAge.warnings.some((w) => w.id === "schwartz_age_over_16")).toBe(true);
-  });
 
-  it("ckid_u25_egfr: µmol/L, isteğe bağlı sistatin C birleşik eGFR, KDIGO G5, < 2 yaş uyarısı ve sert sınırlar", () => {
-    const m8Umol = runTool("ckid_u25_egfr", {
+    // 2) CKiD U25
+    const m8Umol = runTool("pediatric_egfr", {
+      method: { raw: "ckid_u25" },
       sex: { raw: "male" },
       age: { raw: "8", unitId: "years" },
       heightCm: { raw: "120" },
@@ -344,7 +362,8 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(m8Umol.visuals?.[0]?.kind).toBe("gauge");
     expect(m8Umol.steps).toHaveLength(3);
 
-    const combined = runTool("ckid_u25_egfr", {
+    const combined = runTool("pediatric_egfr", {
+      method: { raw: "ckid_u25" },
       sex: { raw: "male" },
       age: { raw: "15", unitId: "years" },
       heightCm: { raw: "170" },
@@ -355,32 +374,35 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(combined.steps).toHaveLength(6);
     expect(combined.summaryLine).toContain("Kr: 84,1 / SisC: 87,2");
 
-    const g5 = runTool("ckid_u25_egfr", {
+    const g5Ckid = runTool("pediatric_egfr", {
+      method: { raw: "ckid_u25" },
       sex: { raw: "male" },
       age: { raw: "5", unitId: "years" },
       heightCm: { raw: "110" },
       creatinine: { raw: "3,0", unitId: "mg_dl" },
     });
-    expect(g5.metrics[0].valueText).toBe("13,5");
-    expect(g5.metrics[1].valueText).toBe("G5");
-    expect(formatClinicalCopySummary(g5)).toContain("[UYARI: KDIGO G5");
+    expect(g5Ckid.metrics[0].valueText).toBe("13,5");
+    expect(g5Ckid.metrics[1].valueText).toBe("G5");
+    expect(formatClinicalCopySummary(g5Ckid)).toContain("[UYARI: KDIGO G5");
 
-    const toddler = runTool("ckid_u25_egfr", {
+    const toddlerCkid = runTool("pediatric_egfr", {
+      method: { raw: "ckid_u25" },
       sex: { raw: "female" },
       age: { raw: "18", unitId: "months" },
       heightCm: { raw: "82" },
       creatinine: { raw: "0,35", unitId: "mg_dl" },
     });
-    expect(toddler.warnings.some((w) => w.id === "ckid_u25_age_under_2")).toBe(true);
+    expect(toddlerCkid.warnings.some((w) => w.id === "ckid_u25_age_under_2" && w.includeInCopy)).toBe(true);
 
-    const tool = getCalculatorById("ckid_u25_egfr")!;
     const baseValid: RawInputValues = {
+      method: { raw: "ckid_u25" },
       sex: { raw: "male" },
       age: { raw: "10", unitId: "years" },
       heightCm: { raw: "135" },
       creatinine: { raw: "0,6", unitId: "mg_dl" },
     };
     expectInvalid(tool, { ...baseValid, sex: { raw: "" } }, "sex");
+    expectInvalid(tool, { ...baseValid, age: { raw: "" } }, "age");
     expectInvalid(tool, { ...baseValid, age: { raw: "0,5", unitId: "years" } }, "age");
     expectInvalid(tool, { ...baseValid, age: { raw: "11", unitId: "months" } }, "age");
     expectInvalid(tool, { ...baseValid, age: { raw: "26", unitId: "years" } }, "age");
@@ -486,11 +508,16 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       kVolume: { raw: "20" },
     };
 
-    // 1) Temel olgu (24 sa): metrik kartları yok, Mayi infüzyon hızı tabloda, tam HBYS özeti
+    // 1) Temel olgu (24 sa): 4 özet metrik kartı, potasyumlu mayide zorunlu idrar çıkışı uyarısı, susuz dekstroz MA 180,16 ozmolaritesi
     const base = runTool("fluid_check", baseRaw);
     expect(base.visuals).toBeUndefined();
-    expect(base.metrics).toEqual([]);
-    expect(base.warnings).toHaveLength(0);
+    expect(base.metrics).toHaveLength(4);
+    expect(base.metrics.map((m) => m.id)).toEqual(["infusion_rate", "gih", "osmolarity_access", "na_k_load"]);
+    expect(base.metrics[0].valueText).toBe("41,7");
+    expect(base.metrics[1].valueText).toBe("3,5");
+    expect(base.metrics[2].valueText).toBe("~465");
+    expect(base.metrics[3].valueText).toBe("73,9 / 20,0");
+    expect(base.warnings.map((w) => w.id)).toEqual(["urine_output_required"]);
     expect(base.tables?.map((t) => t.caption)).toEqual([
       "Toplam günlük sıvı sınırı",
       "Sodyum özeti (yalnız mayi içi)",
@@ -501,12 +528,12 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(base.tables?.[1].rows).toContainEqual(["Na konsantrasyonu (mEq/L)", "73,9 mEq/L"]);
     expect(base.tables?.[1].rows).toContainEqual(["En yakın referans solüsyon ve fark", "1/2 SF 77 mEq/L (−3,1)"]);
     expect(base.tables?.[3].rows).toContainEqual(["Dekstroz %", "%5,0", "Periferik"]);
-    expect(base.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~440 mOsm/L", "Periferik"]);
+    expect(base.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~465 mOsm/L", "Periferik"]);
     expect(base.tables?.[3].rows).toContainEqual(["K konsantrasyonu", "20,0 mEq/L", "Periferik"]);
     expect(base.interpretation?.title).toBe("Damar yolu uyumu: Periferik");
     expect(base.summaryLine).toBe(
       [
-        "Mayi Kontrolü (10 kg, 1.000 mL / 24 sa, 41,7 mL/sa, GİH 3,5 mg/kg/dk, %5,0 Dekstroz, ~440 mOsm/L) içeren mayi şu bileşenlerle hazırlanmıştır:",
+        "Mayi Kontrolü (10 kg, 1.000 mL / 24 sa, 41,7 mL/sa, GİH 3,5 mg/kg/dk, %5,0 Dekstroz, ~465 mOsm/L) — Bileşenler:",
         "Na: %0,9 NaCl 480 mL (73,9 mEq/L)",
         "K: KCl %7,5 (1 mEq/mL) 20 mL (20,0 mEq/L)",
         "Glukoz: %10 Dekstroz 500 mL (50 g)",
@@ -532,21 +559,32 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       incomplete: "Mayi bileşenlerini girin.",
     });
 
-    // 4) K günlük doz & konsantrasyon (Santral için ayrı sarı uyarı kutusu yok)
+    // 4) K günlük doz & konsantrasyon (santral ve idrar çıkışı uyarıları SIVI-01/03 ile hizalı)
     const highK = runTool("fluid_check", { ...baseRaw, dex10: { raw: "470" }, kVolume: { raw: "50" } });
     expect(highK.warnings.some((w) => w.id === "k_daily_limit_exceeded")).toBe(true);
     expect(highK.warnings.some((w) => w.id === "k_weight_rate_exceeded")).toBe(true);
     expect(highK.warnings.some((w) => w.id === "k_abs_rate_exceeded")).toBe(false);
-    expect(highK.warnings.some((w) => w.severity === "warning")).toBe(false);
+    expect(highK.warnings.some((w) => w.id === "vascular_central_required" && w.includeInCopy)).toBe(true);
+    expect(highK.warnings.some((w) => w.id === "urine_output_required" && w.includeInCopy)).toBe(true);
     expect(highK.interpretation?.title).toBe("Damar yolu uyumu: Santral");
 
-    // 5) Uyumsuz dekstroz (%50 Dekstroz 500 mL → %25,0, ~1.449 mOsm/L, GİH 17,4)
+    // 5) Uyumsuz dekstroz (%50 Dekstroz 500 mL → %25,0, ~1.575 mOsm/L, GİH 17,4)
     const dex50 = runTool("fluid_check", { ...baseRaw, dex10: { raw: "" }, dex50: { raw: "500" } });
     expect(dex50.tables?.[3].rows).toContainEqual(["Dekstroz %", "%25,0", "Uyumsuz"]);
-    expect(dex50.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~1.449 mOsm/L", "Santral"]);
-    expect(dex50.summaryLine).toContain("GİH 17,4 mg/kg/dk, %25,0 Dekstroz, ~1.449 mOsm/L");
+    expect(dex50.tables?.[3].rows).toContainEqual(["Tahmini ozmolarite", "~1.575 mOsm/L", "Santral"]);
+    expect(dex50.summaryLine).toContain("GİH 17,4 mg/kg/dk, %25,0 Dekstroz, ~1.575 mOsm/L");
     expect(dex50.warnings.some((w) => w.id === "vascular_incompatible_dextrose" && w.includeInCopy)).toBe(true);
-    expect(dex50.warnings.some((w) => w.severity === "warning")).toBe(false);
+    expect(dex50.warnings.some((w) => w.id === "urine_output_required")).toBe(true);
+
+    // 5b) > 2.400 mL erişkin idame tavanı uyarısı
+    const overAdultCap = runTool("fluid_check", {
+      ...baseRaw,
+      weight: { raw: "70", unitId: "kg" },
+      na09: { raw: "1500" },
+      dex10: { raw: "1000" },
+      kVolume: { raw: "" },
+    });
+    expect(overAdultCap.warnings.some((w) => w.id === "maintenance_adult_cap")).toBe(true);
 
     // 6) 4.000 mL sert engel
     const overCap = tool.validate({ ...baseRaw, dex10: { raw: "3500" }, otherFluids: { raw: "100" } });
@@ -669,9 +707,9 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(tool.references.some((r) => r.accessedDate === "19.12.2026")).toBe(true);
   });
 
-  it("pediatric_bp (NEF-03): eşik modu, sınıflama, Evre 2 & acil uyarıları, ≥13 DKB 3 bant ve doğrulama", () => {
+  it("pediatric_bp (NEF-02): eşik modu, sınıflama, Evre 2 & acil uyarıları, ≥13 DKB 3 bant, 17,5 yaş kabulü ve doğrulama", () => {
     const tool = getCalculatorById("pediatric_bp")!;
-    expect(tool.code).toBe("NEF-03");
+    expect(tool.code).toBe("NEF-02");
     expect(tool.category).toBe("nephrology");
     expect(tool.references[0].doi).toBe("10.1542/peds.2017-1904");
 
@@ -775,7 +813,16 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(assumedHeight.summaryLine).toContain("boy girilmedi, P50 ≈ 131,0 cm varsayıldı");
     expect(assumedHeight.tables?.[1].caption).toContain("P50 varsayıldı");
 
-    // 6) Doğrulama reddi: dbp >= sbp, yaş ve boy sınırları, KB alt sınırı
+    // 6) 17,5 yaş (<18) kabulü ve doğrulama reddi: dbp >= sbp, yaş ve boy sınırları, KB alt sınırı
+    const teen175 = runTool("pediatric_bp", {
+      sex: { raw: "female" },
+      age: { raw: "17,5", unitId: "years" },
+      heightCm: { raw: "153,5" },
+      sbp: { raw: "" },
+      dbp: { raw: "" },
+    });
+    expect(teen175.warnings.some((w) => w.id === "bp_height_clamped")).toBe(false);
+
     expectInvalid(
       tool,
       { sex: { raw: "male" }, age: { raw: "8" }, heightCm: { raw: "131" }, sbp: { raw: "100" }, dbp: { raw: "100" } },
@@ -803,9 +850,9 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     );
   });
 
-  it("vital_signs (GEN-04): yaş modu, tarih modu, visibleWhen, PALS 2025 + AAP 2017 referansları", () => {
+  it("vital_signs (GEN-02): yaş modu, tarih modu, visibleWhen, PALS 2025 + AAP 2017 referansları", () => {
     const tool = getCalculatorById("vital_signs")!;
-    expect(tool.code).toBe("GEN-04");
+    expect(tool.code).toBe("GEN-02");
     expect(tool.category).toBe("anthropometry");
     expect(tool.categoryLabel).toBe("Genel");
     expect(tool.references.map((r) => r.doi)).toEqual(["10.1161/CIR.0000000000001368", "10.1542/peds.2017-1904"]);
@@ -840,7 +887,7 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
       ["Kan Basıncı (mmHg)", "SKB < 86", "114/74"],
     ]);
     expect(boy8.interpretation?.text).toContain("95. persentil");
-    expect(boy8.interpretation?.text).toContain("NEF-03");
+    expect(boy8.interpretation?.text).toContain("NEF-02");
     expect(boy8.tables?.[1].highlightRows).toEqual([4]);
     expect(boy8.warnings).toHaveLength(0);
 
@@ -854,7 +901,7 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     });
     expect(boy85.tables?.[0].rows[2]).toEqual(["Kan Basıncı (mmHg)", "SKB < 86", "115/76"]);
 
-    // 4) 16 yaş kız: >15 yaş ve ≥13 yaş sabit HT uyarıları
+    // 4) 16 yaş kız: >15 yaş ve ≥13 yaş sabit HT uyarıları + 130/80 (sabit) gösterimi
     const girl16 = runTool("vital_signs", {
       sex: { raw: "female" },
       ageMode: { raw: "direct" },
@@ -864,6 +911,8 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     });
     expect(girl16.warnings.some((w) => w.id === "vitals_pals_over_15")).toBe(true);
     expect(girl16.warnings.some((w) => w.id === "vitals_bp_adolescent_fixed")).toBe(true);
+    expect(girl16.tables?.[0].rows[2]).toEqual(["Kan Basıncı (mmHg)", "SKB < 90", "130/80 (sabit)"]);
+    expect(tool.validityAndLimits.some((l) => l.includes("30–60") && l.includes("30–53"))).toBe(true);
 
     // 5) Tarih modu + visibleWhen: gizli age alanındaki geçersiz değer doğrulamayı bozmaz
     const byDate = runTool("vital_signs", {
@@ -1005,11 +1054,23 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(/\bgir\b/i.test(displayTexts)).toBe(false);
   });
 
-  it("pediatric_cbc (GEN-05): referans modu, değerlendirme modu, birim dönüşümü, tarih modu, uyarılar ve sınır reddi", () => {
+  it("pediatric_cbc (GEN-03): referans modu, değerlendirme modu, WHO 2024 anemi eşiği, birim dönüşümü, tarih modu, uyarılar ve sınır reddi", () => {
     const tool = getCalculatorById("pediatric_cbc")!;
-    expect(tool.code).toBe("GEN-05");
+    expect(tool.code).toBe("GEN-03");
     expect(tool.category).toBe("anthropometry");
     expect(tool.references[0].doi).toBe("10.1093/ajcp/aqaa059");
+    expect(tool.references.some((r) => r.year === 2024 && r.citation.includes("World Health Organization"))).toBe(true);
+
+    // WHO 2024 6–23 ay sınır farkı (Hb 10,7 g/dL: WHO ≥ 10,5 normal, AAP < 11,0 tarama notu)
+    const whoInfant = runTool("pediatric_cbc", {
+      sex: { raw: "male" },
+      ageMode: { raw: "direct" },
+      age: { raw: "12", unitId: "months" },
+      hb: { raw: "10,7", unitId: "g_dl" },
+    });
+    const whoGap = whoInfant.warnings.find((w) => w.id === "cbc_iron_screening_gap");
+    expect(whoGap?.message).toContain("WHO 2024");
+    expect(whoGap?.message).toContain("10,5");
 
     // 1) Referans modu (yalnızca cinsiyet + yaş)
     const refMode = runTool("pediatric_cbc", {
@@ -1139,9 +1200,9 @@ describe("17 atomik pediatri aracı — tam doğrulama, çıktı ve guardrail te
     expect(sumBelowWarn?.includeInCopy).toBe(false);
   });
 
-  it("pediatric_reticulocyte (GEN-06): referans modu, CRC/RPI, birim dönüşümleri, uyarılar ve sınır reddi", () => {
+  it("pediatric_reticulocyte (GEN-04): referans modu, CRC/RPI, birim dönüşümleri, uyarılar ve sınır reddi", () => {
     const tool = getCalculatorById("pediatric_reticulocyte")!;
-    expect(tool.code).toBe("GEN-06");
+    expect(tool.code).toBe("GEN-04");
     expect(tool.category).toBe("anthropometry");
     expect(tool.references[0].doi).toBe("10.1093/ajcp/aqaa059");
 

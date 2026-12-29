@@ -222,7 +222,7 @@ export const UpdateCalculatorFavoritesResponse = z.object({
 });
 
 /**
- * GEN-05 Tam Kan Sayımı (CBC) bulut görsel okuma (Seçenek C — Vertex AI europe-west1).
+ * GEN-03 Tam Kan Sayımı (CBC) bulut görsel okuma (Seçenek C — Vertex AI europe-west1).
  * Yalnızca kırpılmış, EXIF'ten arındırılmış görsel ve hekimin kimliksizleştirme teyidi kabul edilir;
  * yanıt sıkı 21 parametrelik izin listesiyle döner (serbest metin veya kimlik alanı içermez).
  */
@@ -258,7 +258,7 @@ export const ExtractCbcFromImageResponse = z.object({
 });
 
 /**
- * GEN-08 Kan Gazı Analizi bulut görsel okuma (Seçenek C — Vertex AI).
+ * GEN-06 Kan Gazı Analizi bulut görsel okuma (Seçenek C — Vertex AI).
  * Yalnızca kırpılmış, EXIF'ten arındırılmış görsel ve kimliksizleştirme teyidi kabul edilir;
  * yanıt sıkı 16 parametrelik izin listesiyle döner (serbest metin veya kimlik alanı içermez).
  */

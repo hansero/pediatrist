@@ -1,3 +1,4 @@
+import { BLOOD_GAS_UNIT_FACTORS, CALCULATOR_CODES } from "@shared/constants";
 import {
   evaluateBloodGas,
   type BloodGasAgeGroup,
@@ -19,10 +20,12 @@ import type {
 import { formatTrClean, formatTrFixed } from "../units";
 import { validateInputs } from "../validate";
 
-const KPA_TO_MMHG = 7.50062;
-const GLUCOSE_MMOL_TO_MGDL = 18.0182;
-const LACTATE_MGDL_TO_MMOL = 1 / 9.008;
-const ICA_MGDL_TO_MMOL = 1 / 4.008;
+const {
+  kpaToMmhg: KPA_TO_MMHG,
+  glucoseMmolToMgdl: GLUCOSE_MMOL_TO_MGDL,
+  lactateMgdlToMmol: LACTATE_MGDL_TO_MMOL,
+  icaMgdlToMmol: ICA_MGDL_TO_MMOL,
+} = BLOOD_GAS_UNIT_FACTORS;
 
 const PRESSURE_UNITS: UnitOption[] = [
   { id: "mmhg", label: "mmHg", toCanonical: (v) => v, fromCanonical: (v) => v },
@@ -70,11 +73,19 @@ const FIO2_UNITS: UnitOption[] = [
 ];
 
 const CORE_GROUP: InputFieldGroup = { id: "bg_core", label: "Asit-Baz Çekirdeği", columns: 2 };
-const ELEC_GROUP: InputFieldGroup = { id: "bg_elec", label: "Elektrolitler ve Anyon Gap (isteğe bağlı)", columns: 2 };
+const ELEC_GROUP: InputFieldGroup = {
+  id: "bg_elec",
+  label: "Elektrolitler ve Anyon Gap (isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
 const METAB_OXY_GROUP: InputFieldGroup = {
   id: "bg_metab_oxy",
   label: "Metabolik, Oksijenasyon ve Dishemoglobin (isteğe bağlı)",
   columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
 };
 
 const inputs: InputFieldDef[] = [
@@ -327,7 +338,7 @@ function fmtSigned(val: number, decimals: number = 1): string {
 
 export const bloodGasAnalysisTool: CalculatorDefinition = {
   id: "blood_gas_analysis",
-  code: "GEN-08",
+  code: CALCULATOR_CODES.blood_gas_analysis,
   title: "Kan Gazı Analizi ve Asit-Baz Nomogramı",
   shortTitle: "Kan Gazı Analizi",
   category: "anthropometry",
@@ -434,6 +445,13 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
       citation: "Boşnak, M. (2024). Kolay Kan Gazı Değerlendirme — Çocuk Yoğun Bakım Protokolleri.",
       year: 2024,
     },
+    {
+      citation:
+        "Glaser, N., Fritsch, M., Priyambada, L., Rewers, A., Cherubini, V., Estrada, S., Wolfsdorf, J. I., & Codner, E. (2022). ISPAD Clinical Practice Consensus Guidelines 2022: Diabetic ketoacidosis and hyperglycemic hyperosmolar state. Pediatric Diabetes, 23(7), 835–856.",
+      year: 2022,
+      doi: "10.1111/pedi.13406",
+      pmid: "36250645",
+    },
   ],
   validate: (raw) => validateInputs(inputs, raw),
   compute: (canonical) => {
@@ -486,7 +504,7 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
       {
         id: "primary",
         label: `Primer Yorum (${ref.shortLabel})`,
-        valueText: `pH ${formatTrFixed(ph, 2)}`,
+        valueText: `pH ${formatTrFixed(ph, 3)}`,
         sublabel: res.primaryLabel,
         primary: true,
         tone: res.primaryTone,
@@ -505,10 +523,13 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
     if (res.compensation) {
       metrics.push({
         id: "compensation",
-        label: "Beklenen Kompansasyon",
+        label: sampleType === "arterial" ? "Beklenen Kompansasyon" : "Beklenen Kompansasyon (ABG eşiği)",
         valueText: `${formatTrFixed(res.compensation.expectedLow, 1)}–${formatTrFixed(res.compensation.expectedHigh, 1)}`,
         unit: res.compensation.unit,
-        sublabel: res.compensation.interpretation,
+        sublabel:
+          sampleType === "arterial"
+            ? res.compensation.interpretation
+            : `${res.compensation.interpretation} (${ref.shortLabel} örneğinde arteriyel eşik kullanıldı)`,
         tone: res.compensation.tone,
       });
     }
@@ -719,6 +740,23 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
         "Çocukta < 10–15 mmHg (oda havası)",
         `PAO₂ ${formatTrFixed(res.oxygenation.pAO2, 1)} mmHg${res.oxygenation.respiratoryIndex !== null ? ` · RI ${formatTrFixed(res.oxygenation.respiratoryIndex, 2)}` : ""}`,
       ]);
+    } else if (sampleType === "capillary" && (po2 !== null || so2 !== null)) {
+      if (po2 !== null) {
+        extraRows.push([
+          "pO₂ (CBG)",
+          `${formatTrFixed(po2, 1)} mmHg`,
+          "Güvenilir değil",
+          "Güvenilir değil (ABG / SpO₂ kullanın)",
+        ]);
+      }
+      if (so2 !== null) {
+        extraRows.push([
+          "sO₂ (CBG)",
+          `%${formatTrFixed(so2, 1)}`,
+          "Güvenilir değil",
+          "Güvenilir değil (ABG / SpO₂ kullanın)",
+        ]);
+      }
     }
 
     if (cohb !== null) {
@@ -806,7 +844,7 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
         id: "bg_dka_pattern",
         severity: "critical",
         title: "Diyabetik ketoasidoz (DKA) uyumlu patern",
-        message: `Hiperglisemi (${formatTrFixed(glucose!, 0)} mg/dL) ve metabolik asidoz (pH ${formatTrFixed(ph, 2)}, HCO₃⁻ ${formatTrFixed(hco3, 1)}) birlikteliği. Keton, serum K⁺ (asidemide ekstraselüler kayma!) ve düzeltilmiş Na⁺ (${res.correctedNa !== null ? formatTrFixed(res.correctedNa, 1) : "Na⁺ girilmedi"}) ile DKA protokolü değerlendirilmelidir.`,
+        message: `Hiperglisemi (${formatTrFixed(glucose!, 0)} mg/dL) ve metabolik asidoz (pH ${formatTrFixed(ph, 3)}, HCO₃⁻ ${formatTrFixed(hco3, 1)}) birlikteliği. Keton, serum K⁺ (asidemide ekstraselüler kayma!) ve düzeltilmiş Na⁺ (${res.correctedNa !== null ? formatTrFixed(res.correctedNa, 1) : "Na⁺ girilmedi"}) ile DKA protokolü değerlendirilmelidir.`,
         includeInCopy: true,
       });
     }
@@ -814,7 +852,7 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
       warnings.push({
         id: "bg_severe_lactate",
         severity: "critical",
-        title: `Ağır hiperlaktatemi (Laktat ${formatTrFixed(lactate!, 1)} mmol/L ≥ 4,0)`,
+        title: `Ağır hiperlaktatemi (Laktat ${formatTrFixed(lactate!, 2)} mmol/L ≥ 4,0)`,
         message:
           "Doku hipoperfüzyonu, şok, sepsis, ağır hipoksi veya doğumsal metabolizma bozukluğu açısından acil değerlendirme gerekir.",
         includeInCopy: true,
@@ -823,7 +861,7 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
       warnings.push({
         id: "bg_mild_lactate",
         severity: "warning",
-        title: `Laktat yüksek (${formatTrFixed(lactate!, 1)} mmol/L)`,
+        title: `Laktat yüksek (${formatTrFixed(lactate!, 2)} mmol/L)`,
         message:
           "Klinik perfüzyon, turnike/örnekleme stazı (özellikle VBG/CBG) ve seri laktat takibi ile birlikte yorumlanmalıdır.",
       });
@@ -919,13 +957,14 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
       });
     }
     if (sampleType !== "arterial") {
+      const hasCompMismatchOnNonArterial = res.compensation !== null && res.compensation.status !== "appropriate";
       warnings.push({
         id: "bg_non_arterial_note",
-        severity: "info",
+        severity: hasCompMismatchOnNonArterial ? "warning" : "info",
         title: `${ref.label} örneği yorumlama notu`,
         message: res.oxygenation.suppressedForNonArterial
           ? `${ref.label} örneğinde pO₂ ve FiO₂ üzerinden P/F oranı veya A-a gradyenti hesaplanmaz. Kompansasyon formülleri ve Yonca Yaprağı nomogramı arteriyel referans bantlarına dayanır.`
-          : `Kompansasyon formülleri ve Yonca Yaprağı nomogramı arteriyel (ABG) referans bantlarına dayanır; ${sampleType === "venous" ? "venöz örnekte pH ~0,03–0,05 daha düşük ve pCO₂ ~4–6 mmHg daha yüksektir." : "kapiller örnek perfüzyon bozukluğunda venöze kayabilir."}`,
+          : `Kompansasyon formülleri ve Yonca Yaprağı nomogramı arteriyel (ABG) referans bantlarına dayanır; ${sampleType === "venous" ? "venöz örnekte pH ~0,03–0,05 daha düşük ve pCO₂ ~4–6 mmHg daha yüksektir." : "kapiller örnek perfüzyon bozukluğunda venöze kayabilir ve pO₂/sO₂ hipoksemi değerlendirmesinde güvenilir değildir."}`,
       });
     }
     if (ageGroup === "neonate") {
@@ -961,19 +1000,26 @@ export const bloodGasAnalysisTool: CalculatorDefinition = {
 
     // --- HBYS / Epikriz Özet Satırı ---
     const summaryItems: string[] = [
-      `pH ${formatTrFixed(ph, 2)}`,
+      `pH ${formatTrFixed(ph, 3)}`,
       `pCO₂ ${formatTrFixed(pco2, 1)} mmHg`,
       `HCO₃⁻ ${formatTrFixed(hco3, 1)} mmol/L`,
     ];
     if (be !== null) summaryItems.push(`BE ${fmtSigned(be, 1)}`);
-    if (lactate !== null) summaryItems.push(`Laktat ${formatTrFixed(lactate, 1)}`);
+    if (lactate !== null) summaryItems.push(`Laktat ${formatTrFixed(lactate, 2)}`);
     if (res.anionGap) {
       summaryItems.push(
         `${res.anionGap.correctedAg !== null ? "AG(düz)" : "AG"} ${formatTrFixed(res.anionGap.effectiveAg, 1)}`
       );
     }
     if (res.delta) summaryItems.push(`HCO₃⁻(düz) ${formatTrFixed(res.delta.correctedHco3, 1)}`);
+    if (na !== null) summaryItems.push(`Na⁺ ${formatTrFixed(na, 1)}`);
+    if (k !== null) summaryItems.push(`K⁺ ${formatTrFixed(k, 2)}`);
+    if (ica !== null) summaryItems.push(`iCa ${formatTrFixed(ica, 2)}`);
+    if (po2 !== null) summaryItems.push(`pO₂ ${formatTrFixed(po2, 1)}`);
+    if (so2 !== null) summaryItems.push(`sO₂ %${formatTrFixed(so2, 1)}`);
     if (res.oxygenation.pfRatio !== null) summaryItems.push(`P/F ${formatTrFixed(res.oxygenation.pfRatio, 0)}`);
+    if (cohb !== null) summaryItems.push(`COHb %${formatTrFixed(cohb, 1)}`);
+    if (methb !== null) summaryItems.push(`MetHb %${formatTrFixed(methb, 1)}`);
 
     const summaryLine = [
       `Kan Gazı (${ref.shortLabel}): ${summaryItems.join(", ")} → ${res.primaryLabel}.`,

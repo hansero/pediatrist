@@ -170,11 +170,10 @@ export const DELETED_MEMBER_NAME = "Silinmiş üye";
 /**
  * Aktif pediatri hesaplayıcılarının kimlikleri (F16.3, D30). `calculators_config/{id}` protokol notlarının,
  * `users/{uid}.favoriteCalculators` favori listesinin ve istemci kataloğunun tek kimlik kaynağıdır.
+ * (VYA 3 yöntemi `pediatric_bsa`, eGFR 2 yöntemi `pediatric_egfr` altında birleştirilmiştir — 15 aktif araç.)
  */
 export const CALCULATOR_IDS = [
-  "bsa_costeff",
-  "bsa_mosteller",
-  "bsa_haycock",
+  "pediatric_bsa",
   "vital_signs",
   "pediatric_cbc",
   "pediatric_reticulocyte",
@@ -183,8 +182,7 @@ export const CALCULATOR_IDS = [
   "iv_maintenance_fluid",
   "fluid_check",
   "fluid_calculator",
-  "schwartz_egfr",
-  "ckid_u25_egfr",
+  "pediatric_egfr",
   "pediatric_bp",
   "pediatric_gcs",
   "westley_croup",
@@ -193,7 +191,56 @@ export const CALCULATOR_IDS = [
 ] as const;
 export type CalculatorId = (typeof CALCULATOR_IDS)[number];
 
-/** GEN-08 Kan Gazı Analizi Hızlı Aktar izinli 16 parametre kimliği (istemci + sunucu tek kaynak). */
+/**
+ * Her aktif hesaplayıcının katalog kodu (tek kaynak — araç tanımları ve araçlar arası metin atıfları buradan beslenir).
+ */
+export const CALCULATOR_CODES: Readonly<Record<CalculatorId, string>> = {
+  pediatric_bsa: "GEN-01",
+  vital_signs: "GEN-02",
+  pediatric_cbc: "GEN-03",
+  pediatric_reticulocyte: "GEN-04",
+  wbc_counter: "GEN-05",
+  blood_gas_analysis: "GEN-06",
+  iv_maintenance_fluid: "SIVI-01",
+  fluid_check: "SIVI-02",
+  fluid_calculator: "SIVI-03",
+  pediatric_egfr: "NEF-01",
+  pediatric_bp: "NEF-02",
+  pediatric_gcs: "SKOR-01",
+  westley_croup: "SKOR-02",
+  immunoglobulins: "İMM-01",
+  lymphocyte_subsets: "İMM-02",
+};
+
+/**
+ * Birleştirilen eski araç kimliklerinin yeni kanonik kimlik ve başlangıç yöntemine eşlemesi.
+ * Eski URL'ler (`?tool=bsa_haycock`), mevcut Firestore favorileri ve protokol notları bu haritayla sorunsuz taşınır.
+ */
+export const LEGACY_CALCULATOR_ID_ALIASES: Readonly<
+  Record<string, { id: CalculatorId; initialMethod?: string }>
+> = {
+  bsa_costeff: { id: "pediatric_bsa", initialMethod: "costeff" },
+  bsa_mosteller: { id: "pediatric_bsa", initialMethod: "mosteller" },
+  bsa_haycock: { id: "pediatric_bsa", initialMethod: "haycock" },
+  schwartz_egfr: { id: "pediatric_egfr", initialMethod: "schwartz" },
+  ckid_u25_egfr: { id: "pediatric_egfr", initialMethod: "ckid_u25" },
+};
+
+const VALID_CALCULATOR_ID_SET = new Set<string>(CALCULATOR_IDS);
+
+/** Aktif veya eski (birleştirilmiş) bir hesaplayıcı kimliğini güncel `CalculatorId`'ye çözer. */
+export function resolveCalculatorId(rawId: string): CalculatorId | undefined {
+  if (VALID_CALCULATOR_ID_SET.has(rawId)) return rawId as CalculatorId;
+  return LEGACY_CALCULATOR_ID_ALIASES[rawId]?.id;
+}
+
+/** Aktif veya eski bir kimliği `{ id, initialMethod }` olarak çözer (URL/yer imi geçişi için). */
+export function resolveCalculatorTarget(rawId: string): { id: CalculatorId; initialMethod?: string } | undefined {
+  if (VALID_CALCULATOR_ID_SET.has(rawId)) return { id: rawId as CalculatorId };
+  return LEGACY_CALCULATOR_ID_ALIASES[rawId];
+}
+
+/** GEN-06 Kan Gazı Analizi Hızlı Aktar izinli 16 parametre kimliği (istemci + sunucu tek kaynak). */
 export const BLOOD_GAS_IMPORT_PARAM_IDS = [
   "ph",
   "pco2",
@@ -214,11 +261,66 @@ export const BLOOD_GAS_IMPORT_PARAM_IDS = [
 ] as const;
 export type BloodGasImportParamId = (typeof BLOOD_GAS_IMPORT_PARAM_IDS)[number];
 
-/** GEN-08 çok birimli alanlarının izinli birim kimlikleri. */
+/** GEN-06 çok birimli alanlarının izinli birim kimlikleri. */
 export const BLOOD_GAS_IMPORT_UNIT_IDS = ["mmhg", "kpa", "mmol_l", "mg_dl", "g_dl", "g_l", "pct", "ratio"] as const;
 export type BloodGasImportUnitId = (typeof BLOOD_GAS_IMPORT_UNIT_IDS)[number];
 
-/** GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar izinli 21 parametre kimliği (istemci + sunucu tek kaynak). */
+/** GEN-06 kan gazı birim dönüşüm katsayıları (istemci araç + parser + bulut servisi tek kaynak). */
+export const BLOOD_GAS_UNIT_FACTORS = {
+  kpaToMmhg: 7.50062,
+  glucoseMmolToMgdl: 18.0182,
+  lactateMgdlToMmol: 1 / 9.008,
+  icaMgdlToMmol: 1 / 4.008,
+} as const;
+
+export interface UnitlessBloodGasResolution {
+  unitId?: BloodGasImportUnitId;
+  ambiguous: boolean;
+}
+
+/**
+ * Birimsiz kan gazı değerleri için Pratik Orta Yol kuralı (istemci parser + sunucu sanitizer tek kaynak):
+ * - Sessiz `kPa` / `mmol/L` / `mg/dL` dönüşümü ASLA yapılmaz.
+ * - Tehlikeli / çakışan aralıklarda (`pCO₂ ≤ 14`, `pO₂ ≤ 20`, `Glukoz < 30`, `Laktat 4–35`, `iCa 1,5–3,0`, `Albümin 5–8`)
+ *   birim atanmaz (`ambiguous: true`) ve onay tablosunda hekimden açık seçim (`☐ [Birim seçin]`) istenir.
+ * - Türkiye klinik pratiğinde açıkça tek birime işaret eden aralıklarda standart birim (`unitInferred: true`) rozetle önerilir.
+ */
+export function resolveUnitlessBloodGasUnit(
+  paramId: BloodGasImportParamId,
+  numericVal: number
+): UnitlessBloodGasResolution {
+  if (paramId === "pco2") {
+    if (numericVal <= 14) return { ambiguous: true };
+    return { unitId: "mmhg", ambiguous: false };
+  }
+  if (paramId === "po2") {
+    if (numericVal <= 20) return { ambiguous: true };
+    return { unitId: "mmhg", ambiguous: false };
+  }
+  if (paramId === "glucose") {
+    if (numericVal < 30) return { ambiguous: true };
+    return { unitId: "mg_dl", ambiguous: false };
+  }
+  if (paramId === "lactate") {
+    if (numericVal >= 4 && numericVal <= 35) return { ambiguous: true };
+    return { unitId: numericVal > 35 ? "mg_dl" : "mmol_l", ambiguous: false };
+  }
+  if (paramId === "ica") {
+    if (numericVal >= 1.5 && numericVal <= 3.0) return { ambiguous: true };
+    return { unitId: numericVal > 3.0 ? "mg_dl" : "mmol_l", ambiguous: false };
+  }
+  if (paramId === "albumin") {
+    if (numericVal >= 5 && numericVal <= 8) return { ambiguous: true };
+    return { unitId: numericVal > 8 ? "g_l" : "g_dl", ambiguous: false };
+  }
+  if (paramId === "fio2") {
+    if (numericVal > 1.0 && numericVal < 21) return { ambiguous: true };
+    return { unitId: numericVal <= 1.0 ? "ratio" : "pct", ambiguous: false };
+  }
+  return { ambiguous: false };
+}
+
+/** GEN-03 Tam Kan Sayımı (CBC) Hızlı Aktar izinli 21 parametre kimliği (istemci + sunucu tek kaynak). */
 export const CBC_IMPORT_PARAM_IDS = [
   "hb",
   "hct",
@@ -244,11 +346,11 @@ export const CBC_IMPORT_PARAM_IDS = [
 ] as const;
 export type CbcImportParamId = (typeof CBC_IMPORT_PARAM_IDS)[number];
 
-/** GEN-05 çok birimli alanlarının izinli birim kimlikleri. */
+/** GEN-03 çok birimli alanlarının izinli birim kimlikleri. */
 export const CBC_IMPORT_UNIT_IDS = ["g_dl", "g_l", "pct", "l_l", "e9_l", "per_ul"] as const;
 export type CbcImportUnitId = (typeof CBC_IMPORT_UNIT_IDS)[number];
 
-/** GEN-05 bulut görsel okuma (Seçenek C — Vertex AI europe-west1) istek sınırları. */
+/** GEN-03 bulut görsel okuma (Seçenek C — Vertex AI europe-west1) istek sınırları. */
 export const CBC_CLOUD_IMPORT = {
   /** Kırpılmış ve EXIF temizlenmiş görselin ham bayt üst sınırı (2 MB). */
   maxImageBytes: 2 * 1024 * 1024,

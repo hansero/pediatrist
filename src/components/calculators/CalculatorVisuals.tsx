@@ -386,11 +386,14 @@ function AcidBaseNomogramVisual({ visual }: { visual: Extract<OutputVisual, { ki
     visual.regionId === "normal"
       ? "var(--status-success)"
       : visual.regionId === "mixed_or_borderline"
-        ? "var(--status-critical)"
+        ? "var(--status-warning)"
         : "var(--status-critical)";
 
+  const markerSymbol =
+    visual.regionId === "normal" ? "✓" : visual.regionId === "mixed_or_borderline" ? "▲" : "✕";
+
   // Koordinat etiketi kutusunun eksen dışına taşmaması için otomatik konumlama
-  const badgeW = 148;
+  const badgeW = 156;
   const badgeH = 22;
   const placeLeft = markerX > plotRight - badgeW - 14;
   const badgeX = placeLeft
@@ -592,9 +595,29 @@ function AcidBaseNomogramVisual({ visual }: { visual: Extract<OutputVisual, { ki
             </g>
           )}
 
-          {/* Hasta Noktası İşaretçisi */}
+          {/* Hasta Noktası İşaretçisi (renk + şekil ayrımı: Normal=daire, Karma=üçgen, Tekil anormal=kare) */}
           <circle cx={markerX} cy={markerY} r={8.5} fill={markerColor} fillOpacity={0.2} />
-          <circle cx={markerX} cy={markerY} r={5} fill={markerColor} stroke="var(--bg-surface)" strokeWidth={1.8} />
+          {visual.regionId === "normal" ? (
+            <circle cx={markerX} cy={markerY} r={5} fill={markerColor} stroke="var(--bg-surface)" strokeWidth={1.8} />
+          ) : visual.regionId === "mixed_or_borderline" ? (
+            <polygon
+              points={`${markerX},${markerY - 6} ${markerX + 5.8},${markerY + 4.5} ${markerX - 5.8},${markerY + 4.5}`}
+              fill={markerColor}
+              stroke="var(--bg-surface)"
+              strokeWidth={1.5}
+            />
+          ) : (
+            <rect
+              x={markerX - 4.8}
+              y={markerY - 4.8}
+              width={9.6}
+              height={9.6}
+              rx={1.5}
+              fill={markerColor}
+              stroke="var(--bg-surface)"
+              strokeWidth={1.6}
+            />
+          )}
 
           {/* Koordinat Etiket Kutusu */}
           <g>
@@ -617,7 +640,7 @@ function AcidBaseNomogramVisual({ visual }: { visual: Extract<OutputVisual, { ki
               fill="var(--text-primary)"
               style={{ fontFamily: "var(--font-mono)" }}
             >
-              pH {formatTrFixed(visual.ph, 2)} · HCO₃⁻ {formatTrFixed(visual.hco3, 1)}
+              pH {formatTrFixed(visual.ph, 3)} · HCO₃⁻ {formatTrFixed(visual.hco3, 1)}
             </text>
           </g>
         </g>
@@ -738,10 +761,16 @@ function AcidBaseNomogramVisual({ visual }: { visual: Extract<OutputVisual, { ki
         </text>
       </svg>
 
-      {/* Renk-bağımsız metin lejantı ve bölge özeti */}
+      {/* Renk-bağımsız metin + sembol lejantı ve bölge özeti */}
       <div className="calc-nomogram-summary">
         <div className="calc-nomogram-region-row">
-          <span className="calc-legend-dot" style={{ backgroundColor: markerColor }} aria-hidden="true" />
+          <span
+            className="calc-nomogram-symbol"
+            style={{ color: markerColor, borderColor: markerColor }}
+            aria-hidden="true"
+          >
+            {markerSymbol}
+          </span>
           <strong>{visual.regionLabel}</strong>
           <span className="mono-num calc-nomogram-coords">
             pH {formatTrFixed(visual.ph, 3)} · pCO₂ {formatTrFixed(visual.pco2, 1)} mmHg · HCO₃⁻{" "}

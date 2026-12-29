@@ -437,7 +437,7 @@ describe("Mayi kontrolü formülleri (fluidCheck.ts)", () => {
     expect(res.dextrosePct).toBeCloseTo(5, 4);
     expect(res.infusionGihMgKgMin).toBeCloseTo(3.472, 2);
     expect(res.avg24hGihMgKgMin).toBeCloseTo(3.472, 2);
-    expect(res.osmolarityMosmL).toBeCloseTo(440.149, 2);
+    expect(res.osmolarityMosmL).toBeCloseTo(465.371, 2);
     expect(res.vascularAccess.overall).toBe("peripheral");
   });
 
@@ -464,7 +464,7 @@ describe("Mayi kontrolü formülleri (fluidCheck.ts)", () => {
     expect(dex50.dextrosePct).toBeCloseTo(25, 4);
     expect(dex50.vascularAccess.dextrose).toBe("incompatible");
     expect(dex50.vascularAccess.overall).toBe("incompatible");
-    expect(dex50.osmolarityMosmL).toBeCloseTo(1449.383, 1);
+    expect(dex50.osmolarityMosmL).toBeCloseTo(1575.495, 1);
     expect(dex50.infusionGihMgKgMin).toBeCloseTo(17.361, 2);
   });
 
@@ -775,6 +775,26 @@ describe("Pediatrik Kan Basıncı — AAP 2017", () => {
     expect(
       evaluatePediatricBp({ sex: "female", ageYears: 15, heightCm: 162, sbp: 150, dbp: 121 }).isEmergencyThreshold
     ).toBe(true);
+  });
+
+  it("AAP 2017 Tablo 4/5: 17 yaş kız P5 boy = 152,4 cm ve tüm yaş/cinsiyet satırlarında monoton artan boy persentilleri", () => {
+    const f17 = evaluatePediatricBp({ sex: "female", ageYears: 17, heightCm: 153.5 });
+    expect(f17.row.heightCm[0]).toBe(152.4);
+    expect(f17.heightMatchStatus).toBe("matched");
+
+    for (const table of [AAP_BP_2017_MALE, AAP_BP_2017_FEMALE]) {
+      for (let age = 1; age <= 17; age += 1) {
+        const heights = table[age].heightCm;
+        for (let i = 1; i < heights.length; i += 1) {
+          expect(heights[i]).toBeGreaterThan(heights[i - 1]);
+        }
+        if (age > 1) {
+          for (let i = 0; i < heights.length; i += 1) {
+            expect(heights[i]).toBeGreaterThanOrEqual(table[age - 1].heightCm[i]);
+          }
+        }
+      }
+    }
   });
 });
 

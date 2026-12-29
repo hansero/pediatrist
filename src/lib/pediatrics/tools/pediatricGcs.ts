@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import { calculatePediatricGcs } from "../formulas/scores";
 import type { CalculatorDefinition, ClinicalWarning, SelectOption } from "../types";
 import { validateInputs } from "../validate";
@@ -82,7 +83,7 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const pediatricGcsTool: CalculatorDefinition = {
   id: "pediatric_gcs",
-  code: "SKOR-01",
+  code: CALCULATOR_CODES.pediatric_gcs,
   title: "Pediatrik Glasgow Koma Skalası (pGKS)",
   shortTitle: "Pediatrik GKS (pGKS)",
   category: "emergency_scores",

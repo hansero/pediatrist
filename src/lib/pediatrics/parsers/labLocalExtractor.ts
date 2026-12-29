@@ -1,5 +1,5 @@
 /**
- * Laboratuvar Hızlı Aktar (GEN-05 CBC & GEN-08 Kan Gazı) — istemci dosya hazırlama,
+ * Laboratuvar Hızlı Aktar (GEN-03 CBC & GEN-06 Kan Gazı) — istemci dosya hazırlama,
  * 90° döndürme ve EXIF temizleme yardımcıları.
  *
  * - Metin katmanlı PDF dosyaları %100 yerel olarak (`/pdfjs/pdf.worker.min.mjs`) okunur; buluta çıkmaz.

@@ -73,6 +73,8 @@ const TEXT: Array<[string, string]> = [
 
 const NON_TEXT: Array<[string, string]> = [
   ["border-strong", "bg-surface"],
+  ["border-strong", "bg-canvas"],
+  ["border-strong", "bg-surface-subtle"],
   ["focus-ring", "bg-surface"],
   ["focus-ring", "bg-canvas"],
   ["focus-ring", "bg-surface-subtle"],

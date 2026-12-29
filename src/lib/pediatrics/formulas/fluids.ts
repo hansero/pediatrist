@@ -10,8 +10,11 @@ export const POTASSIUM_LIMITS = {
 export const MAINTENANCE_MAX_BSA_M2 = 2;
 export const MAINTENANCE_ADULT_CAP_ML = 2400;
 export const MAINTENANCE_PERIPHERAL_K_MAX_MEQ_L = 40;
+/** Susuz dekstroz (C₆H₁₂O₆) ve dekstroz monohidrat (C₆H₁₄O₇) molekül ağırlıkları (USP–NF, tek kaynak). */
+export const DEXTROSE_ANHYDROUS_MW = 180.16;
+export const DEXTROSE_MONOHYDRATE_MW = 198.17;
 /** Dekstroz monohidrat (MA 198,17) → susuz glukoz (MA 180,16) dönüşüm katsayısı (USP–NF). */
-export const DEXTROSE_MONOHYDRATE_TO_ANHYDROUS = 180.16 / 198.17;
+export const DEXTROSE_MONOHYDRATE_TO_ANHYDROUS = DEXTROSE_ANHYDROUS_MW / DEXTROSE_MONOHYDRATE_MW;
 
 export type MaintenanceVolumeMethod = "holliday_segar" | "bsa" | "kg";
 export type MaintenanceKMode = "none" | "meq_l" | "cc_kg";

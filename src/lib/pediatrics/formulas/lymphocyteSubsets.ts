@@ -123,7 +123,9 @@ export function evaluateLymphocyteSubsets(input: EvaluateLymphocyteSubsetsInput)
         value: val,
         range,
         status: "erratum",
-        statusLabel: "Kaynak basım tutarsızlığı†",
+        statusLabel: range.erratumNote?.includes("yuvarla")
+          ? "Yuvarlama nedeniyle sınıflama dışı†"
+          : "Kaynak basım tutarsızlığı†",
         tone: "info",
         rangeText,
         medianText,

@@ -4,7 +4,7 @@
  * DOI: 10.1093/ajcp/aqaa059 · Tablo 1 (s. 333–334), 0–<21 yaş, n = 566.
  *
  * Standart CBC (21 IVD parametre): Eritrosit (8), Trombosit (2), Lökosit ve Formül (11).
- * Not: Retikülosit parametreleri GEN-06 kapsamındadır; 18 RUO araştırma parametresi ve NRBC dahil edilmez.
+ * Not: Retikülosit parametreleri GEN-04 kapsamındadır; 18 RUO araştırma parametresi ve NRBC dahil edilmez.
  * Not: Tablo 1'de Erkek RBC için "1-≤14" basım çakışması, makale metni s. 332 uyarınca [1, 14) ve [14, 21) olarak tanımlanır.
  */
 

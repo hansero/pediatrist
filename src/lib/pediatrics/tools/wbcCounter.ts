@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   WBC_CELL_IDS,
   WBC_CELL_META,
@@ -72,7 +73,7 @@ function formatInt(n: number): string {
 
 export const wbcCounterTool: CalculatorDefinition = {
   id: "wbc_counter",
-  code: "GEN-07",
+  code: CALCULATOR_CODES.wbc_counter,
   title: "Periferik Yayma — Lökosit Formül Sayacı (WBC Counter)",
   shortTitle: "WBC Sayacı (Yayma)",
   category: "anthropometry",
@@ -110,13 +111,14 @@ export const wbcCounterTool: CalculatorDefinition = {
     "Pediatrik standart mod (nRBC Hariç — CLSI H20-A2): Lökosit paydası (N) yalnızca 8 lökosit kategorisinin (Çomak, Parçalı, Lenfosit, Bazofil, Eozinofil, Monosit, Diğer 1, Diğer 2) toplamıdır; nRBC ayrı olarak 100 lökosit başına (nRBC / 100 WBC) raporlanır.",
     "Düzeltilmiş WBC (nRBC > 0 iken): Düzeltilmiş WBC = Ham WBC × [100 / (100 + nRBC/100 WBC)] = Ham WBC × [Lökosit Sayımı / (Lökosit Sayımı + nRBC)].",
     "Alternatif mod (nRBC Toplama Dahil): nRBC dahil tüm 9 hücre tek paydada toplanır; her hücrenin yüzdesi (sayı / toplam × 100) biçiminde hesaplanır.",
-    "Mutlak hücre sayıları (/µL): Her hücre tipi için Math.floor(Düzeltilmiş WBC × Oran) tam sayıya aşağı kesme ile hesaplanır; 10⁹/L değeri (/µL ÷ 1.000) olarak sunulur.",
+    "Mutlak hücre sayıları (/µL): Her hücre tipi için (Düzeltilmiş WBC × Oran) tam sayıya aşağı yuvarlanır; 10⁹/L değeri (/µL ÷ 1.000) olarak sunulur.",
     "Klinik indeksler: Mutlak Nötrofil Sayısı (ANC) = Mutlak Parçalı + Mutlak Çomak; İmmatür/Total Nötrofil (I/T) Oranı = Çomak / (Çomak + Parçalı).",
   ],
   validityAndLimits: [
     "Standart manuel periferik yayma lökosit formülü için en az 100 hücre (belirgin lökositozda veya kesinlik gerektiğinde 200 hücre) sayılması önerilir; düşük sayımlarda Rümke binom güven aralıkları belirgin şekilde genişler.",
     "Otomatik hematoloji analizörleri çekirdekli eritrositleri (nRBC) lökosit kanalında sayabilir; nRBC ≥ 5 / 100 WBC durumunda düzeltilmiş WBC değerinin kullanılması ve yerel laboratuvar cihazının otomatik nRBC düzeltmesi yapıp yapmadığının doğrulanması gerekir.",
-    "Mutlak sayılarda tam sayıya aşağı kesme (Math.floor) uygulandığından tek tek hücre mutlak sayılarının toplamı yuvarlama/kesme nedeniyle toplam WBC değerinden birkaç hücre/µL düşük kalabilir.",
+    "Mutlak sayılar tam sayıya aşağı yuvarlandığından tek tek hücre mutlak sayılarının toplamı toplam WBC değerinden birkaç hücre/µL düşük kalabilir.",
+    "I/T ≥ 0,20 sola kayma eşiği klasik olarak yenidoğan sepsisi taramasından türetilmiştir; büyük çocuklarda özgüllüğü düşüktür. Hesap yalnızca Çomak / (Çomak + Parçalı) üzerinden yapılır ve Diğer 1/2 alanlarına girilen miyelosit/metamiyelosit/promiyelosit gibi immatür miyeloid öncülleri kapsamaz.",
     "Bu araç yalnızca geçici bellek (RAM) üzerinde çalışır; hasta kimliği, protokol numarası veya sayım geçmişi hiçbir depolama alanına kaydedilmez.",
   ],
   references: [
@@ -232,7 +234,10 @@ export const wbcCounterTool: CalculatorDefinition = {
         id: "it_ratio",
         label: "I/T Oranı (Çomak / Toplam Nötr.)",
         valueText: formatTrFixed(ev.itRatio, 2),
-        sublabel: ev.itRatio >= 0.2 ? "≥ 0,20 — Sola kayma eşiği üzerinde" : "< 0,20 — Sola kayma eşiği altında",
+        sublabel:
+          ev.itRatio >= 0.2
+            ? "≥ 0,20 — Sola kayma eşiği üzerinde (özellikle yenidoğan sepsisinde anlamlı; Diğer immatür öncüller hariç)"
+            : "< 0,20 — Sola kayma eşiği altında (yalnız çomak; Diğer immatür öncüller hariç)",
         tone: ev.itRatio >= 0.2 ? "warning" : undefined,
       });
     }
@@ -385,7 +390,7 @@ export const wbcCounterTool: CalculatorDefinition = {
         id: "wbc_left_shift",
         severity: "warning",
         title: "Sola kayma / Bantemi bulgusu",
-        message: `Çomak oranı %${formatTrFixed(stabPct, 1)}${itText ? ` (${itText})` : ""}. Bakteriyel enfeksiyon/sepsis veya kemik iliği yanıtı açısından klinik korelasyon önerilir.`,
+        message: `Çomak oranı %${formatTrFixed(stabPct, 1)}${itText ? ` (${itText})` : ""}. I/T ≥ 0,20 eşiği ağırlıklı olarak yenidoğan sepsisi taramasında anlamlıdır ve Diğer alanına girilen immatür miyeloid öncülleri kapsamaz; bakteriyel enfeksiyon veya kemik iliği yanıtı açısından klinik korelasyon önerilir.`,
         includeInCopy: true,
       });
     }
@@ -428,7 +433,7 @@ export const wbcCounterTool: CalculatorDefinition = {
     if (ev.rawWbcPerUl !== null) {
       if (ev.nrbcCounted > 0 && ev.correctedWbcPerUl !== null && ev.exactCorrectedWbcPerUl !== null) {
         steps.push({
-          label: "Adım 3 — Düzeltilmiş WBC (Math.floor)",
+          label: "Adım 3 — Düzeltilmiş WBC (tam sayıya aşağı yuvarlanmış)",
           expression: `floor(${formatInt(ev.rawWbcPerUl)} × ${formatInt(ev.wbcCounted)} ÷ ${formatInt(ev.totalAllCounted)}) = floor(${formatTrFixed(ev.exactCorrectedWbcPerUl, 2)})`,
           resultText: `${formatInt(ev.correctedWbcPerUl)} /µL`,
         });
@@ -497,7 +502,7 @@ export const wbcCounterTool: CalculatorDefinition = {
       steps,
       summaryLine,
       sourceNote:
-        "Oranlar (%) aktif paydaya göre 1 ondalıkla; mutlak hücre sayıları (/µL) Math.floor (tam sayıya aşağı kesme) ile hesaplanır.",
+        "Oranlar (%) aktif paydaya göre 1 ondalıkla; mutlak hücre sayıları (/µL) tam sayıya aşağı yuvarlanarak hesaplanır.",
     };
   },
 };

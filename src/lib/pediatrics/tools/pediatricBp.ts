@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import { BP_HEIGHT_PERCENTILES } from "../data/aapBp2017";
 import {
   evaluatePediatricBp,
@@ -33,12 +34,12 @@ const inputs: CalculatorDefinition["inputs"] = [
     label: "Yaş",
     required: true,
     placeholder: "ör. 8",
-    hint: "Sert sınır: 1–17 yaş (12–204 ay); ondalıklı yaşlar en yakın tam yaşa (≥ 0,5 bir üst yaşa) yuvarlanır",
+    hint: "Sert sınır: 1–<18 yaş (12–<216 ay); ondalıklı yaşlar en yakın tam yaşa (≥ 0,5 bir üst yaşa, en çok 17 yaş satırına) yuvarlanır",
     canonicalUnit: "yıl",
     units: AGE_UNITS,
     defaultUnitId: "years",
     hardMin: 1,
-    hardMax: 17,
+    hardMax: 18,
   },
   {
     kind: "number",
@@ -160,12 +161,12 @@ function buildReferenceRowTable(res: PediatricBpOutput, sexLabel: string): Outpu
 
 export const pediatricBpTool: CalculatorDefinition = {
   id: "pediatric_bp",
-  code: "NEF-03",
+  code: CALCULATOR_CODES.pediatric_bp,
   title: "Pediatrik Kan Basıncı Sınırları (AAP 2017)",
   shortTitle: "Kan Basıncı (AAP 2017)",
   category: "nephrology",
   categoryLabel: "Nefroloji",
-  summary: "1–17 yaş için cinsiyet, yaş ve boya göre AAP 2017 kan basıncı eşikleri, evreleme ve acil sevk kriterleri.",
+  summary: "1–<18 yaş için cinsiyet, yaş ve boya göre AAP 2017 kan basıncı eşikleri, evreleme ve acil sevk kriterleri.",
   keywords: [
     "kan basıncı",
     "tansiyon",
@@ -212,14 +213,17 @@ export const pediatricBpTool: CalculatorDefinition = {
   ],
   validate: (raw) =>
     validateInputs(inputs, raw, (canonical) => {
+      const fieldErrors: Record<string, string> = {};
+      const ageYears = canonical.age as number;
+      if (ageYears >= 18 - 1e-9) {
+        fieldErrors.age = "Yaş 18 yıldan küçük olmalıdır (1–<18 yaş).";
+        return { fieldErrors };
+      }
       const sbp = canonical.sbp as number | null;
       const dbp = canonical.dbp as number | null;
       if (sbp !== null && dbp !== null && dbp >= sbp) {
-        return {
-          fieldErrors: {
-            dbp: "Diyastolik KB, sistolik KB değerinden küçük olmalıdır.",
-          },
-        };
+        fieldErrors.dbp = "Diyastolik KB, sistolik KB değerinden küçük olmalıdır.";
+        return { fieldErrors };
       }
       return null;
     }),

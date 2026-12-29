@@ -1740,8 +1740,27 @@
 
 @media (pointer: coarse) {
   .calc-chip,
-  .calc-fav-pill {
+  .calc-fav-pill,
+  .calc-unit-btn,
+  .wbc-dir-btn,
+  .wbc-mode-btn,
+  .wbc-milestone-item {
     min-height: var(--tap-target);
+  }
+
+  .calc-import-checkbox {
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+  }
+
+  /* Dokunmatik ekranlarda hızlı sayımda yanlışlıkla ✎ düzenleme ikonuna basmayı önle (üstteki "Elle düzelt" modu kullanılır) */
+  .wbc-cell-grid:not(.is-edit-mode) .wbc-cell-edit-btn {
+    display: none;
+  }
+
+  .wbc-cell-grid.is-edit-mode .wbc-cell-edit-btn {
+    width: 36px;
+    height: 36px;
   }
 }
 
@@ -2078,7 +2097,7 @@
   overflow-wrap: anywhere;
 }
 
-/* --- GEN-08 Vektörize Asit-Baz Nomogramı ("Yonca Yaprağı") --- */
+/* --- GEN-06 Vektörize Asit-Baz Nomogramı ("Yonca Yaprağı") --- */
 
 .calc-nomogram-card {
   gap: var(--space-3);
@@ -2158,6 +2177,19 @@
   color: var(--text-primary);
 }
 
+.calc-nomogram-symbol {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .calc-nomogram-coords {
   margin-left: auto;
   font-size: 0.78rem;
@@ -2170,7 +2202,7 @@
   white-space: nowrap;
 }
 
-/* --- GEN-07 Periferik Yayma Lökosit Sayacı (WBC Counter) --- */
+/* --- GEN-05 Periferik Yayma Lökosit Sayacı (WBC Counter) --- */
 .wbc-card-actions {
   display: flex;
   align-items: center;
@@ -2192,11 +2224,22 @@
 }
 
 .wbc-milestone-item {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
   position: relative;
   width: 48px;
   height: 48px;
   display: grid;
   place-items: center;
+  border-radius: 999px;
+}
+
+.wbc-hotkey-bar {
+  margin: 0;
+  text-align: center;
 }
 
 .wbc-milestone-ring {
@@ -2562,6 +2605,135 @@
   gap: var(--space-2);
 }
 
+.calc-info-notes {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  padding: var(--space-2) var(--space-3);
+}
+
+.calc-info-notes-summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  list-style-position: outside;
+  margin-inline-start: 1rem;
+  padding-block: 0.15rem;
+}
+
+.calc-info-notes-summary:hover {
+  color: var(--text-primary);
+}
+
+.calc-info-notes-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.calc-field-group-details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  padding: var(--space-2) var(--space-3);
+}
+
+.calc-field-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  list-style-position: outside;
+  margin-inline-start: 1rem;
+  padding-block: 0.2rem;
+}
+
+.calc-group-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--clinical-primary-soft);
+  color: var(--clinical-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.calc-field-group-inner {
+  border: 0;
+  padding: var(--space-3) 0 0;
+  margin: 0;
+  background: transparent;
+}
+
+.calc-tab-label-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calc-tab-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  background: var(--clinical-primary-soft);
+  color: var(--clinical-primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.calc-ref-summary {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--text-secondary);
+}
+
+.calc-import-privacy-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-subtle);
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.calc-import-privacy-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--clinical-primary);
+}
+
+.calc-import-privacy-details p {
+  margin: var(--space-2) 0 0;
+}
+
+.calc-import-applied-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--status-success-border);
+  border-radius: var(--radius-md);
+  background: var(--status-success-bg);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
 .calc-copy-header {
   display: flex;
   justify-content: space-between;
@@ -2658,7 +2830,7 @@
   overflow-wrap: anywhere;
 }
 
-/* --- GEN-05 CBC Hızlı Aktar sekmesi --- */
+/* --- GEN-03 CBC Hızlı Aktar sekmesi --- */
 .calc-import-stack {
   display: flex;
   flex-direction: column;
@@ -2854,14 +3026,23 @@
   align-items: center;
 }
 
-.calc-cropper-stage {
-  position: relative;
-  display: inline-block;
+.calc-cropper-stage-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   inline-size: 100%;
-  overflow: hidden;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: var(--bg-sidebar);
+  overflow: hidden;
+}
+
+.calc-cropper-stage {
+  position: relative;
+  display: inline-block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  overflow: hidden;
   user-select: none;
   touch-action: none;
   cursor: crosshair;
@@ -2873,10 +3054,10 @@
 
 .calc-cropper-img {
   display: block;
-  inline-size: 100%;
+  inline-size: auto;
   block-size: auto;
+  max-inline-size: 100%;
   max-block-size: 26rem;
-  object-fit: contain;
   pointer-events: none;
 }
 

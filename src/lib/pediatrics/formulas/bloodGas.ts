@@ -21,8 +21,8 @@ export interface BloodGasReferenceRange {
   pco2: readonly [number, number];
   hco3: readonly [number, number];
   be: readonly [number, number];
-  po2: readonly [number, number];
-  so2: readonly [number, number];
+  po2: readonly [number, number] | null;
+  so2: readonly [number, number] | null;
   lactate: readonly [number, number];
 }
 
@@ -64,8 +64,8 @@ export const BLOOD_GAS_REFERENCES: Record<BloodGasSampleType, BloodGasReferenceR
     pco2: [35, 45],
     hco3: [22, 26],
     be: [-2, 2],
-    po2: [70, 100],
-    so2: [94, 98],
+    po2: null,
+    so2: null,
     lactate: [0.5, 2.2],
   },
 };
@@ -598,7 +598,7 @@ export function evaluateBloodGas(input: BloodGasInput): BloodGasOutput {
     criticalHyponatremia: input.na !== null && input.na < 125 - EPS,
     criticalHypernatremia: input.na !== null && input.na > 155 + EPS,
     criticalHypoglycemia: input.glucose !== null && input.glucose < 50 - EPS,
-    dkaPattern: input.glucose !== null && input.glucose >= 200 - EPS && (ph < 7.3 - EPS || hco3 < 15 - EPS),
+    dkaPattern: input.glucose !== null && input.glucose >= 200 - EPS && (ph < 7.3 - EPS || hco3 < 18 - EPS),
     criticalHypocalcemia: input.ica !== null && input.ica < 0.9 - EPS,
     criticalCohb: input.cohb !== null && input.cohb >= 10 - EPS,
     criticalMethb: input.methb !== null && input.methb >= 10 - EPS,

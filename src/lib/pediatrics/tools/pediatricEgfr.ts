@@ -1,9 +1,25 @@
-import { ckidU25Egfr, classifyKdigoGfr, type PediatricSex } from "../formulas/renal";
+import { CALCULATOR_CODES } from "@shared/constants";
+import { bedsideSchwartzEgfr, ckidU25Egfr, classifyKdigoGfr, type PediatricSex } from "../formulas/renal";
 import type { CalculationStep, CalculatorDefinition, ClinicalWarning, OutputMetric } from "../types";
 import { AGE_UNITS, CREATININE_UNITS, CREATININE_UMOL_PER_MG_DL, formatTrClean, formatTrFixed } from "../units";
 import { validateInputs } from "../validate";
 
+export type EgfrMethodId = "schwartz" | "ckid_u25";
+
+const BOUND_EPSILON = 1e-9;
+
 const inputs: CalculatorDefinition["inputs"] = [
+  {
+    kind: "segmented",
+    id: "method",
+    label: "eGFR denklemi",
+    required: true,
+    defaultValue: "schwartz",
+    options: [
+      { value: "schwartz", label: "Bedside Schwartz (2009)" },
+      { value: "ckid_u25", label: "CKiD U25 (2021)" },
+    ],
+  },
   {
     kind: "segmented",
     id: "sex",
@@ -13,26 +29,14 @@ const inputs: CalculatorDefinition["inputs"] = [
       { value: "male", label: "Erkek" },
       { value: "female", label: "Kız" },
     ],
-  },
-  {
-    kind: "number",
-    id: "age",
-    label: "Yaş",
-    required: true,
-    placeholder: "ör. 10",
-    hint: "Sert sınır: 1–25 yıl (12–300 ay)",
-    canonicalUnit: "yıl",
-    units: AGE_UNITS,
-    defaultUnitId: "years",
-    hardMin: 1,
-    hardMax: 25,
+    visibleWhen: (raw) => raw.method?.raw === "ckid_u25",
   },
   {
     kind: "number",
     id: "heightCm",
     label: "Boy",
     required: true,
-    placeholder: "ör. 135",
+    placeholder: "ör. 120",
     hint: "Sert sınır: 20–230 cm",
     canonicalUnit: "cm",
     hardMin: 20,
@@ -54,6 +58,19 @@ const inputs: CalculatorDefinition["inputs"] = [
   },
   {
     kind: "number",
+    id: "age",
+    label: "Yaş",
+    required: false,
+    placeholder: "ör. 8",
+    hint: "Bedside Schwartz'ta isteğe bağlı (0–25 yıl); CKiD U25'te zorunlu (1–25 yıl / 12–300 ay)",
+    canonicalUnit: "yıl",
+    units: AGE_UNITS,
+    defaultUnitId: "years",
+    hardMin: 0,
+    hardMax: 25,
+  },
+  {
+    kind: "number",
     id: "cystatinC",
     label: "Serum sistatin C (isteğe bağlı)",
     required: false,
@@ -63,6 +80,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     hardMin: 0,
     exclusiveMin: true,
     hardMax: 15,
+    visibleWhen: (raw) => raw.method?.raw === "ckid_u25",
   },
 ];
 
@@ -90,20 +108,42 @@ function kCystatinExpression(sex: PediatricSex, ageYears: number): string {
   return "68,3 (18–25 yaş sabit)";
 }
 
-export const ckidU25EgfrTool: CalculatorDefinition = {
-  id: "ckid_u25_egfr",
-  code: "NEF-02",
-  title: "CKiD U25 eGFR (Yaş ve Cinsiyete Bağlı)",
-  shortTitle: "CKiD U25 eGFR",
+function buildKdigoGauge(egfr: number, egfrText: string) {
+  return {
+    kind: "gauge" as const,
+    title: "KDIGO eGFR evre skalası (mL/dk/1,73 m²)",
+    min: 0,
+    max: 130,
+    value: Math.min(130, Number(egfr.toFixed(1))),
+    valueLabel: `${egfrText} mL/dk/1,73 m²`,
+    bands: [
+      { from: 0, to: 15, label: "G5 (<15)", tone: "critical" as const },
+      { from: 15, to: 30, label: "G4", tone: "warning" as const },
+      { from: 30, to: 45, label: "G3b", tone: "warning" as const },
+      { from: 45, to: 60, label: "G3a", tone: "warning" as const },
+      { from: 60, to: 90, label: "G2", tone: "info" as const },
+      { from: 90, to: 130, label: "G1 (≥90)", tone: "success" as const },
+    ],
+    note: "Düşük değerler daha ileri böbrek fonksiyon kaybını gösterir (≥ 90 normal/yüksek).",
+  };
+}
+
+export const pediatricEgfrTool: CalculatorDefinition = {
+  id: "pediatric_egfr",
+  code: CALCULATOR_CODES.pediatric_egfr,
+  title: "Pediatrik eGFR (Schwartz / CKiD U25)",
+  shortTitle: "Pediatrik eGFR",
   category: "nephrology",
   categoryLabel: "Nefroloji",
   summary:
-    "1–25 yaş için yaş ve cinsiyete bağlı katsayılarla CKiD U25 (2021) kreatinin ve isteğe bağlı sistatin C eGFR hesabı.",
+    "Varsayılan Bedside Schwartz (2009) ve CKiD U25 (2021; kreatinin ± sistatin C) denklemleriyle pediatrik eGFR ve KDIGO 2024 evrelemesi.",
   keywords: [
-    "ckid",
-    "u25",
     "egfr",
     "gfr",
+    "schwartz",
+    "bedside",
+    "ckid",
+    "u25",
     "böbrek",
     "kreatinin",
     "sistatin",
@@ -116,20 +156,29 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
   ],
   inputs,
   formulaSummary: [
-    "Kreatinin denklemi: eGFR_kr (mL/dk/1,73 m²) = K_kr(yaş, cinsiyet) × (Boy_m / Serum Kreatinin_mg/dL)",
-    "Erkek K_kr: < 12 yaş → 39,0 × 1,008^(yaş−12); 12–<18 yaş → 39,0 × 1,045^(yaş−12); 18–25 yaş → 50,8.",
-    "Kız K_kr: < 12 yaş → 36,1 × 1,008^(yaş−12); 12–<18 yaş → 36,1 × 1,023^(yaş−12); 18–25 yaş → 41,4.",
-    "İsteğe bağlı Sistatin C denklemi: eGFR_sis = K_sis(yaş, cinsiyet) / Sistatin C_mg/L (Erkek: < 15 yaş 87,2 × 1,011^(yaş−15), 15–<18 yaş 87,2 × 0,960^(yaş−15), 18–25 yaş 77,1; Kız: < 12 yaş 79,9 × 1,004^(yaş−12), 12–<18 yaş 79,9 × 0,974^(yaş−12), 18–25 yaş 68,3).",
-    "Hem kreatinin hem sistatin C mevcutsa birleşik CKiD U25 tahmini ikisinin aritmetik ortalamasıdır: (eGFR_kr + eGFR_sis) / 2.",
+    "Bedside Schwartz (2009 — varsayılan): eGFR (mL/dk/1,73 m²) = (0,413 × Boy_cm) / Serum Kreatinin_mg/dL.",
+    "CKiD U25 (2021) Kreatinin: eGFR_kr = K_kr(yaş, cinsiyet) × (Boy_m / Serum Kreatinin_mg/dL). Erkek K_kr: < 12 yaş 39,0 × 1,008^(yaş−12); 12–<18 yaş 39,0 × 1,045^(yaş−12); 18–25 yaş 50,8. Kız K_kr: < 12 yaş 36,1 × 1,008^(yaş−12); 12–<18 yaş 36,1 × 1,023^(yaş−12); 18–25 yaş 41,4.",
+    "CKiD U25 (2021) Sistatin C (isteğe bağlı): eGFR_sis = K_sis(yaş, cinsiyet) / Sistatin C_mg/L (Erkek: < 15 yaş 87,2 × 1,011^(yaş−15), 15–<18 yaş 87,2 × 0,960^(yaş−15), 18–25 yaş 77,1; Kız: < 12 yaş 79,9 × 1,004^(yaş−12), 12–<18 yaş 79,9 × 0,974^(yaş−12), 18–25 yaş 68,3). Birleşik eGFR = (eGFR_kr + eGFR_sis) / 2.",
     "µmol/L cinsinden girilen serum kreatinin 88,4 katsayısına bölünerek mg/dL'ye çevrilir.",
+    "KDIGO 2024 evreleri: G1 (≥ 90), G2 (60–89), G3a (45–59), G3b (30–44), G4 (15–29), G5 (< 15 mL/dk/1,73 m²).",
   ],
   validityAndLimits: [
-    "1–25 yaş arası kronik böbrek hastalığı (KBY) kohortunda geliştirilip doğrulanmıştır; 1 yaş altı ve 25 yaş üstü için geçerli değildir.",
-    "IDMS-izlenebilir enzimatik serum kreatinin ve IFCC-kalibreli serum sistatin C ölçüm yöntemlerini varsayar.",
+    "Her iki denklem de IDMS-izlenebilir enzimatik serum kreatinin ölçüm yöntemini (ve CKiD U25 için IFCC-kalibreli serum sistatin C'yi) varsayar.",
+    "Bedside Schwartz (2009) 1–16 yaş arası KBY kohortunda, CKiD U25 (2021) ise 1–25 yaş arası KBY kohortunda doğrulanmıştır; 1 yaş altı ve 25 yaş üstü için CKiD U25 geçerli değildir.",
     "2 yaş altında glomerüler filtrasyon matürasyonu sürdüğünden standart KDIGO evre eşikleri doğrudan uygulanmaz; yaşa özgü referans değerlerle yorumlanmalıdır.",
-    "Akut böbrek hasarında (stabil olmayan kreatinin), düşük kas kütlesinde veya belirgin ödemde kreatinin tabanlı tahmin gerçek GFH'yi olduğundan yüksek gösterebilir; bu olgularda sistatin C eklenmesi doğruluk sağlar.",
+    "Akut böbrek hasarında (stabil olmayan kreatinin), ciddi malnütrisyonda, düşük kas kütlesinde veya belirgin ödemde kreatinin tabanlı tahmin gerçek GFH'yi olduğundan yüksek gösterebilir; bu olgularda CKiD U25 + sistatin C eklenmesi doğruluk sağlar.",
   ],
   references: [
+    {
+      citation:
+        "Schwartz, G. J., Muñoz, A., Schneider, M. F., Mak, R. H., Kaskel, F., Warady, B. A., & Furth, S. L. (2009). New equations to estimate GFR in children with CKD. Journal of the American Society of Nephrology, 20(3), 629–637.",
+      year: 2009,
+      doi: "10.1681/ASN.2008030287",
+      pmid: "19158356",
+      url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC2653687/",
+      urlLabel: "PMC Tam Metin (Açık Erişim)",
+      accessedDate: "20.12.2026",
+    },
     {
       citation:
         "Pierce, C. B., Muñoz, A., Ng, D. K., Warady, B. A., Furth, S. L., & Schwartz, G. J. (2021). Age- and sex-dependent clinical equations to estimate glomerular filtration rates in children and young adults with chronic kidney disease. Kidney International, 99(4), 948–956.",
@@ -158,22 +207,149 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
       accessedDate: "20.12.2026",
     },
   ],
-  validate: (raw) => validateInputs(inputs, raw),
+  validate: (raw) =>
+    validateInputs(inputs, raw, (canonical) => {
+      const method = (canonical.method as EgfrMethodId) || "schwartz";
+      if (method === "ckid_u25") {
+        const ageYears = canonical.age as number | null;
+        if (ageYears === null) {
+          return { fieldErrors: { age: "CKiD U25 için yaş girilmelidir." } };
+        }
+        if (ageYears < 1 - BOUND_EPSILON) {
+          return { fieldErrors: { age: "CKiD U25 için yaş en az 1 yıl (12 ay) olmalıdır." } };
+        }
+      }
+      return null;
+    }),
   compute: (canonical) => {
-    const sex = canonical.sex as PediatricSex;
-    const ageYears = canonical.age as number;
+    const method = (canonical.method as EgfrMethodId) || "schwartz";
     const heightCm = canonical.heightCm as number;
     const creatinineMgDl = canonical.creatinine as number;
+    const ageYears = canonical.age as number | null;
+    const heightText = formatTrClean(heightCm, 1);
+    const crText = formatTrFixed(creatinineMgDl, 2);
+
+    if (method === "schwartz") {
+      const { egfr } = bedsideSchwartzEgfr(heightCm, creatinineMgDl);
+      const kdigo = classifyKdigoGfr(egfr);
+      const egfrText = formatTrFixed(egfr, 1);
+
+      const warnings: ClinicalWarning[] = [];
+      if (egfr < 15) {
+        warnings.push({
+          id: "schwartz_g5",
+          severity: "critical",
+          title: "KDIGO G5 düzeyi (< 15 mL/dk/1,73 m²)",
+          message:
+            "Acil pediatrik nefroloji değerlendirmesi ve böbrekten atılan tüm ilaçlarda sıkı doz ayarlaması/kontrendikasyon kontrolü gerekir.",
+          includeInCopy: true,
+        });
+      } else if (egfr < 60) {
+        warnings.push({
+          id: "schwartz_reduced_gfr",
+          severity: "warning",
+          title: `Azalmış eGFR (KDIGO ${kdigo.stage}: ${egfrText} mL/dk/1,73 m²)`,
+          message: "Böbrek yoluyla atılan antibiyotik ve ilaçlar için doz veya doz aralığı ayarlaması gerektirir.",
+          includeInCopy: true,
+        });
+      }
+
+      if (ageYears !== null) {
+        if (ageYears < 1) {
+          warnings.push({
+            id: "schwartz_age_under_1",
+            severity: "warning",
+            title: "Süt çocuğu / yenidoğan yaş kısıtı (< 1 ve < 2 yaş)",
+            message:
+              "2 yaş altında glomerüler filtrasyon matürasyonu sürdüğü için standart KDIGO evre eşikleri doğrudan uygulanmaz; ayrıca Bedside Schwartz (2009) denklemi 1–16 yaş kohortunda doğrulanmıştır. Yaşa özgü referans değerlerle yorumlanmalıdır.",
+            includeInCopy: true,
+          });
+        } else if (ageYears < 2) {
+          warnings.push({
+            id: "schwartz_age_under_2",
+            severity: "warning",
+            title: "2 yaş altı GFH matürasyonu",
+            message:
+              "2 yaş altında glomerüler filtrasyon matürasyonu sürdüğü için standart KDIGO evre eşikleri doğrudan uygulanmaz; yaşa özgü referans değerlerle yorumlanmalıdır.",
+            includeInCopy: true,
+          });
+        } else if (ageYears > 16) {
+          warnings.push({
+            id: "schwartz_age_over_16",
+            severity: "info",
+            title: "16 yaş üstü doğrulama aralığı",
+            message:
+              "Bedside Schwartz (2009) denklemi 1–16 yaş arası KBY kohortunda doğrulanmıştır; 16 yaş üzerinde CKiD U25 yöntemine geçilmesi veya dikkatli yorumlama önerilir.",
+          });
+        }
+      }
+
+      return {
+        metrics: [
+          {
+            id: "egfr",
+            label: "Bedside Schwartz eGFR",
+            valueText: egfrText,
+            unit: "mL/dk/1,73 m²",
+            sublabel: `KDIGO Evre ${kdigo.stage} (${kdigo.label})`,
+            primary: true,
+            tone: kdigo.tone,
+          },
+          {
+            id: "kdigoStage",
+            label: "KDIGO Evresi",
+            valueText: kdigo.stage,
+            sublabel: kdigo.label,
+            tone: kdigo.tone,
+          },
+          {
+            id: "creatinine",
+            label: "Kanonik Serum Kreatinin",
+            valueText: crText,
+            unit: "mg/dL",
+            sublabel: `${formatTrFixed(creatinineMgDl * CREATININE_UMOL_PER_MG_DL, 1)} µmol/L`,
+          },
+        ],
+        interpretation: {
+          title: `KDIGO ${kdigo.stage} — ${kdigo.label}`,
+          text: kdigo.description,
+          tone: kdigo.tone,
+        },
+        sourceNote: "Kaynak: Bedside Schwartz (2009) · KDIGO (2024)",
+        visuals: [buildKdigoGauge(egfr, egfrText)],
+        warnings,
+        steps: [
+          {
+            label: "Adım 1 — Kanonik Serum Kreatinin",
+            expression: `${crText} mg/dL`,
+            resultText: `${crText} mg/dL`,
+          },
+          {
+            label: "Adım 2 — Pay (0,413 × Boy)",
+            expression: `0,413 × ${heightText}`,
+            resultText: formatTrFixed(0.413 * heightCm, 3),
+          },
+          {
+            label: "Adım 3 — Bedside Schwartz eGFR ve Evreleme",
+            expression: `${formatTrFixed(0.413 * heightCm, 3)} ÷ ${crText}`,
+            resultText: `${egfrText} mL/dk/1,73 m² (KDIGO ${kdigo.stage})`,
+          },
+        ],
+        summaryLine: `Bedside Schwartz eGFR (${heightText} cm, Cr ${crText} mg/dL): ${egfrText} mL/dk/1,73 m² (KDIGO ${kdigo.stage})`,
+      };
+    }
+
+    // CKiD U25 (2021)
+    const sex = canonical.sex as PediatricSex;
+    const validAgeYears = ageYears as number;
     const cystatinCMgL = canonical.cystatinC as number | null;
 
-    const res = ckidU25Egfr({ sex, ageYears, heightCm, creatinineMgDl, cystatinCMgL });
+    const res = ckidU25Egfr({ sex, ageYears: validAgeYears, heightCm, creatinineMgDl, cystatinCMgL });
     const kdigo = classifyKdigoGfr(res.primaryEgfr);
 
     const sexLabel = sex === "male" ? "Erkek" : "Kız";
-    const ageText = formatTrClean(ageYears, 2);
-    const heightText = formatTrClean(heightCm, 1);
-    const heightMText = formatTrFixed(heightCm / 100, 2);
-    const crText = formatTrFixed(creatinineMgDl, 2);
+    const ageText = formatTrClean(validAgeYears, 2);
+    const heightMText = formatTrFixed(heightCm / 100, 3);
     const kCrText = formatTrFixed(res.kCreatinine, 1);
     const kCrStepText = formatTrFixed(res.kCreatinine, 2);
     const egfrCrText = formatTrFixed(res.egfrCreatinine, 1);
@@ -199,13 +375,14 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
       });
     }
 
-    if (ageYears < 2) {
+    if (validAgeYears < 2) {
       warnings.push({
         id: "ckid_u25_age_under_2",
         severity: "warning",
         title: "2 yaş altı GFH matürasyonu",
         message:
           "2 yaş altında glomerüler filtrasyon matürasyonu sürdüğü için standart KDIGO evre eşikleri doğrudan uygulanmaz; yaşa özgü referans değerlerle yorumlanmalıdır.",
+        includeInCopy: true,
       });
     }
 
@@ -290,7 +467,7 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
       },
       {
         label: "Adım 2 — Yaş ve Cinsiyete Bağlı K_kr",
-        expression: kCreatinineExpression(sex, ageYears),
+        expression: kCreatinineExpression(sex, validAgeYears),
         resultText: kCrStepText,
       },
       {
@@ -304,7 +481,7 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
       steps.push(
         {
           label: "Adım 4 — Yaş ve Cinsiyete Bağlı K_sis",
-          expression: kCystatinExpression(sex, ageYears),
+          expression: kCystatinExpression(sex, validAgeYears),
           resultText: kCysStepText,
         },
         {
@@ -332,25 +509,7 @@ export const ckidU25EgfrTool: CalculatorDefinition = {
         tone: kdigo.tone,
       },
       sourceNote: "Kaynak: CKiD U25 (2021) · KDIGO (2024)",
-      visuals: [
-        {
-          kind: "gauge",
-          title: "KDIGO eGFR evre skalası (mL/dk/1,73 m²)",
-          min: 0,
-          max: 130,
-          value: Math.min(130, Number(res.primaryEgfr.toFixed(1))),
-          valueLabel: `${primaryText} mL/dk/1,73 m²`,
-          bands: [
-            { from: 0, to: 15, label: "G5 (<15)", tone: "critical" },
-            { from: 15, to: 30, label: "G4", tone: "warning" },
-            { from: 30, to: 45, label: "G3b", tone: "warning" },
-            { from: 45, to: 60, label: "G3a", tone: "warning" },
-            { from: 60, to: 90, label: "G2", tone: "info" },
-            { from: 90, to: 130, label: "G1 (≥90)", tone: "success" },
-          ],
-          note: "Düşük değerler daha ileri böbrek fonksiyon kaybını gösterir (≥ 90 normal/yüksek).",
-        },
-      ],
+      visuals: [buildKdigoGauge(res.primaryEgfr, primaryText)],
       warnings,
       steps,
       summaryLine,

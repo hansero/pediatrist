@@ -58,23 +58,36 @@ describe("GEN-08 Kan Gazı bulut görsel okuma bayrağı ve sözleşmesi", () =>
     ).toBe(false);
   });
 
-  it("sanitizeExtractedBloodGasItems izin dışı alanları atar, negatif BE'yi korur ve birimleri tamamlar", () => {
+  it("sanitizeExtractedBloodGasItems izin dışı alanları atar, negatif BE'yi korur, sıkı sayı kontrolü ve orta yol birim kuralı uygular", () => {
     const sanitized = sanitizeExtractedBloodGasItems([
       { paramId: "tco2", value: 25, unitInferred: false, confidence: "high" },
       { paramId: "sampleType", value: 1, unitInferred: false, confidence: "high" },
       { paramId: "be", value: -11.4, unitId: "mmol_l", unitInferred: false, confidence: "high" },
+      // Çakışan birimsiz aralıklar (pCO₂ ≤ 14, Glukoz < 30): sessiz kPa/mmol/L çevrimi yapılmaz, unitId null kalır
       { paramId: "pco2", value: 5.2, unitId: null, unitInferred: true, confidence: "high" },
+      { paramId: "glucose", value: 25, unitId: null, unitInferred: true, confidence: "high" },
+      // Açık Türkiye aralığı: birim yoksa standart birim atanır (unitInferred: true)
       { paramId: "albumin", value: 38, unitId: null, unitInferred: false, confidence: "high" },
       { paramId: "ph", value: 7.28, unitId: null, unitInferred: false, confidence: "medium" },
       { paramId: "ph", value: 7.29, unitId: null, unitInferred: false, confidence: "high" },
       { paramId: "na", value: 999, unitId: null, unitInferred: false, confidence: "high" },
+      // Strict sayı kontrolü: null, "", false sessizce 0'a çevrilmez
+      { paramId: "lactate", value: null, unitId: "mmol_l", unitInferred: false, confidence: "high" },
+      { paramId: "k", value: "", unitId: null, unitInferred: false, confidence: "high" },
+      { paramId: "cohb", value: false, unitId: null, unitInferred: false, confidence: "high" },
     ]);
 
-    expect(sanitized.map((i) => i.paramId)).toEqual(["ph", "pco2", "be", "albumin"]);
+    expect(sanitized.map((i) => i.paramId)).toEqual(["ph", "pco2", "be", "albumin", "glucose"]);
     expect(sanitized.find((i) => i.paramId === "ph")).toMatchObject({ value: 7.29, confidence: "high" });
     expect(sanitized.find((i) => i.paramId === "pco2")).toMatchObject({
       value: 5.2,
-      unitId: "kpa",
+      unitId: null,
+      unitInferred: true,
+      confidence: "medium",
+    });
+    expect(sanitized.find((i) => i.paramId === "glucose")).toMatchObject({
+      value: 25,
+      unitId: null,
       unitInferred: true,
       confidence: "medium",
     });

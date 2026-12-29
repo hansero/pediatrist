@@ -1,5 +1,5 @@
 /**
- * GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar yardımcıları — ortak `labLocalExtractor` modülünden re-export.
+ * GEN-03 Tam Kan Sayımı (CBC) Hızlı Aktar yardımcıları — ortak `labLocalExtractor` modülünden re-export.
  */
 export {
   cropAndStripImageToBase64,

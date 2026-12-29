@@ -39,6 +39,7 @@ export function CalculatorReferencePanel({
   return (
     <Card title={`${tool.shortTitle} — Referans ve Protokol`} headingLevel={3}>
       <div className="calc-ref-stack">
+        {tool.summary && <p className="calc-ref-summary">{tool.summary}</p>}
         <section className="calc-ref-section">
           <h4>1. Formül ve algoritma</h4>
           <ul className="calc-ref-list">
@@ -88,6 +89,7 @@ export function CalculatorReferencePanel({
                     {ref.doi && (
                       <a href={`https://doi.org/${ref.doi}`} target="_blank" rel="noopener noreferrer">
                         DOI: {ref.doi}
+                        <span className="sr-only"> (yeni sekmede açılır)</span>
                       </a>
                     )}
                     {ref.pmid && (
@@ -97,11 +99,13 @@ export function CalculatorReferencePanel({
                         rel="noopener noreferrer"
                       >
                         PMID: {ref.pmid}
+                        <span className="sr-only"> (yeni sekmede açılır)</span>
                       </a>
                     )}
                     {ref.url && (
                       <a href={ref.url} target="_blank" rel="noopener noreferrer">
                         {ref.urlLabel ?? "Kaynak"}
+                        <span className="sr-only"> (yeni sekmede açılır)</span>
                       </a>
                     )}
                   </span>

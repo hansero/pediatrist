@@ -65,6 +65,8 @@ export interface IgTezcanEntry {
   sd2High: number;
   sd3Low?: number;
   sd3High?: number;
+  /** Kaynak tabloda +3 SD üst sınırı +2 SD'den küçük basılmışsa `> +3 SD` otomatik sınıflamasını kapatır. */
+  erratumInvalidSd3High?: boolean;
   isSd1Only?: boolean;
   erratumNote?: string;
 }
@@ -686,7 +688,16 @@ export const TEZCAN_1996_GROUPS: readonly IgTezcanAgeGroup[] = [
     values: {
       iga: { mean: 211, sd2Low: 100, sd2High: 447, sd3Low: 60, sd3High: 649 },
       igm: { mean: 183, sd2Low: 75, sd2High: 448, sd3Low: 48, sd3High: 720 },
-      igg: { mean: 1387, sd2Low: 876, sd2High: 2197, sd3Low: 696, sd3High: 2165 },
+      igg: {
+        mean: 1387,
+        sd2Low: 876,
+        sd2High: 2197,
+        sd3Low: 696,
+        sd3High: 2165,
+        erratumInvalidSd3High: true,
+        erratumNote:
+          "Kaynak tabloda 15–16 yaş IgG +3 SD üst sınırı (2.165 mg/dL) +2 SD üst sınırından (2.197 mg/dL) düşük basılmıştır; otomatik > +3 SD sınıflaması devre dışı bırakılarak ±2 SD (876–2.197) ve −3 SD (696) sınırlarıyla değerlendirilir.",
+      },
       igg1: { mean: 898, sd2Low: 547, sd2High: 1474, sd3Low: 426, sd3High: 1889 },
       igg2: { mean: 233, sd2Low: 77, sd2High: 706, sd3Low: 44, sd3High: 1229 },
       igg3: { mean: 93, sd2Low: 36, sd2High: 238, sd3Low: 23, sd3High: 381 },

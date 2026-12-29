@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   evaluatePediatricReticulocyte,
   type RetParamEvaluation,
@@ -204,7 +205,7 @@ function rpiLabel(cls: RpiClassification): string {
 
 export const pediatricReticulocyteTool: CalculatorDefinition = {
   id: "pediatric_reticulocyte",
-  code: "GEN-06",
+  code: CALCULATOR_CODES.pediatric_reticulocyte,
   title: "Retikülosit Değerlendirme (CALIPER 2020)",
   shortTitle: "Retikülosit (CALIPER)",
   category: "anthropometry",
@@ -232,7 +233,7 @@ export const pediatricReticulocyteTool: CalculatorDefinition = {
     "CALIPER Hematology Reference Standards (I) — Beckman Coulter DxH 900 (n = 566, 0–<21 yaş): Retikülosit %, Retikülosit #, MRV ve IRF parametrelerinde cinsiyet farkı gözlenmemiştir.",
     "SI birim dönüşümleri: CALIPER mutlak retikülosit 0,0270–0,0902 ×10¹²/L = 27,0–90,2 ×10⁹/L (27.000–90.200 /µL).",
     "Türetilmiş mutlak retikülosit (#) = RBC (10¹²/L) × Retikülosit (%) × 10 (10⁹/L); Ret # boşsa ve RBC ile Ret % girildiyse otomatik hesaplanır.",
-    "Düzeltilmiş Retikülosit % (CRC) = Retikülosit % × (Hasta Hct ÷ Yaş/cinsiyete özgü normal Hct orta noktası). Beklenen normal Hct değeri GEN-05 (CALIPER Hct) tablosundan alınır.",
+    `Düzeltilmiş Retikülosit % (CRC) = Retikülosit % × (Hasta Hct ÷ Yaş/cinsiyete özgü normal Hct orta noktası). Beklenen normal Hct değeri ${CALCULATOR_CODES.pediatric_cbc} (CALIPER Hct) tablosundan alınır.`,
     "Retikülosit Üretim İndeksi (RPI) = CRC ÷ Olgunlaşma süresi (Hillman 1969: Hct ≥ 40 → 1,0; 30–<40 → 1,5; 20–<30 → 2,0; < 20 → 2,5 gün).",
   ],
   validityAndLimits: [

@@ -4,7 +4,7 @@ import { countAuditLogs } from "./fixtures/emulator";
 import { expect, expectNoHorizontalOverflow, guardedContext, test } from "./fixtures/test";
 
 /**
- * F16.3–F16.5 (D30): 18 aktif atomik pediatri hesaplayıcısı, üst katalog çubuğu + tam genişlik çalışma alanı, 3 ekran (Girdi/Çıktı/Referans),
+ * F16.3–F16.5 (D30): 15 aktif pediatri hesaplayıcısı, üst katalog çubuğu + tam genişlik çalışma alanı, 3 ekran (Girdi/Çıktı/Referans),
  * birim dönüşümü, guardrail temizliği, admin protokol notu (canlı + denetim kaydı) ve Firestore favorileri.
  */
 const NOTE_TOOL_TITLE = "İdame Mayi Planlayıcı";
@@ -31,7 +31,7 @@ async function selectTool(page: Page, shortTitle: string) {
   await expect(page.locator(".calc-catalog-panel")).toHaveCount(0);
 }
 
-test("18 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
+test("15 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin protokol notu ve favoriler", async ({
   browser,
 }, testInfo) => {
   const note = `Kurum sıvı protokolü (${testInfo.project.name} ${Date.now()}): izotonik mayi kullanın.`;
@@ -42,18 +42,18 @@ test("18 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   await doctor.goto("/calculators");
   await expect(doctor.getByRole("heading", { level: 1 })).toHaveText("Pediatri hesaplayıcıları");
 
-  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 18 aktif araç katalogdadır.
+  // Eski "Yakında" yer tutucusu tamamen kaldırılmıştır; 15 aktif araç katalogdadır.
   await expect(doctor.getByText(/Yakında|henüz hesaplama yapılmaz/i)).toHaveCount(0);
   await expectNoHorizontalOverflow(doctor);
   await expect(
     doctor.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Neonatoloji" })
   ).toHaveCount(0);
   await openCatalogIfClosed(doctor);
-  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(18);
+  await expect(doctor.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(15);
   await expectNoHorizontalOverflow(doctor);
 
-  // 1) Canlı hesaplama, birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
-  await selectTool(doctor, "Bedside Schwartz eGFR");
+  // 1) Canlı hesaplama (Pediatrik eGFR varsayılan Bedside Schwartz), birim değişimi (µmol/L), sert sınır hatasında eski çıktının temizlenmesi ve Referans
+  await selectTool(doctor, "Pediatrik eGFR");
   await doctor.getByRole("textbox", { name: /Boy/ }).fill("120");
   await doctor.getByRole("group", { name: "Serum kreatinin birimi" }).getByRole("button", { name: "µmol/L" }).click();
   await doctor.getByRole("textbox", { name: /Serum kreatinin/ }).fill("53,04");
@@ -151,21 +151,20 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   const catalog = page.getByRole("navigation", { name: "Hesaplayıcı kataloğu" });
   const searchBox = catalog.getByRole("searchbox", { name: "Ara" });
   await searchBox.fill("vya");
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(3);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(1);
   await expectNoHorizontalOverflow(page);
 
   await searchBox.fill("olmayan_terim");
   await expect(catalog.getByText("Eşleşen araç bulunamadı")).toBeVisible();
   await catalog.getByRole("button", { name: "Süzgeci temizle" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(18);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(15);
 
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Nefroloji" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(3);
-  await expect(catalog.getByRole("button", { name: /Bedside Schwartz eGFR/ })).toBeVisible();
-  await expect(catalog.getByRole("button", { name: /CKiD U25 eGFR/ })).toBeVisible();
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(2);
+  await expect(catalog.getByRole("button", { name: /Pediatrik eGFR/ })).toBeVisible();
   await expect(catalog.getByRole("button", { name: /Kan Basıncı \(AAP 2017\)/ })).toBeVisible();
   await catalog.getByRole("group", { name: "Kategori süzgeci" }).getByRole("button", { name: "Tümü" }).click();
-  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(18);
+  await expect(catalog.locator(".calc-catalog-panel .calc-tool-btn")).toHaveCount(15);
   await expect(catalog.getByRole("button", { name: /Vital Sınırlar/ })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
@@ -204,14 +203,14 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expectNoHorizontalOverflow(page);
 
   // 4) Araç değişiminde RAM sıfırlama ve hasta verisinin URL'ye yazılmaması
-  await selectTool(page, "VYA — Costeff");
+  await selectTool(page, "VYA \\(Costeff");
   await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("12,5");
   await expect(page.locator(".calc-metric-value").first()).toHaveText("0,56");
   expect(page.url()).not.toContain("12,5");
   expect(page.url()).not.toContain("weight");
 
   await selectTool(page, "İdame Mayi");
-  await selectTool(page, "VYA — Costeff");
+  await selectTool(page, "VYA \\(Costeff");
   await expect(page.getByRole("textbox", { name: /Vücut ağırlığı/ })).toHaveValue("");
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
 
@@ -237,14 +236,24 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await expect(page.locator(".calc-form-stack").getByRole("alert").filter({ hasText: "4.000 mL" })).toBeVisible();
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();
 
-  // 6) VYA — Haycock (GEN-03) ve CKiD U25 eGFR (NEF-02)
-  await selectTool(page, "VYA — Haycock");
+  // 6) Birleşik VYA (GEN-01 → Haycock) ve Pediatrik eGFR (NEF-01 → CKiD U25)
+  await selectTool(page, "VYA \\(Costeff");
+  await page
+    .getByRole("group", { name: /Formül yöntemi/ })
+    .locator("label")
+    .filter({ hasText: "Haycock" })
+    .click();
   await page.getByRole("textbox", { name: /Boy/ }).fill("100");
   await page.getByRole("textbox", { name: /Vücut ağırlığı/ }).fill("16");
   await expect(page.locator(".calc-metric-value").first()).toHaveText("0,67");
   await expectNoHorizontalOverflow(page);
 
-  await selectTool(page, "CKiD U25 eGFR");
+  await selectTool(page, "Pediatrik eGFR");
+  await page
+    .getByRole("group", { name: /eGFR denklemi/ })
+    .locator("label")
+    .filter({ hasText: "CKiD U25 (2021)" })
+    .click();
   await page
     .getByRole("group", { name: /Cinsiyet/ })
     .locator("label")

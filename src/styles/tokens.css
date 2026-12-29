@@ -44,7 +44,7 @@
   /* Kenarlar */
   --border-subtle: hsl(214, 24%, 89%);
   /* Form kontrolleri ve etkileşimli kenarlar (WCAG 1.4.11: ≥ 3:1) */
-  --border-strong: hsl(214, 18%, 58%);
+  --border-strong: hsl(214, 18%, 52%);
 
   /* Odak (WCAG 2.4.7 / 2.4.11) */
   --focus-ring: var(--clinical-primary);

@@ -9,7 +9,7 @@ export interface WbcCellIconProps {
 
 /**
  * Dış teliften tamamen bağımsız, Wright-Giemsa / Romanowsky periferik yayma morfolojisine
- * uygun özgün saf SVG kan hücresi illüstrasyonları (GEN-07 WBC Counter).
+ * uygun özgün saf SVG kan hücresi illüstrasyonları (GEN-05 WBC Counter).
  */
 export function WbcCellIcon({ cellId, className }: WbcCellIconProps) {
   return (

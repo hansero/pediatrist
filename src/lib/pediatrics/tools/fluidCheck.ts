@@ -1,5 +1,7 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   FLUID_CHECK_MAX_DAILY_ML,
+  MAINTENANCE_ADULT_CAP_ML,
   PHOSPHATE_LIMITS,
   POTASSIUM_LIMITS,
   evaluateFluidCheck,
@@ -7,7 +9,14 @@ import {
   type PotassiumLimitStatus,
   type VascularAccessClass,
 } from "../formulas/fluidCheck";
-import type { CalculatorDefinition, ClinicalWarning, InputFieldGroup, OutputTable, RawInputValues } from "../types";
+import type {
+  CalculatorDefinition,
+  ClinicalWarning,
+  InputFieldGroup,
+  OutputMetric,
+  OutputTable,
+  RawInputValues,
+} from "../types";
 import { WEIGHT_UNITS, formatTrClean, formatTrFixed, parseDecimalInput } from "../units";
 import { validateInputs } from "../validate";
 
@@ -26,9 +35,23 @@ const BAG_FIELD_IDS = [
 ] as const;
 
 const NA_GROUP: InputFieldGroup = { id: "na", label: "Sodyum (NaCl)", sharedUnit: "mL", columns: 2 };
-const BICARB_GROUP: InputFieldGroup = { id: "bicarb", label: "Bikarbonat (NaHCO₃)", sharedUnit: "mL", columns: 2 };
+const BICARB_GROUP: InputFieldGroup = {
+  id: "bicarb",
+  label: "Bikarbonat (NaHCO₃)",
+  sharedUnit: "mL",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
 const POTASSIUM_GROUP: InputFieldGroup = { id: "potassium", label: "Potasyum", sharedUnit: "mL", columns: 2 };
 const DEXTROSE_GROUP: InputFieldGroup = { id: "dextrose", label: "Dekstroz", sharedUnit: "mL", columns: 3 };
+const OTHER_FLUIDS_GROUP: InputFieldGroup = {
+  id: "other_fluids",
+  label: "Ayrı Verilen Ek Sıvılar (isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
 
 const hasPositiveOtherFluids = (raw: RawInputValues): boolean => {
   const parsed = parseDecimalInput(raw.otherFluids?.raw ?? "");
@@ -87,16 +110,6 @@ const inputs: CalculatorDefinition["inputs"] = [
     hardMin: 0,
     exclusiveMin: true,
     visibleWhen: (raw) => raw.fluidMethod?.raw === "kg",
-  },
-  {
-    kind: "number",
-    id: "otherFluids",
-    label: "Ayrı verilen diğer sıvılar",
-    required: false,
-    placeholder: "0",
-    hint: "İsteğe bağlı; toplam 4.000 mL sınırına eklenir (≥ 0 mL/24 sa)",
-    canonicalUnit: "mL/24 sa",
-    hardMin: 0,
   },
   {
     kind: "number",
@@ -225,6 +238,18 @@ const inputs: CalculatorDefinition["inputs"] = [
   },
   {
     kind: "number",
+    id: "otherFluids",
+    label: "Ayrı verilen diğer sıvılar",
+    required: false,
+    placeholder: "0",
+    hint: "İsteğe bağlı; toplam 4.000 mL sınırına eklenir (≥ 0 mL/24 sa)",
+    canonicalUnit: "mL/24 sa",
+    hardMin: 0,
+    group: OTHER_FLUIDS_GROUP,
+    fullWidth: true,
+  },
+  {
+    kind: "number",
     id: "otherKDaily",
     label: "Ayrı sıvılardan günlük K",
     required: false,
@@ -233,6 +258,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     canonicalUnit: "mEq/24 sa",
     hardMin: 0,
     visibleWhen: hasPositiveOtherFluids,
+    group: OTHER_FLUIDS_GROUP,
   },
   {
     kind: "number",
@@ -244,6 +270,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     canonicalUnit: "mEq/sa",
     hardMin: 0,
     visibleWhen: hasPositiveOtherFluids,
+    group: OTHER_FLUIDS_GROUP,
   },
 ];
 
@@ -283,7 +310,7 @@ function vascularAccessTone(access: VascularAccessClass): "success" | "warning" 
 
 export const fluidCheckTool: CalculatorDefinition = {
   id: "fluid_check",
-  code: "SIVI-02",
+  code: CALCULATOR_CODES.fluid_check,
   title: "Mayi Kontrolü",
   shortTitle: "Mayi Kontrolü",
   category: "fluids",
@@ -320,7 +347,7 @@ export const fluidCheckTool: CalculatorDefinition = {
     "K (mEq) = (KCl %7,5 × 1) + (KPO₄ Kaliphos × 1); hız = K ÷ infüzyon süresi; kilo hızı = hız ÷ W; günlük doz = K ÷ W. Sabit limitler: 4 mEq/kg/gün, 0,2 mEq/kg/sa, 10 mEq/sa.",
     "PO₄ (mmol) = KPO₄ Kaliphos × 0,6 (20 mL ampul = 20 mEq K⁺ + 12 mmol PO₄). Pediatrik referans üst sınırlar (RCH): 2 mmol/kg/gün, 70 mmol/gün, 0,2 mmol/kg/sa.",
     "Glukoz (g) = %5×0,05 + %10×0,10 + %20×0,20 + %30×0,30 + %50×0,50; Dekstroz % = Glukoz × 100 ÷ mayi; İnfüzyon GİH (mg/kg/dk) = Glukoz × 1.000 ÷ (W × süre × 60); 24 sa ortalama GİH = Glukoz × 1.000 ÷ (W × 1.440).",
-    "Tahmini ozmolarite (mOsm/L) = [2 × (Na + KCl_K) + KPO₄_K + PO₄ + (Glukoz × 1.000 ÷ 198,17)] × 1.000 ÷ mayi (Kaliphos: 1,6 mOsm/mL; dekstroz monohidrat MA 198,17 g/mol).",
+    "Tahmini ozmolarite (mOsm/L) = [2 × (Na + KCl_K) + KPO₄_K + PO₄ + (Glukoz × 1.000 ÷ 180,16)] × 1.000 ÷ mayi (Kaliphos: 1,6 mOsm/mL; PRO-FLEKS KÜB ile uyumlu ve 900 mOsm/L periferik sınırında koruyucu susuz dekstroz MA 180,16 g/mol — monohidrat MA 198,17 çözeltilerde teorik dekstroz katkısı ~%9 daha düşüktür).",
   ],
   validityAndLimits: [
     "Bu araç yalnızca hazırlanan mayinin bileşim ve referans limit kontrolüdür; reçete üreteci, doz önerisi veya klinik onay aracı değildir.",
@@ -603,6 +630,36 @@ export const fluidCheckTool: CalculatorDefinition = {
         message: `Dekstroz derişimi %${dexPctText} olup standart eşik üstündedir (> %22,5); hazırlanmadan önce bileşim ve damar yolu yeniden doğrulanmalıdır.`,
         includeInCopy: true,
       });
+    } else if (res.vascularAccess.overall === "central") {
+      const reasons: string[] = [];
+      if (res.vascularAccess.dextrose === "central") reasons.push(`Dekstroz %${dexPctText} (> %12,5)`);
+      if (res.vascularAccess.osmolarity === "central") reasons.push(`Ozmolarite ~${osmText} mOsm/L (> 900)`);
+      if (res.vascularAccess.potassium === "central") reasons.push(`K ${kConcText} mEq/L (> 40)`);
+      warnings.push({
+        id: "vascular_central_required",
+        severity: "warning",
+        title: "Santral damar yolu gerektirir",
+        message: `Periferik ven eşiği aşıldı (${reasons.join(", ")}). Santral venöz erişim ve uygun monitörizasyon değerlendirilmelidir.`,
+        includeInCopy: true,
+      });
+    }
+    if (res.hasAnyK) {
+      warnings.push({
+        id: "urine_output_required",
+        severity: "warning",
+        title: "İdrar çıkışı doğrulaması zorunludur (potasyumlu mayi)",
+        message:
+          "Bu mayi potasyum içermektedir. Hastanın yeterli idrar çıkışı (≥ 1 mL/kg/sa) ve böbrek fonksiyonları doğrulanmadan potasyumlu infüzyon başlatılmamalıdır.",
+        includeInCopy: true,
+      });
+    }
+    if (res.totalDailyMl > MAINTENANCE_ADULT_CAP_ML + 1e-9) {
+      warnings.push({
+        id: "maintenance_adult_cap",
+        severity: "warning",
+        title: "Erişkin idame tavanı (> 2.400 mL/24 sa) aşıldı",
+        message: `Toplam günlük sıvı (${totalText} mL) rutin erişkin idame tavanı olan 2.400 mL/24 sa (100 mL/sa) üzerindedir; klinik endikasyonla (ör. defisit/kayıp replasmanı) doğrulanmalıdır.`,
+      });
     }
     if (res.po4Limits.dailyPerKg.exceeded) {
       warnings.push({
@@ -781,7 +838,7 @@ export const fluidCheckTool: CalculatorDefinition = {
       : `GİH ${gihInfText} mg/kg/dk`;
 
     const summaryLines: string[] = [
-      `Mayi Kontrolü (${weightText} kg, ${bagText} mL / ${hoursText} sa, ${rateText} mL/sa, ${gihHeaderText}, %${dexPctText} Dekstroz, ~${osmText} mOsm/L) içeren mayi şu bileşenlerle hazırlanmıştır:`,
+      `Mayi Kontrolü (${weightText} kg, ${bagText} mL / ${hoursText} sa, ${rateText} mL/sa, ${gihHeaderText}, %${dexPctText} Dekstroz, ~${osmText} mOsm/L) — Bileşenler:`,
     ];
 
     const naParts: string[] = [];
@@ -832,8 +889,59 @@ export const fluidCheckTool: CalculatorDefinition = {
           ? `VYA ${formatTrFixed(res.effectiveBsaM2, 2)} m² × ${formatTrClean(fluidPerM2 ?? 1500, 0)} mL/m²/gün`
           : `${weightText} kg × ${formatTrClean(fluidPerKg ?? 100, 0)} mL/kg/gün`;
 
+    const hasExceededKLimit =
+      res.kLimits.daily.status === "exceeded" ||
+      res.kLimits.weightRate.status === "exceeded" ||
+      res.kLimits.absRate.status === "exceeded";
+
+    const metrics: OutputMetric[] = [
+      {
+        id: "infusion_rate",
+        label: "Mayi İnfüzyon Hızı",
+        valueText: rateText,
+        unit: "mL/sa",
+        sublabel: `${bagText} mL / ${hoursText} sa · Hedef ${targetText} mL (${formatSignedTr(res.deltaMl, 0)} mL)`,
+        primary: true,
+        tone: res.hasVolumeMismatch ? "warning" : "info",
+      },
+      {
+        id: "gih",
+        label: "Glukoz İnfüzyon Hızı (GİH)",
+        valueText: gihInfText,
+        unit: "mg/kg/dk",
+        sublabel: isShortInfusion
+          ? `24 sa ort. ${gihAvgText} · %${dexPctText} Dekstroz`
+          : `%${dexPctText} Dekstroz (${formatTrClean(res.glucoseG, 1)} g)`,
+        primary: true,
+        tone:
+          res.vascularAccess.dextrose === "incompatible"
+            ? "critical"
+            : res.vascularAccess.dextrose === "central"
+              ? "warning"
+              : "info",
+      },
+      {
+        id: "osmolarity_access",
+        label: "Ozmolarite ve Damar Yolu",
+        valueText: `~${osmText}`,
+        unit: "mOsm/L",
+        sublabel: `Damar yolu uyumu: ${vascularAccessLabel(res.vascularAccess.overall)}`,
+        tone: vascularAccessTone(res.vascularAccess.overall),
+      },
+      {
+        id: "na_k_load",
+        label: "Sodyum / Potasyum",
+        valueText: `${naConcText} / ${kConcText}`,
+        unit: "mEq/L",
+        sublabel: res.hasAnyK
+          ? `K: ${kDailyKgText} mEq/kg/gün · ${kRateKgText} mEq/kg/sa`
+          : "Potasyum eklenmedi",
+        tone: hasExceededKLimit ? "critical" : res.vascularAccess.potassium === "central" ? "warning" : "info",
+      },
+    ];
+
     return {
-      metrics: [],
+      metrics,
       interpretation: {
         title: `Damar yolu uyumu: ${vascularAccessLabel(res.vascularAccess.overall)}`,
         text: interpretationNotes.join(" "),
@@ -870,8 +978,8 @@ export const fluidCheckTool: CalculatorDefinition = {
         {
           label: "Adım 5 — Glukoz, GİH ve Ozmolarite",
           expression: res.hasAnyPo4
-            ? `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.kclKMeq, 1)}) + ${formatTrClean(res.kpo4KMeq, 1)} + ${formatTrClean(res.po4Mmol, 1)} + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 198,17)] × 1.000 ÷ ${bagText}`
-            : `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.bagKMeq, 1)}) + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 198,17)] × 1.000 ÷ ${bagText}`,
+            ? `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.kclKMeq, 1)}) + ${formatTrClean(res.kpo4KMeq, 1)} + ${formatTrClean(res.po4Mmol, 1)} + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 180,16)] × 1.000 ÷ ${bagText}`
+            : `Glukoz = ${formatTrClean(res.glucoseG, 1)} g; [2 × (${formatTrFixed(res.naMeq, 1)} + ${formatTrClean(res.bagKMeq, 1)}) + (${formatTrClean(res.glucoseG, 1)} × 1.000 ÷ 180,16)] × 1.000 ÷ ${bagText}`,
           resultText: isShortInfusion
             ? `%${dexPctText} · GİH ${gihInfText} (24 sa ort. ${gihAvgText}) mg/kg/dk · ~${osmText} mOsm/L`
             : `%${dexPctText} · GİH ${gihInfText} mg/kg/dk · ~${osmText} mOsm/L`,

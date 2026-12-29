@@ -37,19 +37,19 @@ export const AUDIT_RETENTION_DAYS = defineInt("AUDIT_RETENTION_DAYS", {
 export const AUDIT_IP_SALT = defineSecret("AUDIT_IP_SALT");
 
 /**
- * GEN-05 CBC bulut görsel okuma (Seçenek C) için yapılandırılabilir Vertex AI model kimliği.
+ * GEN-03 CBC bulut görsel okuma (Seçenek C) için yapılandırılabilir Vertex AI model kimliği.
  * Yalnızca `config/security.enableCloudCbcImport === true` olduğunda kullanılır.
  */
 export const CBC_VERTEX_MODEL = defineString("CBC_VERTEX_MODEL", {
   default: "gemini-3-flash-preview",
-  description: "GEN-05 CBC bulut görsel okuma için Vertex AI model adı",
+  description: "GEN-03 CBC bulut görsel okuma için Vertex AI model adı",
 });
 
 /**
- * GEN-05 CBC bulut görsel okuma (Seçenek C) için Vertex AI uç nokta konumu.
+ * GEN-03 CBC bulut görsel okuma (Seçenek C) için Vertex AI uç nokta konumu.
  * Gemini 3 preview modelleri `global` uç noktasında servis edilir; GA model açıldığında `europe-west1` yapılabilir.
  */
 export const CBC_VERTEX_LOCATION = defineString("CBC_VERTEX_LOCATION", {
   default: "global",
-  description: "GEN-05 CBC bulut görsel okuma için Vertex AI uç nokta konumu (ör. global veya europe-west1)",
+  description: "GEN-03 CBC bulut görsel okuma için Vertex AI uç nokta konumu (ör. global veya europe-west1)",
 });

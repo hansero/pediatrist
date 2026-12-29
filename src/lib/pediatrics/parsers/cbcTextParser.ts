@@ -33,7 +33,7 @@ const CELL_COUNT_UNITS: readonly CbcImportUnitOption[] = [
   { id: "per_ul", label: "/µL", toCanonical: (v) => v / 1000 },
 ];
 
-/** GEN-05 (pediatric_cbc) 21 standart parametresi — giriş formu sırasıyla. */
+/** GEN-03 (pediatric_cbc) 21 standart parametresi — giriş formu sırasıyla. */
 export const CBC_IMPORT_PARAM_META: readonly CbcImportParamMeta[] = [
   {
     id: "hb",
@@ -160,7 +160,7 @@ export interface ParsedCbcCandidate {
   rawValue: string;
   /** Seçili `unitId` birimindeki sayısal değer. */
   numericValue: number;
-  /** Çok birimli alanlar için GEN-05 `unitId` değeri (`g_dl`, `g_l`, `pct`, `l_l`, `e9_l`, `per_ul`). */
+  /** Çok birimli alanlar için GEN-03 `unitId` değeri (`g_dl`, `g_l`, `pct`, `l_l`, `e9_l`, `per_ul`). */
   unitId?: string;
   /** Görüntülenecek birim etiketi. */
   unitLabel: string;
@@ -355,7 +355,7 @@ const LABEL_RULES: readonly LabelRule[] = [
   },
 ];
 
-/** Kesinlikle GEN-05 CBC parametresi olmayan satır önekleri (yanlış eşleşme önleme). */
+/** Kesinlikle GEN-03 CBC parametresi olmayan satır önekleri (yanlış eşleşme önleme). */
 const EXCLUDED_LINE_PREFIX =
   /^(?:[%#]?\s*nrbc|[%#]?\s*ig(?=[#%\s(]|$)|hba1c|hbsag|hbv|hbf|hba2|anti[\s-]*hb|pct(?=[(\s:;=|\t]|$)|pdw(?=[(\s:;=|\t]|$)|p-?lcr|ipf(?=[(\s:;=|\t]|$)|nlo(?=[(\s:;=|\t]|$)|ret(?=[#%\s(]|$)|retikulosit|mrv(?=[(\s:;=|\t]|$)|irf(?=[(\s:;=|\t]|$)|mscv(?=[(\s:;=|\t]|$)|ad\s*soyad|hasta\s+adi|tc\s*kimlik|tckn|dogum\s+tarihi|cinsiyet|yas\b|protokol|barkod|ornek\s+no|numune|isteyen|doktor|hastane|tarih\b|saat\b|sonuc\s+tarihi)/;
 
@@ -858,7 +858,7 @@ function mergeSplitColumnBlocks(lines: readonly string[]): string[] {
 
 /**
  * Ham CBC metnini (HBYS, e-Nabız, Beckman Coulter, Sysmex veya OCR çıktısı)
- * deterministik olarak GEN-05'in 21 standart parametresine ayrıştırır.
+ * deterministik olarak GEN-03'ün 21 standart parametresine ayrıştırır.
  *
  * Hasta adı, TCKN, yaş, cinsiyet veya tarih gibi kişisel verileri ASLA ayrıştırmaz.
  */
@@ -943,7 +943,7 @@ export interface CbcImportCheckRow {
 
 /**
  * Onay tablosundaki seçili satırlar üzerinde aktarım öncesi canlı `# / %` ve formül tutarlılığı
- * ön kontrolü (GEN-05 motorundaki eşiklerle birebir uyumludur).
+ * ön kontrolü (GEN-03 motorundaki eşiklerle birebir uyumludur).
  */
 export function checkImportedCbcConsistency(rows: readonly CbcImportCheckRow[]): CbcImportConsistencyWarning[] {
   const canonical = new Map<CbcParamId, number>();

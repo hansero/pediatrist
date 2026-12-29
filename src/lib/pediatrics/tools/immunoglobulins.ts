@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   AKSU_2006_GROUPS,
   BAYRAM_2019_GROUPS,
@@ -69,7 +70,7 @@ const inputs: InputFieldDef[] = [
     hint: "Min–Maks sağlıklı birey aralığıdır; %95 GA grup ortalamasının dar güven aralığıdır",
     options: [
       { value: "min_max", label: "Min–Maks (önerilen)" },
-      { value: "ci95", label: "%95 GA (ortalama)" },
+      { value: "ci95", label: "%95 GA (ortalama — bireysel önerilmez)" },
     ],
     visibleWhen: (raw) => {
       const s = getActiveSource(raw);
@@ -173,6 +174,10 @@ function formatDirectAgeDisplay(totalDays: number, ageYearsDecimal: number): str
   if (totalDays < 31 - BOUND_EPSILON) return `${Math.round(totalDays)} gün`;
   if (ageYearsDecimal < 1 - BOUND_EPSILON) return `${formatTrClean(ageYearsDecimal * 12, 1)} ay`;
   return `${formatTrClean(ageYearsDecimal, 2)} yıl`;
+}
+
+function fmtIgValue(value: number): string {
+  return formatTrClean(value, value < 20 ? 2 : 1);
 }
 
 function fmtRange(low: number, high: number, decimals = 1): string {
@@ -290,7 +295,7 @@ function buildFullAgeReferenceTables(
 
 export const immunoglobulinsTool: CalculatorDefinition = {
   id: "immunoglobulins",
-  code: "İMM-01",
+  code: CALCULATOR_CODES.immunoglobulins,
   title: "Serum İmmünoglobulinler ve IgG Alt Grupları",
   shortTitle: "İmmünoglobulinler & IgG1–4",
   category: "immunology",
@@ -558,8 +563,8 @@ export const immunoglobulinsTool: CalculatorDefinition = {
         title: "Belirgin immünoglobulin düşüklüğü",
         message: `${
           severeLowMarkers.length > 0
-            ? severeLowMarkers.map((r) => `${r.label} (${formatTrClean(r.valueMgDl!, 1)} mg/dL)`).join(", ")
-            : `IgG (${formatTrClean(patientValues.igg!, 1)} mg/dL)`
+            ? severeLowMarkers.map((r) => `${r.label} (${fmtIgValue(r.valueMgDl!)} mg/dL)`).join(", ")
+            : `IgG (${fmtIgValue(patientValues.igg!)} mg/dL)`
         } yaşa göre belirgin düşük saptandı; antikor eksikliği / primer immün yetmezlik açısından çocuk immünoloji değerlendirmesi önerilir.`,
         includeInCopy: true,
       });
@@ -568,7 +573,7 @@ export const immunoglobulinsTool: CalculatorDefinition = {
         id: "ig_low_detected",
         severity: "warning",
         title: "Yaşa göre düşük immünoglobulin değeri",
-        message: `${lowMarkers.map((r) => `${r.label} (${formatTrClean(r.valueMgDl!, 1)} mg/dL)`).join(", ")} seçili kaynağın (${evalRes.sourceShortLabel}, ${evalRes.ageGroupLabel}) alt sınırının altındadır.`,
+        message: `${lowMarkers.map((r) => `${r.label} (${fmtIgValue(r.valueMgDl!)} mg/dL)`).join(", ")} seçili kaynağın (${evalRes.sourceShortLabel}, ${evalRes.ageGroupLabel}) alt sınırının altındadır.`,
         includeInCopy: true,
       });
     }
@@ -587,7 +592,7 @@ export const immunoglobulinsTool: CalculatorDefinition = {
         .map((r): OutputMetric => ({
           id: `metric_${r.markerId}`,
           label: `${r.label} — ${r.statusLabel}`,
-          valueText: formatTrClean(r.valueMgDl!, 1),
+          valueText: fmtIgValue(r.valueMgDl!),
           unit: "mg/dL",
           sublabel: `Ref (${evalRes.ageGroupLabel}): ${r.primaryRangeText} mg/dL${r.note ? ` · ${r.note}` : ""}`,
           tone: r.tone,
@@ -620,7 +625,7 @@ export const immunoglobulinsTool: CalculatorDefinition = {
       columns: evalTableColumns,
       rows: evalRes.rows.map((r) => [
         `${r.label}${r.valueMgDl !== null ? " ★" : ""}`,
-        r.valueMgDl !== null ? formatTrClean(r.valueMgDl, 1) : "—",
+        r.valueMgDl !== null ? fmtIgValue(r.valueMgDl) : "—",
         r.statusLabel,
         r.primaryRangeText,
         r.secondaryRangeText,
@@ -647,7 +652,7 @@ export const immunoglobulinsTool: CalculatorDefinition = {
         .filter((r) => r.valueMgDl !== null)
         .map((r, idx) => ({
           label: `Adım ${idx + 3} — ${r.label} Karşılaştırması`,
-          expression: `${formatTrClean(r.valueMgDl!, 1)} mg/dL vs referans ${r.primaryRangeText} mg/dL (${evalRes.ageGroupLabel})`,
+          expression: `${fmtIgValue(r.valueMgDl!)} mg/dL vs referans ${r.primaryRangeText} mg/dL (${evalRes.ageGroupLabel})`,
           resultText: r.statusLabel,
         })),
     ];
@@ -663,9 +668,11 @@ export const immunoglobulinsTool: CalculatorDefinition = {
 
     const enteredSummaryParts = evalRes.rows
       .filter((r) => r.valueMgDl !== null)
-      .map((r) => `${r.label} ${formatTrClean(r.valueMgDl!, 1)} mg/dL (${r.statusLabel}; ref ${r.primaryRangeText})`);
+      .map(
+        (r) => `${r.label} ${fmtIgValue(r.valueMgDl!)} mg/dL (${r.statusLabel}; ref ${r.primaryRangeText} mg/dL)`
+      );
 
-    const summaryLine = `İmmünoglobulin Değerlendirmesi (Yaş: ${ageDisplay}, ${evalRes.sourceShortLabel} [${evalRes.ageGroupLabel}]): ${enteredSummaryParts.join("; ")}`;
+    const summaryLine = `İmmünoglobulin Değerlendirmesi (Yaş: ${ageDisplay}, ${evalRes.sourceShortLabel} [${evalRes.ageGroupLabel}, ${evalRes.rangeBasisLabel}]): ${enteredSummaryParts.join("; ")}`;
 
     return {
       metrics,

@@ -75,6 +75,8 @@ export interface PediatricCbcOutput {
   isNeonate: boolean;
   isEarlyInfant: boolean;
   isIronScreeningAge: boolean;
+  /** WHO 2024 anemi kılavuzu 6–23 ay (< 10,5 g/dL) alt bandı. */
+  isWho2024InfantBand: boolean;
   flags: CbcClinicalFlags;
 }
 
@@ -168,6 +170,7 @@ export function evaluatePediatricCbc(input: PediatricCbcInput): PediatricCbcOutp
   const isNeonate = totalDays < 28 - BOUND_EPSILON;
   const isEarlyInfant = totalDays >= 28 - BOUND_EPSILON && totalDays < 183 - BOUND_EPSILON;
   const isIronScreeningAge = totalDays >= 183 - BOUND_EPSILON && ageYearsDecimal < 6 - BOUND_EPSILON;
+  const isWho2024InfantBand = totalDays >= 183 - BOUND_EPSILON && ageYearsDecimal < 2 - BOUND_EPSILON;
 
   const ironScreeningGap =
     isIronScreeningAge && hbEval.value !== null && hbEval.value < 11.0 - BOUND_EPSILON && hbEval.status === "normal";
@@ -243,6 +246,7 @@ export function evaluatePediatricCbc(input: PediatricCbcInput): PediatricCbcOutp
     isNeonate,
     isEarlyInfant,
     isIronScreeningAge,
+    isWho2024InfantBand,
     flags: {
       anemiaType,
       pancytopenia,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -26,7 +26,7 @@ type FormBlock =
 function groupVisibleFields(fields: InputFieldDef[]): FormBlock[] {
   const blocks: FormBlock[] = [];
   for (const field of fields) {
-    const group = field.kind === "number" ? field.group : undefined;
+    const group = field.group;
     if (!group) {
       blocks.push({ kind: "single", field });
       continue;
@@ -39,6 +39,15 @@ function groupVisibleFields(fields: InputFieldDef[]): FormBlock[] {
     }
   }
   return blocks;
+}
+
+function isFieldPopulated(field: InputFieldDef, rawValues: RawInputValues): boolean {
+  const raw = (rawValues[field.id]?.raw ?? "").trim();
+  if (!raw) return false;
+  if (field.kind === "number" || field.kind === "select" || field.kind === "segmented") {
+    if (field.defaultValue !== undefined && raw === field.defaultValue) return false;
+  }
+  return true;
 }
 
 /**
@@ -57,6 +66,7 @@ export function CalculatorInputForm({
   onReset,
 }: CalculatorInputFormProps) {
   const baseId = useId();
+  const [groupOpenOverrides, setGroupOpenOverrides] = useState<Record<string, boolean>>({});
   const visibleFields = tool.inputs.filter((field) => !field.visibleWhen || field.visibleWhen(rawValues));
   const blocks = groupVisibleFields(visibleFields);
 
@@ -123,7 +133,14 @@ export function CalculatorInputForm({
 
     if (field.kind === "date") {
       return (
-        <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+        <Field
+          key={field.id}
+          label={field.label}
+          hint={field.hint}
+          error={error}
+          required={field.required}
+          className={field.fullWidth ? "calc-field-span-full" : undefined}
+        >
           {(p) => (
             <input
               {...p}
@@ -142,7 +159,14 @@ export function CalculatorInputForm({
       const options = field.optionsFor ? field.optionsFor(rawValues) : field.options;
       const hasDefault = Boolean(field.required && field.defaultValue);
       return (
-        <Field key={field.id} label={field.label} hint={field.hint} error={error} required={field.required}>
+        <Field
+          key={field.id}
+          label={field.label}
+          hint={field.hint}
+          error={error}
+          required={field.required}
+          className={field.fullWidth ? "calc-field-span-full" : undefined}
+        >
           {(p) => (
             <select
               {...p}
@@ -175,7 +199,12 @@ export function CalculatorInputForm({
     const describedBy = [hintId, errId].filter(Boolean).join(" ") || undefined;
 
     return (
-      <fieldset key={field.id} className="calc-segmented-fieldset" aria-describedby={describedBy}>
+      <fieldset
+        key={field.id}
+        className="calc-segmented-fieldset"
+        aria-describedby={describedBy}
+        aria-invalid={error ? "true" : undefined}
+      >
         <legend className="form-label">
           {field.label}
           {field.required && (
@@ -257,24 +286,54 @@ export function CalculatorInputForm({
             return renderField(block.field);
           }
           const { group, fields } = block;
+          const groupTitle = `${group.label}${group.sharedUnit ? ` (${group.sharedUnit})` : ""}`;
+          const gridContent = (
+            <div className={cx("calc-field-group-grid", group.columns === 3 ? "cols-3" : "cols-2")}>
+              {fields.map((field) =>
+                renderField(field, {
+                  hideStaticUnit: Boolean(
+                    group.sharedUnit &&
+                    field.kind === "number" &&
+                    (!field.units || field.units.length <= 1) &&
+                    field.canonicalUnit === group.sharedUnit
+                  ),
+                })
+              )}
+            </div>
+          );
+
+          if (group.collapsible) {
+            const filledCount = fields.filter((f) => isFieldPopulated(f, rawValues)).length;
+            const hasGroupError = fields.some((f) => {
+              const hasVal = (rawValues[f.id]?.raw ?? "").trim() !== "";
+              return Boolean(fieldErrors[f.id]) && (Boolean(touched[f.id]) || hasVal);
+            });
+            const isOpen = hasGroupError || (groupOpenOverrides[group.id] ?? (!group.defaultCollapsed || filledCount > 0));
+
+            return (
+              <details key={`group-${group.id}`} className="calc-field-group-details" open={isOpen}>
+                <summary
+                  className="calc-field-group-summary"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setGroupOpenOverrides((prev) => ({ ...prev, [group.id]: !isOpen }));
+                  }}
+                >
+                  <span>{groupTitle}</span>
+                  {filledCount > 0 && <span className="calc-group-badge">{filledCount} değer</span>}
+                </summary>
+                <fieldset className="calc-field-group calc-field-group-inner">
+                  <legend className="sr-only">{groupTitle}</legend>
+                  {gridContent}
+                </fieldset>
+              </details>
+            );
+          }
+
           return (
             <fieldset key={`group-${group.id}`} className="calc-field-group">
-              <legend className="calc-field-group-legend">
-                {group.label}
-                {group.sharedUnit ? ` (${group.sharedUnit})` : ""}
-              </legend>
-              <div className={cx("calc-field-group-grid", group.columns === 3 ? "cols-3" : "cols-2")}>
-                {fields.map((field) =>
-                  renderField(field, {
-                    hideStaticUnit: Boolean(
-                      group.sharedUnit &&
-                      field.kind === "number" &&
-                      (!field.units || field.units.length <= 1) &&
-                      field.canonicalUnit === group.sharedUnit
-                    ),
-                  })
-                )}
-              </div>
+              <legend className="calc-field-group-legend">{groupTitle}</legend>
+              {gridContent}
             </fieldset>
           );
         })}

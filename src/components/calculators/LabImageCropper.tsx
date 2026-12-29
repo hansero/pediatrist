@@ -77,6 +77,10 @@ export function LabImageCropper({
   const [prepError, setPrepError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (ownedRotatedUrlRef.current) {
+      URL.revokeObjectURL(ownedRotatedUrlRef.current);
+      ownedRotatedUrlRef.current = null;
+    }
     setActiveUrl(imageUrl);
     setImageReady(false);
     setRedactions([]);
@@ -93,9 +97,15 @@ export function LabImageCropper({
   }, []);
 
   const busy = submitting || rotating;
+  const isFullImage =
+    Math.abs(crop.x) < 1e-4 &&
+    Math.abs(crop.y) < 1e-4 &&
+    Math.abs(crop.w - 1) < 1e-4 &&
+    Math.abs(crop.h - 1) < 1e-4;
 
   function getRelativePoint(event: PointerEvent<HTMLDivElement>): { x: number; y: number } | null {
-    const rect = stageRef.current?.getBoundingClientRect();
+    const imgRect = imgRef.current?.getBoundingClientRect();
+    const rect = imgRect && imgRect.width > 0 && imgRect.height > 0 ? imgRect : stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     return {
       x: clamp01((event.clientX - rect.left) / rect.width),
@@ -194,7 +204,7 @@ export function LabImageCropper({
       <div className="calc-cropper-head">
         <div>
           <strong>Kırpma ve Kimlik Gizleme Adımı</strong>
-          <p className="field-hint">{description}</p>
+          <p className="ui-field-hint">{description}</p>
         </div>
         <StatusChip tone="info">{fileName}</StatusChip>
       </div>
@@ -254,11 +264,12 @@ export function LabImageCropper({
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          variant={isFullImage ? "primary" : "secondary"}
+          aria-pressed={isFullImage}
           disabled={busy}
           onClick={() => setCrop({ x: 0, y: 0, w: 1, h: 1 })}
         >
-          Tüm görsel
+          Tam görseli al
         </Button>
         {redactions.length > 0 && (
           <Button
@@ -273,95 +284,97 @@ export function LabImageCropper({
         )}
       </div>
 
-      <div
-        ref={stageRef}
-        className={`calc-cropper-stage${mode === "redact" ? " is-redact" : ""}`}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          ref={imgRef}
-          src={activeUrl}
-          alt={imageAlt}
-          className="calc-cropper-img"
-          draggable={false}
-          onLoad={() => setImageReady(true)}
-          onError={() => {
-            setImageReady(false);
-            setPrepError("Görsel tarayıcıda açılamadı. Lütfen JPEG veya PNG formatında tekrar deneyin.");
-          }}
-        />
-
-        {/* Kırpma dışı karartma şeritleri */}
+      <div className="calc-cropper-stage-wrap">
         <div
-          className="calc-cropper-shade"
-          style={{ insetBlockStart: 0, insetInlineStart: 0, inlineSize: "100%", blockSize: `${activeCrop.y * 100}%` }}
-        />
-        <div
-          className="calc-cropper-shade"
-          style={{
-            insetBlockStart: `${(activeCrop.y + activeCrop.h) * 100}%`,
-            insetInlineStart: 0,
-            inlineSize: "100%",
-            blockSize: `${Math.max(0, 1 - activeCrop.y - activeCrop.h) * 100}%`,
-          }}
-        />
-        <div
-          className="calc-cropper-shade"
-          style={{
-            insetBlockStart: `${activeCrop.y * 100}%`,
-            insetInlineStart: 0,
-            inlineSize: `${activeCrop.x * 100}%`,
-            blockSize: `${activeCrop.h * 100}%`,
-          }}
-        />
-        <div
-          className="calc-cropper-shade"
-          style={{
-            insetBlockStart: `${activeCrop.y * 100}%`,
-            insetInlineStart: `${(activeCrop.x + activeCrop.w) * 100}%`,
-            inlineSize: `${Math.max(0, 1 - activeCrop.x - activeCrop.w) * 100}%`,
-            blockSize: `${activeCrop.h * 100}%`,
-          }}
-        />
-
-        {/* Aktif kırpma çerçevesi */}
-        <div
-          className="calc-cropper-frame"
-          style={{
-            insetInlineStart: `${activeCrop.x * 100}%`,
-            insetBlockStart: `${activeCrop.y * 100}%`,
-            inlineSize: `${activeCrop.w * 100}%`,
-            blockSize: `${activeCrop.h * 100}%`,
-          }}
-        />
-
-        {/* Karartma kutuları */}
-        {redactions.map((box, idx) => (
-          <div
-            key={idx}
-            className="calc-cropper-redaction"
-            style={{
-              insetInlineStart: `${box.x * 100}%`,
-              insetBlockStart: `${box.y * 100}%`,
-              inlineSize: `${box.w * 100}%`,
-              blockSize: `${box.h * 100}%`,
+          ref={stageRef}
+          className={`calc-cropper-stage${mode === "redact" ? " is-redact" : ""}`}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            ref={imgRef}
+            src={activeUrl}
+            alt={imageAlt}
+            className="calc-cropper-img"
+            draggable={false}
+            onLoad={() => setImageReady(true)}
+            onError={() => {
+              setImageReady(false);
+              setPrepError("Görsel tarayıcıda açılamadı. Lütfen JPEG veya PNG formatında tekrar deneyin.");
             }}
           />
-        ))}
-        {mode === "redact" && draftRect && draftRect.w > 0.005 && draftRect.h > 0.005 && (
+
+          {/* Kırpma dışı karartma şeritleri */}
           <div
-            className="calc-cropper-redaction is-draft"
+            className="calc-cropper-shade"
+            style={{ insetBlockStart: 0, insetInlineStart: 0, inlineSize: "100%", blockSize: `${activeCrop.y * 100}%` }}
+          />
+          <div
+            className="calc-cropper-shade"
             style={{
-              insetInlineStart: `${draftRect.x * 100}%`,
-              insetBlockStart: `${draftRect.y * 100}%`,
-              inlineSize: `${draftRect.w * 100}%`,
-              blockSize: `${draftRect.h * 100}%`,
+              insetBlockStart: `${(activeCrop.y + activeCrop.h) * 100}%`,
+              insetInlineStart: 0,
+              inlineSize: "100%",
+              blockSize: `${Math.max(0, 1 - activeCrop.y - activeCrop.h) * 100}%`,
             }}
           />
-        )}
+          <div
+            className="calc-cropper-shade"
+            style={{
+              insetBlockStart: `${activeCrop.y * 100}%`,
+              insetInlineStart: 0,
+              inlineSize: `${activeCrop.x * 100}%`,
+              blockSize: `${activeCrop.h * 100}%`,
+            }}
+          />
+          <div
+            className="calc-cropper-shade"
+            style={{
+              insetBlockStart: `${activeCrop.y * 100}%`,
+              insetInlineStart: `${(activeCrop.x + activeCrop.w) * 100}%`,
+              inlineSize: `${Math.max(0, 1 - activeCrop.x - activeCrop.w) * 100}%`,
+              blockSize: `${activeCrop.h * 100}%`,
+            }}
+          />
+
+          {/* Aktif kırpma çerçevesi */}
+          <div
+            className="calc-cropper-frame"
+            style={{
+              insetInlineStart: `${activeCrop.x * 100}%`,
+              insetBlockStart: `${activeCrop.y * 100}%`,
+              inlineSize: `${activeCrop.w * 100}%`,
+              blockSize: `${activeCrop.h * 100}%`,
+            }}
+          />
+
+          {/* Karartma kutuları */}
+          {redactions.map((box, idx) => (
+            <div
+              key={idx}
+              className="calc-cropper-redaction"
+              style={{
+                insetInlineStart: `${box.x * 100}%`,
+                insetBlockStart: `${box.y * 100}%`,
+                inlineSize: `${box.w * 100}%`,
+                blockSize: `${box.h * 100}%`,
+              }}
+            />
+          ))}
+          {mode === "redact" && draftRect && draftRect.w > 0.005 && draftRect.h > 0.005 && (
+            <div
+              className="calc-cropper-redaction is-draft"
+              style={{
+                insetInlineStart: `${draftRect.x * 100}%`,
+                insetBlockStart: `${draftRect.y * 100}%`,
+                inlineSize: `${draftRect.w * 100}%`,
+                blockSize: `${draftRect.h * 100}%`,
+              }}
+            />
+          )}
+        </div>
       </div>
 
       <details className="calc-cropper-a11y">

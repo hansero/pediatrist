@@ -18,9 +18,9 @@ export const SECURITY_CONFIG = { collection: "config", doc: "security" } as cons
 export interface SecurityConfigDoc {
   requireMfa?: unknown;
   requireEmailVerified?: unknown;
-  /** GEN-05 CBC bulut görsel okuma (Seçenek C — Vertex AI europe-west1). Güvenli varsayılan: kapalı (`false`). */
+  /** GEN-03 CBC bulut görsel okuma (Seçenek C — Vertex AI europe-west1). Güvenli varsayılan: kapalı (`false`). */
   enableCloudCbcImport?: unknown;
-  /** GEN-08 Kan Gazı bulut görsel okuma (Seçenek C — Vertex AI europe-west1). Güvenli varsayılan: kapalı (`false`). */
+  /** GEN-06 Kan Gazı bulut görsel okuma (Seçenek C — Vertex AI europe-west1). Güvenli varsayılan: kapalı (`false`). */
   enableCloudBloodGasImport?: unknown;
 }
 
@@ -29,7 +29,7 @@ export interface SecurityConfig {
   requireEmailVerified: boolean;
   /** Kurumsal KVKK/BGYS onayı sonrası açıkça `true` yapıldığında etkinleşir (varsayılan `false`). */
   enableCloudCbcImport: boolean;
-  /** GEN-08 Kan Gazı bulut görsel okuma; kurumsal KVKK onayı sonrası `true` yapılır (varsayılan `false`). */
+  /** GEN-06 Kan Gazı bulut görsel okuma; kurumsal KVKK onayı sonrası `true` yapılır (varsayılan `false`). */
   enableCloudBloodGasImport: boolean;
 }
 

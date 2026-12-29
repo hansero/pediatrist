@@ -1,16 +1,18 @@
 import { describe, expect, it } from "vitest";
+import { CALCULATOR_CODES, resolveCalculatorId, resolveCalculatorTarget } from "@shared/constants";
 import {
   PEDIATRIC_CALCULATORS,
   createInitialRawInputs,
   filterCalculators,
   formatClinicalCopySummary,
   getCalculatorById,
+  resolveCalculatorTool,
 } from "@/lib/pediatrics/registry";
 import { CALCULATOR_CATEGORIES, PEDIATRIC_CALCULATOR_IDS, type CalculatorResult } from "@/lib/pediatrics/types";
 
 describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
-  it("PEDIATRIC_CALCULATOR_IDS ile 1-1 eşleşir, benzersiz ID ve kod taşır", () => {
-    expect(PEDIATRIC_CALCULATORS).toHaveLength(18);
+  it("PEDIATRIC_CALCULATOR_IDS ve CALCULATOR_CODES ile 1-1 eşleşir, benzersiz ID ve kod taşır", () => {
+    expect(PEDIATRIC_CALCULATORS).toHaveLength(15);
     expect(PEDIATRIC_CALCULATORS.map((c) => c.id)).toEqual([...PEDIATRIC_CALCULATOR_IDS]);
     expect(CALCULATOR_CATEGORIES.map((c) => c.id)).toEqual([
       "anthropometry",
@@ -23,6 +25,7 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     const validCategories = new Set(CALCULATOR_CATEGORIES.map((c) => c.id));
     for (const tool of PEDIATRIC_CALCULATORS) {
       expect(validCategories.has(tool.category)).toBe(true);
+      expect(tool.code).toBe(CALCULATOR_CODES[tool.id]);
       expect(getCalculatorById(tool.id)).toBe(tool);
     }
     expect(getCalculatorById("corrected_age")).toBeUndefined();
@@ -30,10 +33,23 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(getCalculatorById("olmayan_arac")).toBeUndefined();
   });
 
+  it("birleştirilen eski VYA ve eGFR kimliklerini yeni araç ve başlangıç yöntemine çözer", () => {
+    expect(resolveCalculatorTarget("bsa_costeff")).toEqual({ id: "pediatric_bsa", initialMethod: "costeff" });
+    expect(resolveCalculatorTarget("bsa_mosteller")).toEqual({ id: "pediatric_bsa", initialMethod: "mosteller" });
+    expect(resolveCalculatorTarget("bsa_haycock")).toEqual({ id: "pediatric_bsa", initialMethod: "haycock" });
+    expect(resolveCalculatorTarget("schwartz_egfr")).toEqual({ id: "pediatric_egfr", initialMethod: "schwartz" });
+    expect(resolveCalculatorTarget("ckid_u25_egfr")).toEqual({ id: "pediatric_egfr", initialMethod: "ckid_u25" });
+    expect(resolveCalculatorId("bsa_haycock")).toBe("pediatric_bsa");
+    expect(resolveCalculatorTool("ckid_u25_egfr")?.id).toBe("pediatric_egfr");
+    expect(resolveCalculatorId("corrected_age")).toBeUndefined();
+  });
+
   it("Türkçe harf/aksan duyarsız arama ve kategori süzgeciyle çalışır", () => {
-    expect(filterCalculators("vya").map((c) => c.id)).toEqual(["bsa_costeff", "bsa_mosteller", "bsa_haycock"]);
-    expect(filterCalculators("BSA").map((c) => c.id)).toEqual(["bsa_costeff", "bsa_mosteller", "bsa_haycock"]);
-    expect(filterCalculators("haycock").map((c) => c.id)).toEqual(["bsa_haycock"]);
+    expect(filterCalculators("vya").map((c) => c.id)).toEqual(["pediatric_bsa"]);
+    expect(filterCalculators("BSA").map((c) => c.id)).toEqual(["pediatric_bsa"]);
+    expect(filterCalculators("haycock").map((c) => c.id)).toEqual(["pediatric_bsa"]);
+    expect(filterCalculators("mosteller").map((c) => c.id)).toEqual(["pediatric_bsa"]);
+    expect(filterCalculators("costeff").map((c) => c.id)).toEqual(["pediatric_bsa"]);
     expect(filterCalculators("SIVI").map((c) => c.id)).toEqual([
       "iv_maintenance_fluid",
       "fluid_check",
@@ -59,9 +75,10 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(filterCalculators("fosfat").map((c) => c.id)).toEqual(["fluid_check", "fluid_calculator"]);
     expect(filterCalculators("premature")).toEqual([]);
     expect(filterCalculators("apgar")).toEqual([]);
-    expect(filterCalculators("kreatinin").map((c) => c.id)).toEqual(["schwartz_egfr", "ckid_u25_egfr"]);
-    expect(filterCalculators("ckid").map((c) => c.id)).toEqual(["ckid_u25_egfr"]);
-    expect(filterCalculators("sistatin").map((c) => c.id)).toEqual(["ckid_u25_egfr"]);
+    expect(filterCalculators("kreatinin").map((c) => c.id)).toEqual(["pediatric_egfr"]);
+    expect(filterCalculators("ckid").map((c) => c.id)).toEqual(["pediatric_egfr"]);
+    expect(filterCalculators("sistatin").map((c) => c.id)).toEqual(["pediatric_egfr"]);
+    expect(filterCalculators("schwartz").map((c) => c.id)).toEqual(["pediatric_egfr"]);
     expect(filterCalculators("tansiyon").map((c) => c.id)).toEqual(["vital_signs", "pediatric_bp"]);
     expect(filterCalculators("hipertansiyon").map((c) => c.id)).toEqual(["pediatric_bp"]);
     expect(filterCalculators("kan basinci").map((c) => c.id)).toEqual(["vital_signs", "pediatric_bp"]);
@@ -96,20 +113,14 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(filterCalculators("besci").map((c) => c.id)).toEqual(["lymphocyte_subsets"]);
 
     expect(filterCalculators("", "anthropometry").map((c) => c.id)).toEqual([
-      "bsa_costeff",
-      "bsa_mosteller",
-      "bsa_haycock",
+      "pediatric_bsa",
       "vital_signs",
       "pediatric_cbc",
       "pediatric_reticulocyte",
       "wbc_counter",
       "blood_gas_analysis",
     ]);
-    expect(filterCalculators("", "nephrology").map((c) => c.id)).toEqual([
-      "schwartz_egfr",
-      "ckid_u25_egfr",
-      "pediatric_bp",
-    ]);
+    expect(filterCalculators("", "nephrology").map((c) => c.id)).toEqual(["pediatric_egfr", "pediatric_bp"]);
     expect(filterCalculators("", "immunology").map((c) => c.id)).toEqual(["immunoglobulins", "lymphocyte_subsets"]);
     expect(filterCalculators("", "emergency_scores").map((c) => c.id)).toEqual(["pediatric_gcs", "westley_croup"]);
     expect(filterCalculators("krup", "fluids")).toEqual([]);
@@ -131,9 +142,21 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(formatClinicalCopySummary({ ...baseResult, warnings: [] })).toBe("Örnek Özet: 10");
   });
 
-  it("createInitialRawInputs araç başlangıç değerlerini izole biçimde oluşturur", () => {
-    const costeffInit = createInitialRawInputs(getCalculatorById("bsa_costeff")!);
-    expect(costeffInit).toEqual({ weight: { raw: "", unitId: "kg" } });
+  it("createInitialRawInputs araç başlangıç değerlerini ve initialOverrides'ı izole biçimde oluşturur", () => {
+    const bsaInit = createInitialRawInputs(getCalculatorById("pediatric_bsa")!);
+    expect(bsaInit).toEqual({ method: { raw: "costeff" }, heightCm: { raw: "" }, weight: { raw: "", unitId: "kg" } });
+
+    const bsaHaycockInit = createInitialRawInputs(getCalculatorById("pediatric_bsa")!, undefined, {
+      method: "haycock",
+    });
+    expect(bsaHaycockInit.method).toEqual({ raw: "haycock" });
+
+    const egfrInit = createInitialRawInputs(getCalculatorById("pediatric_egfr")!);
+    expect(egfrInit.method).toEqual({ raw: "schwartz" });
+    expect(egfrInit.sex).toEqual({ raw: "" });
+    expect(egfrInit.age).toEqual({ raw: "", unitId: "years" });
+    expect(egfrInit.creatinine).toEqual({ raw: "", unitId: "mg_dl" });
+    expect(egfrInit.cystatinC).toEqual({ raw: "" });
 
     const gcsInit = createInitialRawInputs(getCalculatorById("pediatric_gcs")!);
     expect(gcsInit.ageGroup).toEqual({ raw: "ge2" });
@@ -162,12 +185,6 @@ describe("Pediatri hesaplayıcı kayıt defteri (registry.ts)", () => {
     expect(maintInit.fluidPerKg).toEqual({ raw: "100" });
     expect(maintInit.solutionId).toEqual({ raw: "d5_ns" });
     expect(maintInit.kMode).toEqual({ raw: "none" });
-
-    const ckidInit = createInitialRawInputs(getCalculatorById("ckid_u25_egfr")!);
-    expect(ckidInit.sex).toEqual({ raw: "" });
-    expect(ckidInit.age).toEqual({ raw: "", unitId: "years" });
-    expect(ckidInit.creatinine).toEqual({ raw: "", unitId: "mg_dl" });
-    expect(ckidInit.cystatinC).toEqual({ raw: "" });
 
     const bpInit = createInitialRawInputs(getCalculatorById("pediatric_bp")!);
     expect(bpInit.sex).toEqual({ raw: "" });

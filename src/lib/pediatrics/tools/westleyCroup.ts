@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import { calculateWestleyCroup } from "../formulas/scores";
 import type { CalculatorDefinition, ClinicalWarning } from "../types";
 import { validateInputs } from "../validate";
@@ -62,7 +63,7 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const westleyCroupTool: CalculatorDefinition = {
   id: "westley_croup",
-  code: "SKOR-02",
+  code: CALCULATOR_CODES.westley_croup,
   title: "Westley Krup Skoru",
   shortTitle: "Westley Krup Skoru",
   category: "emergency_scores",

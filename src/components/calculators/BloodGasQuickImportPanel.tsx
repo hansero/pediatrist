@@ -47,6 +47,7 @@ interface EditableImportRow {
   rawValue: string;
   unitId?: BloodGasImportUnitId;
   unitInferred: boolean;
+  unitAmbiguous: boolean;
   confidence: "high" | "medium";
   occurrenceCount: number;
   editedByUser: boolean;
@@ -54,17 +55,24 @@ interface EditableImportRow {
 
 type ImportSourceKind = "text_paste" | "pdf_text" | "cloud_vision";
 
+/** Aktarım sonrası unutulan hasta verisi için otomatik bellek temizleme süresi (12 dk). */
+const QUICK_IMPORT_AUTO_CLEAR_MS = 12 * 60 * 1000;
+
 function toEditableRows(candidates: readonly ParsedBloodGasCandidate[]): EditableImportRow[] {
-  return candidates.map((c) => ({
-    paramId: c.paramId,
-    selected: true,
-    rawValue: c.rawValue,
-    unitId: c.unitId,
-    unitInferred: c.unitInferred,
-    confidence: c.confidence,
-    occurrenceCount: c.occurrenceCount,
-    editedByUser: false,
-  }));
+  return candidates.map((c) => {
+    const ambiguous = Boolean(c.unitAmbiguous || (BLOOD_GAS_IMPORT_PARAM_MAP.get(c.paramId)?.units && !c.unitId));
+    return {
+      paramId: c.paramId,
+      selected: !ambiguous,
+      rawValue: c.rawValue,
+      unitId: c.unitId,
+      unitInferred: c.unitInferred,
+      unitAmbiguous: ambiguous,
+      confidence: c.confidence,
+      occurrenceCount: c.occurrenceCount,
+      editedByUser: false,
+    };
+  });
 }
 
 function validateRowValue(row: EditableImportRow): string | null {
@@ -72,6 +80,7 @@ function validateRowValue(row: EditableImportRow): string | null {
   if (!meta) return "Bilinmeyen parametre.";
   const parsed = parseDecimalInput(row.rawValue);
   if (parsed === null) return "Geçerli bir sayı girin.";
+  if (meta.units && !row.unitId) return "Birim seçin.";
   const unit = row.unitId ? meta.units?.find((u) => u.id === row.unitId) : undefined;
   const canonical = unit ? unit.toCanonical(parsed) : parsed;
   if (canonical < meta.hardMin || canonical > meta.hardMax) {
@@ -106,7 +115,7 @@ function CameraIcon() {
 }
 
 /**
- * GEN-08 Kan Gazı Analizi Hızlı Aktar sekmesi:
+ * GEN-06 Kan Gazı Analizi Hızlı Aktar sekmesi:
  * - Metin yapıştırma (HBYS / e-Nabız / cihaz çıktısı) ve metin katmanlı PDF %100 tarayıcı belleğinde işlenir.
  * - Termal fiş fotoğrafı, ekran görüntüsü ve taranmış PDF için (ayrı `enableCloudBloodGasImport` bayrağı açıkken)
  *   zorunlu kırpma + 90° döndürme + karartma + EXIF temizleme + hekim teyidi sonrası yalnızca 16 sayısal parametre okunur.
@@ -132,12 +141,32 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
   const [extractError, setExtractError] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [pendingCrop, setPendingCrop] = useState<{ url: string; fileName: string } | null>(null);
+  const [lastAppliedCount, setLastAppliedCount] = useState<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (pendingCrop?.url) URL.revokeObjectURL(pendingCrop.url);
     };
   }, [pendingCrop]);
+
+  useEffect(() => {
+    if (lastAppliedCount === null) return;
+    const timer = window.setTimeout(() => {
+      setPendingCrop((prev) => {
+        if (prev?.url) URL.revokeObjectURL(prev.url);
+        return null;
+      });
+      setRawText("");
+      setRows([]);
+      setHasParsed(false);
+      setUnmatchedCount(0);
+      setSourceKind(null);
+      setExtractError(null);
+      setStatusNote(null);
+      setLastAppliedCount(null);
+    }, QUICK_IMPORT_AUTO_CLEAR_MS);
+    return () => window.clearTimeout(timer);
+  }, [lastAppliedCount]);
 
   function clearPendingCrop() {
     setPendingCrop((prev) => {
@@ -225,12 +254,14 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
       });
       const nextRows: EditableImportRow[] = response.items.map((item) => {
         const meta = BLOOD_GAS_IMPORT_PARAM_MAP.get(item.paramId);
+        const ambiguous = Boolean(meta?.units && !item.unitId);
         return {
           paramId: item.paramId,
-          selected: true,
+          selected: !ambiguous,
           rawValue: formatTrClean(item.value, Math.max(meta?.decimals ?? 2, 2)),
           ...(item.unitId ? { unitId: item.unitId } : {}),
           unitInferred: item.unitInferred,
+          unitAmbiguous: ambiguous,
           confidence: item.confidence,
           occurrenceCount: 1,
           editedByUser: false,
@@ -293,6 +324,7 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
     setSourceKind(null);
     setExtractError(null);
     setStatusNote(null);
+    setLastAppliedCount(null);
   }
 
   function updateRow(paramId: BloodGasImportParamId, patch: Partial<EditableImportRow>) {
@@ -300,7 +332,12 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
   }
 
   function toggleAllRows(selected: boolean) {
-    setRows((prev) => prev.map((row) => ({ ...row, selected })));
+    setRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        selected: selected ? !(row.unitAmbiguous && !row.unitId) : false,
+      }))
+    );
   }
 
   const rowErrors = useMemo(() => {
@@ -317,178 +354,214 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
 
   function handleConfirmApply() {
     if (!canApply) return;
-    onApply({
-      entries: selectedRows.map((row) => ({
-        paramId: row.paramId,
-        raw: row.rawValue.trim(),
-        ...(row.unitId ? { unitId: row.unitId } : {}),
-      })),
-    });
+    const entries = selectedRows.map((row) => ({
+      paramId: row.paramId,
+      raw: row.rawValue.trim(),
+      ...(row.unitId ? { unitId: row.unitId } : {}),
+    }));
+    setLastAppliedCount(entries.length);
+    onApply({ entries });
   }
+
+  const imageOrPdfCard = (
+    <section
+      className="surface-card calc-import-card"
+      aria-label="Fiş fotoğrafı, ekran görüntüsü veya PDF ile aktarım"
+    >
+      <div className="calc-import-card-head">
+        <h3>{cloudBloodGasImportEnabled ? "1. Fiş fotoğrafı, kamera veya PDF" : "2. Metin katmanlı PDF / Görsel"}</h3>
+        <p className="ui-field-hint">
+          {cloudBloodGasImportEnabled
+            ? "Termal kan gazı fişini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
+            : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
+        </p>
+      </div>
+
+      {!cloudBloodGasImportEnabled && (
+        <Alert tone="info" title="Kan gazı bulut görsel okuma şu an kapalı">
+          Fiş fotoğrafı ve ekran görüntüsü okuma (<code>europe-west1</code>) kurumsal KVKK onayı sonrası{" "}
+          <code>config/security.enableCloudBloodGasImport</code> üzerinden etkinleştirilir. Bu arada metin katmanlı PDF
+          veya metin yapıştırma alanını kullanabilirsiniz.
+        </Alert>
+      )}
+
+      {pendingCrop ? (
+        <LabImageCropper
+          imageUrl={pendingCrop.url}
+          fileName={pendingCrop.fileName}
+          submitting={busy}
+          enableRotate
+          description="Yatay çekildiyse önce 90° döndürün; yalnızca kan gazı değer tablosunu çerçeve içine alıp hasta adı, TCKN, protokol no, barkod ve tarihi dışarıda bırakın veya karartın."
+          imageAlt="Kırpılacak kan gazı sonuç görseli"
+          onConfirmRead={handleCloudRead}
+          onCancel={clearPendingCrop}
+        />
+      ) : (
+        <div
+          className={`calc-import-dropzone${dragActive ? " is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!dragActive) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            id={fileInputId}
+            type="file"
+            accept={
+              cloudBloodGasImportEnabled
+                ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
+                : "application/pdf"
+            }
+            className="sr-only"
+            onChange={handleFileChange}
+            disabled={busy}
+          />
+          {cloudBloodGasImportEnabled && (
+            <input
+              ref={cameraInputRef}
+              id={cameraInputId}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Kamera ile kan gazı fişi çek"
+              onChange={handleFileChange}
+              disabled={busy}
+            />
+          )}
+          <p className="calc-import-drop-title">
+            {cloudBloodGasImportEnabled
+              ? "PNG, JPG, WebP fiş fotoğrafı veya PDF bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
+              : "Metin katmanlı PDF dosyasını buraya bırakın"}
+          </p>
+          <div className="calc-import-drop-actions">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              loading={busy}
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {cloudBloodGasImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
+            </Button>
+            {cloudBloodGasImportEnabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={busy}
+                disabled={busy}
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <CameraIcon />
+                Kamera ile çek
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {statusNote && (
+        <p className="ui-field-hint" role="status" aria-live="polite">
+          {statusNote}
+        </p>
+      )}
+    </section>
+  );
+
+  const textPasteCard = (
+    <section className="surface-card calc-import-card" aria-label="Metin yapıştırarak ayrıştırma">
+      <div className="calc-import-card-head">
+        <h3>
+          {cloudBloodGasImportEnabled
+            ? "2. Metin yapıştır (HBYS / e-Nabız / Cihaz)"
+            : "1. Metin yapıştır (HBYS / e-Nabız / Cihaz)"}
+        </h3>
+        <p className="ui-field-hint">
+          Radiometer, Siemens, Roche, GEM veya HBYS tablosunu yapıştırın; %100 yerel ayrıştırılır (tCO₂ ve SBC otomatik
+          dışlanır).
+        </p>
+      </div>
+
+      <label htmlFor={textareaId} className="sr-only">
+        Kan gazı metin çıktısı
+      </label>
+      <textarea
+        id={textareaId}
+        className="form-textarea calc-import-textarea"
+        rows={7}
+        value={rawText}
+        onChange={(e) => setRawText(e.target.value)}
+        placeholder={`Örnek:\npH\t7,24\t(7,35-7,45)\npCO2\t26,0\tmmHg\t(35-45)\ncHCO3-(P)\t11,0\tmmol/L\t(22-26)\ncBase(B)\t-14,8\tmmol/L\ncNa+\t136\tmmol/L\ncCl-\t101\tmmol/L\ncK+\t4,8\tmmol/L\ncLac\t3,4\tmmol/L`}
+        disabled={busy}
+      />
+
+      <div className="calc-import-text-actions">
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          disabled={busy || rawText.trim().length === 0}
+          onClick={() => runTextParse(rawText, "text_paste")}
+        >
+          Metni ayrıştır
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy || (rawText.length === 0 && rows.length === 0 && !pendingCrop)}
+          onClick={handleResetAll}
+        >
+          Temizle
+        </Button>
+      </div>
+    </section>
+  );
 
   return (
     <div className="calc-import-stack" onPaste={handlePanelPaste}>
-      <Alert tone="info" title="Gizlilik ve doğrulama güvencesi">
-        Yapıştırılan metinler ve metin katmanlı PDF&apos;ler yalnızca tarayıcınızda (RAM) işlenir.
-        {cloudBloodGasImportEnabled
-          ? " Fiş fotoğrafı / ekran görüntüsü okuma yalnızca zorunlu kırpma, 90° hizalama, EXIF temizleme ve kimliksizleştirme teyidi sonrası europe-west1 sunucusunda anlık işlenir ve 0 bayt depolamayla silinir."
-          : " Kan gazı bulut görsel okuma kurumsal KVKK onayı sonrası ayrı bayrakla etkinleştirilmek üzere varsayılan olarak kapalıdır."}{" "}
-        Örnek türü (ABG/VBG/CBG), yaş grubu ve kimlik bilgileri asla otomatik okunmaz; <strong>Hesapla</strong>{" "}
-        sekmesinden seçilir.
-      </Alert>
+      <div className="calc-import-privacy-bar">
+        <span>
+          Veriler yalnızca tarayıcı belleğinde (RAM) işlenir; örnek türü (ABG/VBG/CBG) <strong>Hesapla</strong>{" "}
+          sekmesinden seçilir.
+        </span>
+        <details className="calc-import-privacy-details">
+          <summary>Teknik KVKK detayı</summary>
+          <p className="ui-field-hint">
+            Yapıştırılan metinler ve metin katmanlı PDF&apos;ler buluta çıkmaz.
+            {cloudBloodGasImportEnabled
+              ? " Fiş fotoğrafı / ekran görüntüsü okuma yalnızca zorunlu kırpma, 90° hizalama, EXIF temizleme ve kimliksizleştirme teyidi sonrası europe-west1 sunucusunda anlık işlenir ve 0 bayt depolamayla silinir."
+              : " Kan gazı bulut görsel okuma kurumsal KVKK onayı sonrası ayrı bayrakla etkinleştirilmek üzere varsayılan olarak kapalıdır."}
+          </p>
+        </details>
+      </div>
+
+      {lastAppliedCount !== null && (
+        <div className="calc-import-applied-bar" role="status">
+          <span>✓ {lastAppliedCount} parametre Hesapla sekmesine aktarıldı.</span>
+          <Button type="button" size="sm" variant="secondary" onClick={handleResetAll}>
+            Yeni hasta için temizle
+          </Button>
+        </div>
+      )}
 
       <div className="calc-import-sources">
-        <section
-          className="surface-card calc-import-card"
-          aria-label="Fiş fotoğrafı, ekran görüntüsü veya PDF ile aktarım"
-        >
-          <div className="calc-import-card-head">
-            <h3>1. Fiş fotoğrafı, kamera veya PDF</h3>
-            <p className="field-hint">
-              {cloudBloodGasImportEnabled
-                ? "Termal kan gazı fişini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
-                : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
-            </p>
-          </div>
-
-          {!cloudBloodGasImportEnabled && (
-            <Alert tone="info" title="Kan gazı bulut görsel okuma şu an kapalı">
-              Fiş fotoğrafı ve ekran görüntüsü okuma (<code>europe-west1</code>) kurumsal KVKK onayı sonrası{" "}
-              <code>config/security.enableCloudBloodGasImport</code> üzerinden etkinleştirilir. Bu arada metin katmanlı
-              PDF veya sağdaki metin yapıştırma alanını kullanabilirsiniz.
-            </Alert>
-          )}
-
-          {pendingCrop ? (
-            <LabImageCropper
-              imageUrl={pendingCrop.url}
-              fileName={pendingCrop.fileName}
-              submitting={busy}
-              enableRotate
-              description="Yatay çekildiyse önce 90° döndürün; yalnızca kan gazı değer tablosunu çerçeve içine alıp hasta adı, TCKN, protokol no, barkod ve tarihi dışarıda bırakın veya karartın."
-              imageAlt="Kırpılacak kan gazı sonuç görseli"
-              onConfirmRead={handleCloudRead}
-              onCancel={clearPendingCrop}
-            />
-          ) : (
-            <div
-              className={`calc-import-dropzone${dragActive ? " is-dragging" : ""}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (!dragActive) setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={handleDrop}
-            >
-              <input
-                ref={fileInputRef}
-                id={fileInputId}
-                type="file"
-                accept={
-                  cloudBloodGasImportEnabled
-                    ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
-                    : "application/pdf"
-                }
-                className="sr-only"
-                onChange={handleFileChange}
-                disabled={busy}
-              />
-              {cloudBloodGasImportEnabled && (
-                <input
-                  ref={cameraInputRef}
-                  id={cameraInputId}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr-only"
-                  aria-label="Kamera ile kan gazı fişi çek"
-                  onChange={handleFileChange}
-                  disabled={busy}
-                />
-              )}
-              <p className="calc-import-drop-title">
-                {cloudBloodGasImportEnabled
-                  ? "PNG, JPG, WebP fiş fotoğrafı veya PDF bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
-                  : "Metin katmanlı PDF dosyasını buraya bırakın"}
-              </p>
-              <div className="calc-import-drop-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {cloudBloodGasImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
-                </Button>
-                {cloudBloodGasImportEnabled && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    loading={busy}
-                    disabled={busy}
-                    onClick={() => cameraInputRef.current?.click()}
-                  >
-                    <CameraIcon />
-                    Kamera ile çek
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {statusNote && (
-            <p className="field-hint" role="status" aria-live="polite">
-              {statusNote}
-            </p>
-          )}
-        </section>
-
-        <section className="surface-card calc-import-card" aria-label="Metin yapıştırarak ayrıştırma">
-          <div className="calc-import-card-head">
-            <h3>2. Metin yapıştır (HBYS / e-Nabız / Cihaz)</h3>
-            <p className="field-hint">
-              Radiometer, Siemens, Roche, GEM veya HBYS tablosunu yapıştırın; %100 yerel ayrıştırılır (tCO₂ ve SBC
-              otomatik dışlanır).
-            </p>
-          </div>
-
-          <label htmlFor={textareaId} className="sr-only">
-            Kan gazı metin çıktısı
-          </label>
-          <textarea
-            id={textareaId}
-            className="form-input calc-import-textarea"
-            rows={7}
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            placeholder={`Örnek:\npH\t7,24\t(7,35-7,45)\npCO2\t26,0\tmmHg\t(35-45)\ncHCO3-(P)\t11,0\tmmol/L\t(22-26)\ncBase(B)\t-14,8\tmmol/L\ncNa+\t136\tmmol/L\ncCl-\t101\tmmol/L\ncK+\t4,8\tmmol/L\ncLac\t3,4\tmmol/L`}
-            disabled={busy}
-          />
-
-          <div className="calc-import-text-actions">
-            <Button
-              type="button"
-              size="sm"
-              variant="primary"
-              disabled={busy || rawText.trim().length === 0}
-              onClick={() => runTextParse(rawText, "text_paste")}
-            >
-              Metni ayrıştır
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy || (rawText.length === 0 && rows.length === 0 && !pendingCrop)}
-              onClick={handleResetAll}
-            >
-              Temizle
-            </Button>
-          </div>
-        </section>
+        {cloudBloodGasImportEnabled ? (
+          <>
+            {imageOrPdfCard}
+            {textPasteCard}
+          </>
+        ) : (
+          <>
+            {textPasteCard}
+            {imageOrPdfCard}
+          </>
+        )}
       </div>
 
       {extractError && (
@@ -512,7 +585,7 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                 <h3 id={tableCaptionId}>Onay ve Birim Doğrulama Tablosu</h3>
                 {sourceKind && <StatusChip tone="info">{sourceBadgeLabel(sourceKind)}</StatusChip>}
               </div>
-              <p className="field-hint">
+              <p className="ui-field-hint">
                 {rows.length} / 16 parametre algılandı · {selectedRows.length} tanesi aktarım için seçili.
                 {unmatchedCount > 0 ? ` (${unmatchedCount} ilgisiz satır dışarıda bırakıldı.)` : ""}
               </p>
@@ -574,7 +647,7 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                       <th scope="row" className="calc-import-param-cell">
                         <span>{meta.label}</span>
                         {row.occurrenceCount > 1 && (
-                          <span className="field-hint">Metinde {row.occurrenceCount} kez geçti</span>
+                          <span className="ui-field-hint">Metinde {row.occurrenceCount} kez geçti</span>
                         )}
                       </th>
                       <td data-label="Değer">
@@ -598,16 +671,21 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                       <td data-label="Birim">
                         {meta.units ? (
                           <select
-                            className="form-input calc-import-unit-select"
-                            value={row.unitId ?? meta.defaultUnitId}
+                            className={`form-select calc-import-unit-select${row.unitAmbiguous && !row.unitId ? " is-error" : ""}`}
+                            value={row.unitId ?? ""}
                             aria-label={`${meta.label} birimi`}
-                            onChange={(e) =>
+                            aria-invalid={(row.unitAmbiguous && !row.unitId) || undefined}
+                            onChange={(e) => {
+                              const nextUnit = e.target.value as BloodGasImportUnitId | "";
                               updateRow(row.paramId, {
-                                unitId: e.target.value as BloodGasImportUnitId,
+                                unitId: nextUnit || undefined,
                                 unitInferred: false,
-                              })
-                            }
+                                unitAmbiguous: !nextUnit,
+                                ...(nextUnit ? { selected: true } : {}),
+                              });
+                            }}
                           >
+                            {!row.unitId && <option value="">Birim seçin…</option>}
                             {meta.units.map((u) => (
                               <option key={u.id} value={u.id}>
                                 {u.label}
@@ -620,13 +698,19 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                       </td>
                       <td data-label="Durum">
                         {rowInvalid ? (
-                          <StatusChip tone="critical">Hatalı değer</StatusChip>
+                          <StatusChip tone="critical">{error === "Birim seçin." ? "Birim seçin" : "Hatalı değer"}</StatusChip>
+                        ) : row.unitAmbiguous && !row.unitId ? (
+                          <StatusChip tone="warning">Birim seçin</StatusChip>
                         ) : !row.selected ? (
-                          <span className="field-hint">Aktarılmayacak</span>
+                          <span className="ui-field-hint">Aktarılmayacak</span>
                         ) : row.editedByUser ? (
                           <StatusChip tone="info">Düzenlendi</StatusChip>
                         ) : row.unitInferred ? (
-                          <StatusChip tone="warning">Birim tahmin edildi</StatusChip>
+                          <StatusChip tone="warning">
+                            {row.unitId
+                              ? `Birim yok — ${meta.units?.find((u) => u.id === row.unitId)?.label ?? row.unitId} varsayıldı`
+                              : "Birim tahmin edildi"}
+                          </StatusChip>
                         ) : row.confidence === "medium" ? (
                           <StatusChip tone="warning">Kontrol edin</StatusChip>
                         ) : (
@@ -641,7 +725,7 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
           </div>
 
           <div className="calc-import-confirm-bar">
-            <p className="field-hint">
+            <p className="ui-field-hint">
               Onayladığınızda yalnızca işaretli parametreler <strong>Hesapla</strong> formuna yazılır ve Yonca Yaprağı
               nomogramı güncellenir; örnek türü ve yaş grubu seçiminiz korunur.
             </p>

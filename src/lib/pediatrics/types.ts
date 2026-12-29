@@ -1,7 +1,7 @@
 import { CALCULATOR_IDS, type CalculatorId } from "@shared/constants";
 import type { Tone } from "@/components/ui/cx";
 
-/** Pediatri hesaplama motorunun 18 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
+/** Pediatri hesaplama motorunun 15 aktif araç kimliği (`@shared/constants` tek kaynaktır). */
 export const PEDIATRIC_CALCULATOR_IDS = CALCULATOR_IDS;
 
 export type PediatricCalculatorId = CalculatorId;
@@ -41,6 +41,10 @@ export interface InputFieldGroup {
   sharedUnit?: string;
   /** Grup ızgara sütun hedefi (varsayılan 2). */
   columns?: 2 | 3;
+  /** İsteğe bağlı alan grupları katlanır (`<details>`) olarak açılıp kapatılabilir. */
+  collapsible?: boolean;
+  /** `collapsible: true` iken varsayılan olarak kapalı başlasın mı? */
+  defaultCollapsed?: boolean;
 }
 
 export type InputFieldDef =
@@ -75,6 +79,8 @@ export type InputFieldDef =
       /** Bağımlı alanlara (örn. pGKS yaş grubuna) göre seçenek metinlerini uyarlar. */
       optionsFor?: (raw: RawInputValues) => SelectOption[];
       visibleWhen?: VisibleWhen;
+      group?: InputFieldGroup;
+      fullWidth?: boolean;
     }
   | {
       kind: "date";
@@ -84,6 +90,8 @@ export type InputFieldDef =
       hint?: string;
       defaultToday?: boolean;
       visibleWhen?: VisibleWhen;
+      group?: InputFieldGroup;
+      fullWidth?: boolean;
     };
 
 /** Kullanıcının formda tuttuğu ham (yalnızca RAM) alan değerleri. */

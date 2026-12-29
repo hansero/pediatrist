@@ -10,8 +10,10 @@ import { CBC_VERTEX_LOCATION, CBC_VERTEX_MODEL } from "./config";
 import { enforceRateLimit } from "./rateLimit";
 import {
   BLOOD_GAS_IMPORT_PARAM_IDS,
+  BLOOD_GAS_UNIT_FACTORS,
   CBC_CLOUD_IMPORT,
   REGION,
+  resolveUnitlessBloodGasUnit,
   type BloodGasImportParamId,
   type BloodGasImportUnitId,
   type CbcCloudImageMimeType,
@@ -20,7 +22,7 @@ import { ExtractBloodGasFromImageResponse } from "./shared/schemas";
 import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfigDoc } from "./shared/security";
 
 /**
- * GEN-08 Kan Gazı Analizi bulut görsel okuma servisi (Seçenek C — Vertex AI).
+ * GEN-06 Kan Gazı Analizi bulut görsel okuma servisi (Seçenek C — Vertex AI).
  *
  * Gizlilik ve KVKK tasarım ilkeleri:
  *  1) Ayrı kurumsal özellik bayrağı ile varsayılan kapalıdır (`config/security.enableCloudBloodGasImport === true`).
@@ -32,32 +34,30 @@ import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfigDoc } from "./
  *  5) Denetim kaydı yalnızca meta bilgi içerir.
  */
 
-const KPA_TO_MMHG = 7.50062;
-const GLUCOSE_MMOL_TO_MGDL = 18.0182;
-const LACTATE_MGDL_TO_MMOL = 1 / 9.008;
-const ICA_MGDL_TO_MMOL = 1 / 4.008;
+const {
+  kpaToMmhg: KPA_TO_MMHG,
+  glucoseMmolToMgdl: GLUCOSE_MMOL_TO_MGDL,
+  lactateMgdlToMmol: LACTATE_MGDL_TO_MMOL,
+  icaMgdlToMmol: ICA_MGDL_TO_MMOL,
+} = BLOOD_GAS_UNIT_FACTORS;
 
 interface BloodGasParamRule {
   hardMin: number;
   hardMax: number;
   allowedUnits?: readonly BloodGasImportUnitId[];
-  defaultUnitId?: BloodGasImportUnitId;
   toCanonical?: (value: number, unitId: BloodGasImportUnitId) => number;
-  inferUnit?: (value: number) => BloodGasImportUnitId;
 }
 
-const PRESSURE_RULE = (hardMin: number, hardMax: number, kpaMax: number): BloodGasParamRule => ({
+const PRESSURE_RULE = (hardMin: number, hardMax: number): BloodGasParamRule => ({
   hardMin,
   hardMax,
   allowedUnits: ["mmhg", "kpa"],
-  defaultUnitId: "mmhg",
   toCanonical: (v, u) => (u === "kpa" ? v * KPA_TO_MMHG : v),
-  inferUnit: (v) => (v > 0 && v <= kpaMax ? "kpa" : "mmhg"),
 });
 
 const PARAM_RULES: Record<BloodGasImportParamId, BloodGasParamRule> = {
   ph: { hardMin: 6.5, hardMax: 8.0 },
-  pco2: PRESSURE_RULE(5, 180, 14),
+  pco2: PRESSURE_RULE(5, 180),
   hco3: { hardMin: 1, hardMax: 70 },
   be: { hardMin: -40, hardMax: 40 },
   na: { hardMin: 100, hardMax: 200 },
@@ -67,43 +67,33 @@ const PARAM_RULES: Record<BloodGasImportParamId, BloodGasParamRule> = {
     hardMin: 0.3,
     hardMax: 3.0,
     allowedUnits: ["mmol_l", "mg_dl"],
-    defaultUnitId: "mmol_l",
     toCanonical: (v, u) => (u === "mg_dl" ? v * ICA_MGDL_TO_MMOL : v),
-    inferUnit: (v) => (v > 3.0 ? "mg_dl" : "mmol_l"),
   },
   albumin: {
     hardMin: 0.5,
     hardMax: 8.0,
     allowedUnits: ["g_dl", "g_l"],
-    defaultUnitId: "g_dl",
     toCanonical: (v, u) => (u === "g_l" ? v / 10 : v),
-    inferUnit: (v) => (v > 10 ? "g_l" : "g_dl"),
   },
   lactate: {
     hardMin: 0,
     hardMax: 35,
     allowedUnits: ["mmol_l", "mg_dl"],
-    defaultUnitId: "mmol_l",
     toCanonical: (v, u) => (u === "mg_dl" ? v * LACTATE_MGDL_TO_MMOL : v),
-    inferUnit: (v) => (v > 35 ? "mg_dl" : "mmol_l"),
   },
   glucose: {
     hardMin: 5,
     hardMax: 2000,
     allowedUnits: ["mg_dl", "mmol_l"],
-    defaultUnitId: "mg_dl",
     toCanonical: (v, u) => (u === "mmol_l" ? v * GLUCOSE_MMOL_TO_MGDL : v),
-    inferUnit: (v) => (v > 0 && v < 30 ? "mmol_l" : "mg_dl"),
   },
-  po2: PRESSURE_RULE(5, 700, 20),
+  po2: PRESSURE_RULE(5, 700),
   so2: { hardMin: 0, hardMax: 100 },
   fio2: {
     hardMin: 0.21,
     hardMax: 1.0,
     allowedUnits: ["pct", "ratio"],
-    defaultUnitId: "pct",
     toCanonical: (v, u) => (u === "pct" ? v / 100 : v),
-    inferUnit: (v) => (v <= 1.05 ? "ratio" : "pct"),
   },
   cohb: { hardMin: 0, hardMax: 80 },
   methb: { hardMin: 0, hardMax: 80 },
@@ -141,33 +131,48 @@ export function sanitizeExtractedBloodGasItems(rawItems: readonly RawVertexBlood
     const paramId = raw.paramId as BloodGasImportParamId;
     const rule = PARAM_RULES[paramId];
 
-    const numericVal = typeof raw.value === "number" ? raw.value : Number(raw.value);
-    if (!Number.isFinite(numericVal) || numericVal < -50 || numericVal > 5000) continue;
+    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) continue;
+    const numericVal = raw.value;
+    if (numericVal < -50 || numericVal > 5000) continue;
 
     let unitId: BloodGasImportUnitId | null = null;
     let unitInferred = raw.unitInferred === true;
+    let unitAmbiguous = false;
 
     if (rule.allowedUnits) {
       const candidateUnit =
         typeof raw.unitId === "string" && (rule.allowedUnits as readonly string[]).includes(raw.unitId)
           ? (raw.unitId as BloodGasImportUnitId)
           : null;
-      if (candidateUnit) {
+      if (candidateUnit && !unitInferred) {
         unitId = candidateUnit;
+      } else if (candidateUnit && unitInferred) {
+        const resolved = resolveUnitlessBloodGasUnit(paramId, numericVal);
+        unitAmbiguous = resolved.ambiguous;
+        unitId = resolved.ambiguous ? null : (resolved.unitId ?? candidateUnit);
       } else {
-        unitId = rule.inferUnit ? rule.inferUnit(numericVal) : (rule.defaultUnitId ?? null);
+        const resolved = resolveUnitlessBloodGasUnit(paramId, numericVal);
+        unitAmbiguous = resolved.ambiguous;
+        unitId = resolved.ambiguous ? null : (resolved.unitId ?? null);
         unitInferred = true;
       }
     } else {
       unitId = null;
     }
 
-    const canonicalVal = unitId && rule.toCanonical ? rule.toCanonical(numericVal, unitId) : numericVal;
-    const minLimit = rule.hardMin < 0 ? rule.hardMin * 1.2 : rule.hardMin * 0.85;
-    const maxLimit = rule.hardMax * 1.25;
-    if (canonicalVal < minLimit || canonicalVal > maxLimit) continue;
+    const inRange = unitAmbiguous && rule.allowedUnits && rule.toCanonical
+      ? rule.allowedUnits.some((u) => {
+          const v = rule.toCanonical!(numericVal, u);
+          return v >= rule.hardMin - 1e-6 && v <= rule.hardMax + 1e-6;
+        })
+      : (() => {
+          const canonicalVal = unitId && rule.toCanonical ? rule.toCanonical(numericVal, unitId) : numericVal;
+          return canonicalVal >= rule.hardMin - 1e-6 && canonicalVal <= rule.hardMax + 1e-6;
+        })();
 
-    const confidence: "high" | "medium" = raw.confidence === "high" && !unitInferred ? "high" : "medium";
+    if (!inRange) continue;
+
+    const confidence: "high" | "medium" = raw.confidence === "high" && !unitInferred && !unitAmbiguous ? "high" : "medium";
 
     const nextItem: SanitizedBloodGasItem = {
       paramId,

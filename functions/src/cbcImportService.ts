@@ -19,7 +19,7 @@ import { ExtractCbcFromImageResponse } from "./shared/schemas";
 import { parseSecurityConfig, SECURITY_CONFIG, type SecurityConfigDoc } from "./shared/security";
 
 /**
- * GEN-05 Tam Kan Sayımı (CBC) bulut görsel okuma servisi (Seçenek C — Vertex AI `europe-west1`).
+ * GEN-03 Tam Kan Sayımı (CBC) bulut görsel okuma servisi (Seçenek C — Vertex AI `europe-west1`).
  *
  * Gizlilik ve KVKK tasarım ilkeleri:
  *  1) Varsayılan kapalıdır (`config/security.enableCloudCbcImport === true` gerekir).

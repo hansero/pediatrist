@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   NA_TARGET_PRESETS,
   calculateInverseFluid,
@@ -22,6 +23,7 @@ import type {
   CalculationStep,
   CalculatorDefinition,
   ClinicalWarning,
+  InputFieldGroup,
   OutputMetric,
   OutputTable,
   RawInputValues,
@@ -53,6 +55,22 @@ const SHORT_COMPONENT_NAMES: Record<FluidComponentId, string> = {
 const hasPositiveOtherFluids = (raw: RawInputValues): boolean => {
   const parsed = parseDecimalInput(raw.otherFluids?.raw ?? "");
   return parsed !== null && parsed > 0;
+};
+
+const SECONDARY_ADDITIVES_GROUP: InputFieldGroup = {
+  id: "fc_secondary_additives",
+  label: "İkincil Katkılar (KPO₄, NaHCO₃ — isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
+
+const OTHER_FLUIDS_GROUP: InputFieldGroup = {
+  id: "fc_other_fluids",
+  label: "Ayrı İnfüzyon / Ek Sıvı (isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
 };
 
 const inputs: CalculatorDefinition["inputs"] = [
@@ -122,16 +140,6 @@ const inputs: CalculatorDefinition["inputs"] = [
     exclusiveMin: true,
     hardMax: 300,
     visibleWhen: (raw) => raw.fluidMethod?.raw === "kg",
-  },
-  {
-    kind: "number",
-    id: "otherFluids",
-    label: "Ayrı verilen diğer sıvılar",
-    required: false,
-    placeholder: "0",
-    hint: "İsteğe bağlı; günlük sıvı hedefinden düşülerek hazırlanacak mayi hacmi bulunur (≥ 0 mL/24 sa).",
-    canonicalUnit: "mL/24 sa",
-    hardMin: 0,
   },
   {
     kind: "number",
@@ -243,6 +251,7 @@ const inputs: CalculatorDefinition["inputs"] = [
       { value: "mmol_kg_day", label: "mmol PO₄/kg/gün" },
       { value: "ml", label: "Doğrudan mL" },
     ],
+    group: SECONDARY_ADDITIVES_GROUP,
   },
   {
     kind: "number",
@@ -256,6 +265,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     exclusiveMin: true,
     hardMax: 3,
     visibleWhen: (raw) => raw.kpo4Mode?.raw === "mmol_kg_day",
+    group: SECONDARY_ADDITIVES_GROUP,
   },
   {
     kind: "number",
@@ -269,6 +279,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     exclusiveMin: true,
     hardMax: 150,
     visibleWhen: (raw) => raw.kpo4Mode?.raw === "ml",
+    group: SECONDARY_ADDITIVES_GROUP,
   },
   {
     kind: "select",
@@ -282,6 +293,7 @@ const inputs: CalculatorDefinition["inputs"] = [
       { value: "bicarb_84", label: "%8,4 NaHCO₃ (1 mEq/mL)" },
       { value: "bicarb_42", label: "%4,2 NaHCO₃ (0,5 mEq/mL)" },
     ],
+    group: SECONDARY_ADDITIVES_GROUP,
   },
   {
     kind: "number",
@@ -295,6 +307,19 @@ const inputs: CalculatorDefinition["inputs"] = [
     exclusiveMin: true,
     hardMax: 400,
     visibleWhen: (raw) => raw.bicarbForm?.raw === "bicarb_84" || raw.bicarbForm?.raw === "bicarb_42",
+    group: SECONDARY_ADDITIVES_GROUP,
+  },
+  {
+    kind: "number",
+    id: "otherFluids",
+    label: "Ayrı verilen diğer sıvılar",
+    required: false,
+    placeholder: "0",
+    hint: "İsteğe bağlı; günlük sıvı hedefinden düşülerek hazırlanacak mayi hacmi bulunur (≥ 0 mL/24 sa).",
+    canonicalUnit: "mL/24 sa",
+    hardMin: 0,
+    group: OTHER_FLUIDS_GROUP,
+    fullWidth: true,
   },
   {
     kind: "number",
@@ -306,6 +331,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     canonicalUnit: "mEq/24 sa",
     hardMin: 0,
     visibleWhen: hasPositiveOtherFluids,
+    group: OTHER_FLUIDS_GROUP,
   },
   {
     kind: "number",
@@ -317,6 +343,7 @@ const inputs: CalculatorDefinition["inputs"] = [
     canonicalUnit: "mEq/sa",
     hardMin: 0,
     visibleWhen: hasPositiveOtherFluids,
+    group: OTHER_FLUIDS_GROUP,
   },
 ];
 
@@ -375,7 +402,7 @@ function ageGuidanceText(band: AgeGuidanceBand): string {
 
 export const fluidCalculatorTool: CalculatorDefinition = {
   id: "fluid_calculator",
-  code: "SIVI-03",
+  code: CALCULATOR_CODES.fluid_calculator,
   title: "Mayi Hesaplama",
   shortTitle: "Mayi Hesaplama",
   category: "fluids",
@@ -412,7 +439,7 @@ export const fluidCalculatorTool: CalculatorDefinition = {
     "Hedef glukoz (g) = GİH × W × infüzyon süresi (sa) × 60 ÷ 1.000; Net NaCl ihtiyacı (mEq) = (Hedef Na × Mayi ÷ 1.000) − NaHCO₃ kaynaklı Na.",
     "Mikst mayi stratejisinde (%3 NaCl bazlı — varsayılan) Na ihtiyacı en az hacimle %3 NaCl (0,513 mEq/mL) üzerinden karşılanarak dekstroz için en geniş hacim bırakılır; çok düşük GİH hedeflerinde %5 Dekstroz tabanını aşmamak için %0,9 NaCl ile dengelenir. İstenirse yalnızca %0,9 NaCl modu seçilebilir.",
     "Kalan dekstroz hacmi için gereken yüzde (%5–%50) hesaplanır ve ardışık iki stok solüsyonuyla (%5/%10/%20/%30/%50) çaprazlama (alligation) yapılır; baz sıvılar toplam mayi hacmini koruyacak biçimde yuvarlanır.",
-    "Oluşan nihai 11 bileşen SIVI-02 (Mayi Kontrolü) çekirdek motorundan geçirilir; Na, K, PO₄, Glukoz İnfüzyon Hızı (GİH), ozmolarite ve damar yolu uyum sınıfı tek kaynaktan doğrulanır.",
+    `Oluşan nihai 11 bileşen ${CALCULATOR_CODES.fluid_check} (Mayi Kontrolü) çekirdek motorundan geçirilir; Na, K, PO₄, Glukoz İnfüzyon Hızı (GİH), ozmolarite ve damar yolu uyum sınıfı tek kaynaktan doğrulanır.`,
   ],
   validityAndLimits: [
     "Üretilen bileşim pratik karar destek reçetesidir; uygulama öncesinde kurum stok etiketleri, gerçek ampul konsantrasyonları, böbrek fonksiyonu, serum elektrolitleri (Na, K, Ca, P dahil) ve idrar çıkışı hekim tarafından doğrulanmalıdır.",
@@ -1095,7 +1122,7 @@ export const fluidCalculatorTool: CalculatorDefinition = {
         resultText: `%${dexPctText} final (${formatTrClean(check.glucoseG, 1)} g)`,
       },
       {
-        label: "Adım 5 — SIVI-02 Motoru ile Doğrulama ve Ozmolarite",
+        label: `Adım 5 — ${CALCULATOR_CODES.fluid_check} Motoru ile Doğrulama ve Ozmolarite`,
         expression: `Mayi ${bagText} mL · GİH ${gihInfText} mg/kg/dk · K ${kConcText} mEq/L · ~${osmText} mOsm/L`,
         resultText: `Damar yolu: ${accessLabel}`,
       },

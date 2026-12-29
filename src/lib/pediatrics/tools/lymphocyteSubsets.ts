@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   ALL_LYMPH_MARKERS,
   LYMPH_SOURCES,
@@ -241,7 +242,7 @@ function buildFullAgeReferenceTable(
 
 export const lymphocyteSubsetsTool: CalculatorDefinition = {
   id: "lymphocyte_subsets",
-  code: "İMM-02",
+  code: CALCULATOR_CODES.lymphocyte_subsets,
   title: "Lenfosit Alt Grupları (Akım Sitometri İmmünofenotipleme)",
   shortTitle: "Lenfosit Alt Grupları",
   category: "immunology",

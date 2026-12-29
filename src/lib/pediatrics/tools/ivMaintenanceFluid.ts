@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import {
   MAINTENANCE_ADULT_CAP_ML,
   MAINTENANCE_PERIPHERAL_K_MAX_MEQ_L,
@@ -119,7 +120,7 @@ const inputs: CalculatorDefinition["inputs"] = [
 
 export const ivMaintenanceFluidTool: CalculatorDefinition = {
   id: "iv_maintenance_fluid",
-  code: "SIVI-01",
+  code: CALCULATOR_CODES.iv_maintenance_fluid,
   title: "İdame Mayi Planlayıcı",
   shortTitle: "İdame Mayi",
   category: "fluids",
@@ -486,7 +487,7 @@ export const ivMaintenanceFluidTool: CalculatorDefinition = {
     let summaryLine: string;
     if (res.addedKVolumeMl > 0) {
       summaryLine = [
-        `İdame Mayi (${weightText} kg, ${methodLabel}): ${orderName} ${dailyText} mL + %7,5 KCl ${addedKText} mL (toplam K: ${kConcText} mEq/L, ${kDailyKgText} mEq/kg/gün) — ${hourlyText} mL/sa IV infüzyon. (${glucoseTag})`,
+        `İdame Mayi (${weightText} kg, ${methodLabel}): ${orderName} ${dailyText} mL + %7,5 KCl ${addedKText} mL (toplam K: ${kConcText} mEq/L, ${kDailyKgText} mEq/kg/gün) — ${hourlyText} mL/sa IV infüzyon. (Na: ${solution.naMeqL} mEq/L, ${glucoseTag})`,
         `Hazırlama (500 mL şişe): 500 mL ${orderName} içine ${per500Text} mL %7,5 KCl (1 mEq/mL).`,
       ].join("\n");
     } else if (solution.baseKMeqL > 0) {

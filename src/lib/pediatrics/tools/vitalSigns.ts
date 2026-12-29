@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import { PALS_2025_VITAL_GROUPS } from "../data/palsVitals2025";
 import {
   calculateCalendarAge,
@@ -102,7 +103,7 @@ function formatDirectAgeDisplay(totalDays: number, ageYearsDecimal: number): str
 
 export const vitalSignsTool: CalculatorDefinition = {
   id: "vital_signs",
-  code: "GEN-04",
+  code: CALCULATOR_CODES.vital_signs,
   title: "Vital Bulgu Sınırları (PALS 2025)",
   shortTitle: "Vital Sınırlar",
   category: "anthropometry",
@@ -128,14 +129,15 @@ export const vitalSignsTool: CalculatorDefinition = {
   formulaSummary: [
     "AHA/AAP PALS 2025 yaş grupları (tamamlanan yaşa göre): Yenidoğan (<28 gün), Süt Çocuğu (28 gün–<1 yaş), Oyun Çocuğu (1–<3 yaş), Okul Öncesi (3–<6 yaş), Okul Çağı (6–<12 yaş), Adolesan (12–<18 yaş).",
     "Hipotansiyon SKB (5. persentil): <28 gün → <60 mmHg; 28 gün–<1 yaş → <70 mmHg; 1–9 yaş → <70 + (2 × tamamlanan yaş) mmHg; ≥10 yaş → <90 mmHg.",
-    "KB üst sınırı (95. persentil): 1–17 yaş için NEF-03 (AAP 2017 Tablo 4/5) ile aynı yuvarlama kuralı (≥0,5 bir üst yaş satırı) ve seçilen cinsiyetin medyan (50. persentil) boy sütunu kullanılır.",
+    `KB üst sınırı (95. persentil): 1–<18 yaş için ${CALCULATOR_CODES.pediatric_bp} (AAP 2017 Tablo 4/5) ile aynı yuvarlama kuralı (≥0,5 bir üst yaş satırı) ve seçilen cinsiyetin medyan (50. persentil) boy sütunu kullanılır; ≥13 yaşta sabit Evre 1 HT eşiği 130/80 mmHg'dir.`,
     "Tarih modunda doğum ve muayene tarihleri arasındaki tam takvim yaşı (UTC) hesaplanır.",
   ],
   validityAndLimits: [
     "Nabız aralıkları uyanık ve sakin durumdaki sağlıklı çocuklar içindir; ateş, ağrı, ağlama veya uyku değerleri değiştirebilir.",
+    "Yenidoğan (<28 gün) solunum hızı NRP/WHO/Nelson klinik standardı uyarınca 30–60 soluk/dk olarak gösterilmiştir (bazı AHA PALS özet kartlarında 30–53 soluk/dk olarak yer alır).",
     "PALS 2025 referans tablosu 12–15 yaş adolesan grubunda sona erer; 16–17 yaş hastalar adolesan sınırları içinde gösterilir.",
     "AAP 2017 kan basıncı persentil tabloları 1 yaş altını kapsamaz (<1 yaşta KB üst sınırı '—' olarak gösterilir).",
-    "KB üst sınırı medyan (P50) boy için verilmiştir; kısa veya uzun boylu çocuklarda ve Evre 1–2 HT evrelemesinde boy girdisi olan NEF-03 aracını kullanın.",
+    `KB üst sınırı medyan (P50) boy için verilmiştir; kısa veya uzun boylu çocuklarda ve Evre 1–2 HT evrelemesinde boy girdisi olan ${CALCULATOR_CODES.pediatric_bp} aracını kullanın.`,
     "≥13 yaşta AAP 2017 sabit Evre 1 HT eşiği 130/80 mmHg, Evre 2 HT eşiği ≥140/90 mmHg'dir.",
   ],
   references: [
@@ -237,7 +239,7 @@ export const vitalSignsTool: CalculatorDefinition = {
         id: "vitals_bp_adolescent_fixed",
         severity: "info",
         title: "≥13 yaş sabit HT sınırı (130/80 mmHg)",
-        message: `Tabloda bilgi amaçlı medyan boy P95 değeri (${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg) gösterilmiştir; AAP 2017'ye göre ≥13 yaşta Evre 1 HT sabit eşiği 130/80 mmHg, Evre 2 HT ≥140/90 mmHg'dir (detay için NEF-03).`,
+        message: `AAP 2017'ye göre ≥13 yaşta Evre 1 HT sabit eşiği 130/80 mmHg, Evre 2 HT ≥140/90 mmHg'dir (bilgi amaçlı medyan boy P95: ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg; detay için ${CALCULATOR_CODES.pediatric_bp}).`,
         includeInCopy: false,
       });
     }
@@ -253,7 +255,11 @@ export const vitalSignsTool: CalculatorDefinition = {
       });
     }
 
-    const bpHighText = res.bpP95 ? `${res.bpP95.sbp95}/${res.bpP95.dbp95}` : "—";
+    const bpHighText = res.bpP95
+      ? res.isAdolescentBpRule
+        ? "130/80 (sabit)"
+        : `${res.bpP95.sbp95}/${res.bpP95.dbp95}`
+      : "—";
 
     const metrics: OutputMetric[] = [
       {
@@ -276,15 +282,24 @@ export const vitalSignsTool: CalculatorDefinition = {
         label: "Solunum S.",
         valueText: `${res.group.rrMin}–${res.group.rrMax}`,
         unit: "soluk/dk",
-        sublabel: "Solunum sayısı (PALS 2025)",
+        sublabel:
+          res.group.id === "neonate"
+            ? "Solunum sayısı (NRP/WHO 30–60; PALS kart 30–53)"
+            : "Solunum sayısı (PALS 2025)",
       },
       {
         id: "bloodPressure",
         label: "Kan Basıncı",
-        valueText: res.bpP95 ? `< ${res.hypotensionSbp} / ${bpHighText}` : `SKB < ${res.hypotensionSbp}`,
+        valueText: res.bpP95
+          ? res.isAdolescentBpRule
+            ? `Hipo < ${res.hypotensionSbp} · HT ≥ 130/80`
+            : `Hipo < ${res.hypotensionSbp} · P95 ${bpHighText}`
+          : `SKB < ${res.hypotensionSbp}`,
         unit: "mmHg",
         sublabel: res.bpP95
-          ? `Hipotansiyon SKB / P95* (${res.bpP95.tableAge}y, P50 boy)`
+          ? res.isAdolescentBpRule
+            ? `≥13 yaş sabit Evre 1 HT (P50 boy P95: ${res.bpP95.sbp95}/${res.bpP95.dbp95})`
+            : `Hipotansiyon SKB · P95* (${res.bpP95.tableAge}y, P50 boy)`
           : "Hipotansiyon SKB (<1 yaş P95 yok)",
       },
     ];
@@ -338,25 +353,35 @@ export const vitalSignsTool: CalculatorDefinition = {
         resultText: `SKB < ${res.hypotensionSbp} mmHg`,
       },
       {
-        label: "Adım 4 — KB 95. Persentil Üst Sınırı (NEF-03 / AAP 2017)",
+        label: `Adım 4 — KB Üst Sınırı (${CALCULATOR_CODES.pediatric_bp} / AAP 2017)`,
         expression: res.bpP95
-          ? `${sexLabel}, yuvarlanmış ${res.bpP95.tableAge} yaş satırı, medyan (P50) boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm`
+          ? res.isAdolescentBpRule
+            ? `≥13 yaş sabit Evre 1 HT 130/80 mmHg (bilgi amaçlı ${sexLabel}, ${res.bpP95.tableAge} yaş medyan boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm P95: ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg)`
+            : `${sexLabel}, yuvarlanmış ${res.bpP95.tableAge} yaş satırı, medyan (P50) boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm`
           : "< 1 yaş — AAP 2017 tabloları kapsam dışı",
-        resultText: res.bpP95 ? `${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg` : "—",
+        resultText: res.bpP95
+          ? res.isAdolescentBpRule
+            ? "130/80 mmHg (sabit)"
+            : `${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg`
+          : "—",
       },
     ];
 
     const interpretation = {
       title: "*Kan basıncı üst sınırı ve kullanım notu",
       text: res.bpP95
-        ? `*KB için 95. persentil sınırını ifade eder. KB medyan (50. persentil, ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm) boy persentili için hesaplanmıştır. Evre 1–2 HT değerleri ve boya göre sınıflama için NEF-03 aracını kullanınız.`
-        : "*KB üst sınırı (95. persentil) AAP 2017 tablolarında 1–17 yaş için tanımlı olduğundan 1 yaş altında '—' gösterilir. Evre 1–2 HT değerlendirmesi için 1 yaş ve üstünde NEF-03 aracını kullanınız.",
+        ? res.isAdolescentBpRule
+          ? `*≥13 yaşta AAP 2017 sabit Evre 1 HT eşiği 130/80 mmHg'dir (medyan boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm için P95: ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg). Detaylı Evre 1–2 HT değerlendirmesi için ${CALCULATOR_CODES.pediatric_bp} aracını kullanınız.`
+          : `*KB için 95. persentil sınırını ifade eder. KB medyan (50. persentil, ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm) boy persentili için hesaplanmıştır. Evre 1–2 HT değerleri ve boya göre sınıflama için ${CALCULATOR_CODES.pediatric_bp} aracını kullanınız.`
+        : `*KB üst sınırı (95. persentil) AAP 2017 tablolarında 1–<18 yaş için tanımlı olduğundan 1 yaş altında '—' gösterilir. Evre 1–2 HT değerlendirmesi için 1 yaş ve üstünde ${CALCULATOR_CODES.pediatric_bp} aracını kullanınız.`,
       tone: "info" as const,
     };
 
     const summaryLine = `Vital Sınırları (${sexLabel}, ${ageDisplay}, ${res.group.label}): Nabız ${res.group.hrMin}–${res.group.hrMax}/dk, SS ${res.group.rrMin}–${res.group.rrMax}/dk, Hipotansiyon SKB < ${res.hypotensionSbp} mmHg${
       res.bpP95
-        ? `, KB P95* ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg (${res.bpP95.tableAge} yaş, medyan boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm)`
+        ? res.isAdolescentBpRule
+          ? `, KB Evre 1 HT ≥ 130/80 mmHg (sabit; P95* ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg)`
+          : `, KB P95* ${res.bpP95.sbp95}/${res.bpP95.dbp95} mmHg (${res.bpP95.tableAge} yaş, medyan boy ${formatTrFixed(res.bpP95.heightP50Cm, 1)} cm)`
         : ""
     } — PALS 2025 / AAP 2017`;
 

@@ -29,6 +29,12 @@ describe("İmmünoloji veri bütünlüğü ve birincil kaynak doğrulaması", ()
       for (const entry of Object.values(g.values)) {
         if (!entry) continue;
         expect(entry.sd2Low).toBeLessThanOrEqual(entry.sd2High);
+        if (entry.sd3Low !== undefined) {
+          expect(entry.sd3Low).toBeLessThanOrEqual(entry.sd2Low);
+        }
+        if (entry.sd3High !== undefined && !entry.erratumInvalidSd3High) {
+          expect(entry.sd3High).toBeGreaterThanOrEqual(entry.sd2High);
+        }
         if (entry.sd3Low !== undefined && entry.sd3High !== undefined) {
           expect(entry.sd3Low).toBeLessThanOrEqual(entry.sd3High);
         }
@@ -42,13 +48,15 @@ describe("İmmünoloji veri bütünlüğü ve birincil kaynak doğrulaması", ()
     }
   });
 
-  it("tüm lenfosit belirteçleri kaynağının yaş grubu sayısıyla 1-1 eşleşir ve geçerli aralıklarda low <= high taşır", () => {
+  it("tüm lenfosit belirteçleri kaynağının yaş grubu sayısıyla 1-1 eşleşir ve geçerli aralıklarda low < high ile low <= med <= high taşır", () => {
     for (const m of ALL_LYMPH_MARKERS) {
       const expectedLen = LYMPH_SOURCES[m.sourceId].ageGroups.length;
       expect(m.byAge).toHaveLength(expectedLen);
       for (const rg of m.byAge) {
         if (!rg.erratumInvalidRange) {
-          expect(rg.low).toBeLessThanOrEqual(rg.high);
+          expect(rg.low).toBeLessThan(rg.high);
+          expect(rg.med).toBeGreaterThanOrEqual(rg.low);
+          expect(rg.med).toBeLessThanOrEqual(rg.high);
         }
       }
     }
@@ -113,6 +121,26 @@ describe("İMM-01 — İmmünoglobulinler & IgG Alt Grupları", () => {
     expect(res.rows[0].status).toBe("severe_low");
     expect(res.rows[1].status).toBe("normal");
 
+    // Tezcan 1996 15–16 yaş IgG (+3 SD 2165 < +2 SD 2197 basım tutarsızlığı): 2180 normal, 2250 yüksek (severe_high değil)
+    const tez15 = evaluateImmunoglobulins({
+      sourceId: "tezcan_1996",
+      rangeBasis: "min_max",
+      totalDays: Math.round(15.5 * 365.25),
+      markerIds: ["igg"],
+      patientValues: { igg: 2180 },
+    })!;
+    expect(tez15.rows[0].status).toBe("normal");
+    expect(tez15.errataNotes.some((n) => n.includes("2.165"))).toBe(true);
+
+    const tez15High = evaluateImmunoglobulins({
+      sourceId: "tezcan_1996",
+      rangeBasis: "min_max",
+      totalDays: Math.round(15.5 * 365.25),
+      markerIds: ["igg"],
+      patientValues: { igg: 2250 },
+    })!;
+    expect(tez15High.rows[0].status).toBe("high");
+
     // Berkel 1994 kord serumu IgG1: 610–1400 mg/dL
     const cord = evaluateImmunoglobulins({
       sourceId: "berkel_1994",
@@ -145,20 +173,24 @@ describe("İMM-01 — İmmünoglobulinler & IgG Alt Grupları", () => {
       expect(Object.keys(noVal.fieldErrors)).toHaveLength(0);
     }
 
-    // g/L birim dönüşümü: 8.5 g/L = 850 mg/dL
+    // g/L birim dönüşümü: 8.5 g/L = 850 mg/dL + düşük IgG4 (< 20 mg/dL) 2 ondalık + HBYS aralığı ve mg/dL
     init.igg = { raw: "8,5", unitId: "g_l" };
+    init.igg4 = { raw: "6,25", unitId: "mg_dl" };
     const okRes = tool.validate(init);
     expect(okRes.ok).toBe(true);
     if (okRes.ok) {
       expect(okRes.canonical.igg).toBeCloseTo(850, 5);
       const out = tool.compute(okRes.canonical);
       expect(out.tables?.length).toBeGreaterThanOrEqual(2);
-      expect(out.tables![0].highlightRows).toEqual([0]);
+      expect(out.tables![0].highlightRows).toEqual([0, 6]);
       expect(out.tables![0].highlightColumns).toEqual([3]);
       expect(out.tables![1].highlightRows).toEqual([6]);
       expect(out.tables![2].highlightRows).toEqual([1]);
       expect(out.tables![1].rows.some((row) => row[0].includes("★"))).toBe(true);
       expect(out.summaryLine).toContain("850 mg/dL");
+      expect(out.summaryLine).toContain("IgG4 6,25 mg/dL");
+      expect(out.summaryLine).toContain("Min–Maks");
+      expect(out.summaryLine).toMatch(/ref .+ mg\/dL/);
     }
 
     // Tezcan < 30 gün engeli
@@ -215,6 +247,19 @@ describe("İMM-02 — Lenfosit Alt Grupları", () => {
     const emRow = res.rows.find((r) => r.marker.id === "g_cd4_em_abs")!;
     expect(emRow.status).toBe("erratum");
     expect(res.errataNotes.length).toBeGreaterThanOrEqual(1);
+
+    // Yuvarlama nedeniyle çöken 0–0 /µL (Treg) ve medyan dışarıda (Th17) satırları yanlış alarm üretmez
+    const tregRes = evaluateLymphocyteSubsets({
+      sourceId: "garcia_prat_2019",
+      panelId: "t_helper_reg",
+      unitFilter: "abs",
+      totalDays: Math.round(10 * 365.25),
+      patientValues: { g_treg_abs: 20, g_th17_abs: 70, g_th2_abs: 100 },
+    })!;
+    expect(tregRes.rows.find((r) => r.marker.id === "g_treg_abs")?.status).toBe("erratum");
+    expect(tregRes.rows.find((r) => r.marker.id === "g_th17_abs")?.status).toBe("erratum");
+    expect(tregRes.rows.find((r) => r.marker.id === "g_th2_abs")?.status).toBe("erratum");
+    expect(tregRes.abnormalCount).toBe(0);
   });
 
   it("SCID (CD3+ < 300/µL), DNT yüksekliği ve ×10⁹/L → /µL dönüşümünü doğru işler", () => {

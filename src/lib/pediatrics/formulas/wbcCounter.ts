@@ -1,5 +1,5 @@
 /**
- * Periferik Yayma / Lökosit Formül Sayacı (WBC Counter — GEN-07) saf hesaplama motoru.
+ * Periferik Yayma / Lökosit Formül Sayacı (WBC Counter — GEN-05) saf hesaplama motoru.
  *
  * Kilitlenen klinik ve matematiksel ilkeler:
  * - Varsayılan mod: `excluded` (Pediatrik hematoloji standardı / CLSI H20-A2: nRBC 100 WBC

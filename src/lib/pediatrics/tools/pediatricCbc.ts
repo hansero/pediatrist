@@ -1,3 +1,4 @@
+import { CALCULATOR_CODES } from "@shared/constants";
 import { CBC_GROUPS, type CbcGroupId, type CbcParamId } from "../data/caliperCbc2020";
 import { evaluatePediatricCbc, type CbcAnemiaType, type CbcParamEvaluation } from "../formulas/cbc";
 import { calculateCalendarAge, resolveDirectAge, type CalendarAge, type PediatricSex } from "../formulas/vitalSigns";
@@ -37,9 +38,21 @@ const CELL_COUNT_UNITS: UnitOption[] = [
   { id: "per_ul", label: "/µL", toCanonical: (v) => v / 1000, fromCanonical: (v) => v * 1000 },
 ];
 
-const RBC_GROUP: InputFieldGroup = { id: "cbc_rbc", label: "Eritrosit (isteğe bağlı)", columns: 2 };
-const PLT_GROUP: InputFieldGroup = { id: "cbc_plt", label: "Trombosit (isteğe bağlı)", columns: 2 };
-const WBC_GROUP: InputFieldGroup = { id: "cbc_wbc", label: "Lökosit ve Formül (isteğe bağlı)", columns: 2 };
+const CORE_CBC_GROUP: InputFieldGroup = { id: "cbc_core", label: "Temel Hemogram (isteğe bağlı)", columns: 2 };
+const RBC_INDICES_GROUP: InputFieldGroup = {
+  id: "cbc_indices",
+  label: "Eritrosit ve Trombosit İndeksleri (isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
+const WBC_DIFF_GROUP: InputFieldGroup = {
+  id: "cbc_wbc_diff",
+  label: "Lökosit Formülü (isteğe bağlı)",
+  columns: 2,
+  collapsible: true,
+  defaultCollapsed: true,
+};
 
 const CBC_PARAM_IDS: readonly CbcParamId[] = [
   "rbc",
@@ -118,7 +131,7 @@ const inputs: InputFieldDef[] = [
     hint: "Varsayılan bugündür; doğum tarihinden önce olamaz.",
     visibleWhen: (raw) => raw.ageMode?.raw === "dates",
   },
-  // Eritrosit (8)
+  // Temel Hemogram (Hb, WBC, PLT — açık)
   {
     kind: "number",
     id: "hb",
@@ -130,8 +143,35 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "g_dl",
     hardMin: 0,
     hardMax: 30,
-    group: RBC_GROUP,
+    group: CORE_CBC_GROUP,
   },
+  {
+    kind: "number",
+    id: "wbc",
+    label: "Lökosit (WBC)",
+    required: false,
+    placeholder: "ör. 7,2",
+    canonicalUnit: "10⁹/L",
+    units: CELL_COUNT_UNITS,
+    defaultUnitId: "e9_l",
+    hardMin: 0,
+    hardMax: 5000,
+    group: CORE_CBC_GROUP,
+  },
+  {
+    kind: "number",
+    id: "plt",
+    label: "Trombosit (PLT)",
+    required: false,
+    placeholder: "ör. 280",
+    canonicalUnit: "10⁹/L",
+    units: CELL_COUNT_UNITS,
+    defaultUnitId: "e9_l",
+    hardMin: 0,
+    hardMax: 5000,
+    group: CORE_CBC_GROUP,
+  },
+  // Eritrosit ve Trombosit İndeksleri (8 — katlanır)
   {
     kind: "number",
     id: "hct",
@@ -143,7 +183,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "pct",
     hardMin: 0,
     hardMax: 90,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -154,7 +194,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "10¹²/L",
     hardMin: 0,
     hardMax: 15,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -165,7 +205,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "fL",
     hardMin: 0,
     hardMax: 200,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -176,7 +216,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "pg",
     hardMin: 0,
     hardMax: 100,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -189,7 +229,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "g_dl",
     hardMin: 0,
     hardMax: 60,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -200,7 +240,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: RBC_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -211,21 +251,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "fL",
     hardMin: 0,
     hardMax: 150,
-    group: RBC_GROUP,
-  },
-  // Trombosit (2)
-  {
-    kind: "number",
-    id: "plt",
-    label: "Trombosit (PLT)",
-    required: false,
-    placeholder: "ör. 280",
-    canonicalUnit: "10⁹/L",
-    units: CELL_COUNT_UNITS,
-    defaultUnitId: "e9_l",
-    hardMin: 0,
-    hardMax: 5000,
-    group: PLT_GROUP,
+    group: RBC_INDICES_GROUP,
   },
   {
     kind: "number",
@@ -236,22 +262,9 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "fL",
     hardMin: 0,
     hardMax: 40,
-    group: PLT_GROUP,
+    group: RBC_INDICES_GROUP,
   },
-  // Lökosit ve Formül (11)
-  {
-    kind: "number",
-    id: "wbc",
-    label: "Lökosit (WBC)",
-    required: false,
-    placeholder: "ör. 7,2",
-    canonicalUnit: "10⁹/L",
-    units: CELL_COUNT_UNITS,
-    defaultUnitId: "e9_l",
-    hardMin: 0,
-    hardMax: 5000,
-    group: WBC_GROUP,
-  },
+  // Lökosit Formülü (10 — katlanır)
   {
     kind: "number",
     id: "neutAbs",
@@ -263,7 +276,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "e9_l",
     hardMin: 0,
     hardMax: 5000,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -274,7 +287,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -287,7 +300,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "e9_l",
     hardMin: 0,
     hardMax: 5000,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -298,7 +311,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -311,7 +324,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "e9_l",
     hardMin: 0,
     hardMax: 1000,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -322,7 +335,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -335,7 +348,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "e9_l",
     hardMin: 0,
     hardMax: 500,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -346,7 +359,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -359,7 +372,7 @@ const inputs: InputFieldDef[] = [
     defaultUnitId: "e9_l",
     hardMin: 0,
     hardMax: 200,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
   {
     kind: "number",
@@ -370,7 +383,7 @@ const inputs: InputFieldDef[] = [
     canonicalUnit: "%",
     hardMin: 0,
     hardMax: 100,
-    group: WBC_GROUP,
+    group: WBC_DIFF_GROUP,
   },
 ];
 
@@ -408,7 +421,7 @@ function anemiaTypeLabel(type: CbcAnemiaType): string {
 
 export const pediatricCbcTool: CalculatorDefinition = {
   id: "pediatric_cbc",
-  code: "GEN-05",
+  code: CALCULATOR_CODES.pediatric_cbc,
   title: "Tam Kan Sayımı (CBC) Sınırları (CALIPER 2020)",
   shortTitle: "Tam Kan Sayımı (CBC)",
   category: "anthropometry",
@@ -449,11 +462,11 @@ export const pediatricCbcTool: CalculatorDefinition = {
     "CALIPER Hematology Reference Standards (I) — Beckman Coulter DxH 900 (n = 566, 0–<21 yaş, CLSI EP28-A3c) parametre bazlı bağımsız yaş ve cinsiyet kırılımlarını kullanır.",
     "SI → rutin Türkiye HBYS birim dönüşümleri: Hb (g/L ÷ 10 = g/dL), Hct (L/L × 100 = %), MCHC (g/L ÷ 10 = g/dL); WBC, PLT ve mutlak formül (10⁹/L = 10³/µL).",
     "Cinsiyet ayrımı bulunan 5 parametre: RBC (1–<14 ve 14–<21 yaş), Hb ve Hct (14–<21 yaş), Nötrofil % ve Monosit % (15–<21 yaş).",
-    "Kapsam: Standart 21 IVD parametre (Eritrosit 8, Trombosit 2, Lökosit/Formül 11). Retikülosit parametreleri GEN-06 kapsamındadır; RUO araştırma kanalları ve NRBC dahil edilmemiştir.",
+    `Kapsam: Standart 21 IVD parametre (Eritrosit 8, Trombosit 2, Lökosit/Formül 11). Retikülosit parametreleri ${CALCULATOR_CODES.pediatric_reticulocyte} kapsamındadır; RUO araştırma kanalları ve NRBC dahil edilmemiştir.`,
   ],
   validityAndLimits: [
     "CALIPER 2020 ilk yılı tek havuzda (0–<1 yaş, n = 46–48) birleştirir. Yenidoğan (< 28 gün) ve ilk 6 ayda Hb, Hct, MCV ve WBC hızla değiştiğinden yaşa/güne özgü yenidoğan ve erken süt çocuğu sınırları esas alınmalıdır.",
-    "6 ay–<6 yaş grubunda CALIPER Hb alt sınırı (9,3–11,4 g/dL) demir eksikliği tarama eşiğinin (< 11,0 g/dL; AAP/WHO) altındadır; tarama amacıyla 11,0 g/dL eşiği ayrıca değerlendirilmelidir.",
+    "6 ay–<6 yaş grubunda CALIPER Hb alt sınırı (9,3–11,4 g/dL) demir eksikliği tarama eşiklerinden farklılık gösterebilir: WHO (2024) anemi eşiği 6–23 ay için < 10,5 g/dL, 24–59 ay için < 11,0 g/dL'dir; AAP (2010) taramada genel < 11,0 g/dL sınırını kullanır.",
     "Veriler çok-etnikli Kanada kohortu ve Beckman Coulter DxH 900 cihazına aittir; CLSI EP28-A3c gereği yerel laboratuvar cihaz referansları ile doğrulanarak yorumlanmalıdır.",
     "Lenfosit % (2–<4 yaş) alt grubunda örneklem sayısı n = 36 (< 40) olduğundan non-parametrik yerine gözlenen min–maks aralığı kullanılmıştır (tabloda * ile işaretlidir).",
     "Otomatik CBC sonuçları EDTA trombosit kümelenmesi (psödotrombositopeni), soğuk aglütinin, hemoliz, lipemi, hiperglisemi veya saklama süresi > 24 sa nedeniyle yalancı değişebilir; klinik uyumsuz sonuçlarda periferik yayma ve tekrar örnek önerilir.",
@@ -472,6 +485,14 @@ export const pediatricCbcTool: CalculatorDefinition = {
       citation:
         "Clinical and Laboratory Standards Institute (CLSI). (2008). Defining, establishing, and verifying reference intervals in the clinical laboratory; approved guideline—third edition (CLSI document EP28-A3c). Wayne, PA: CLSI.",
       year: 2008,
+    },
+    {
+      citation:
+        "World Health Organization. (2024). Guideline on haemoglobin cutoffs to define anaemia in individuals and populations. Geneva: World Health Organization.",
+      year: 2024,
+      url: "https://www.who.int/publications/i/item/9789240088542",
+      urlLabel: "WHO 2024 Anemi Kılavuzu",
+      accessedDate: "29.12.2026",
     },
     {
       citation:
@@ -763,11 +784,21 @@ export const pediatricCbcTool: CalculatorDefinition = {
       });
     }
     if (flags.ironScreeningGap) {
+      const hbVal = hbEval.value!;
+      const isWho2024Borderline = res.isWho2024InfantBand && hbVal >= 10.5 - BOUND_EPSILON;
       warnings.push({
         id: "cbc_iron_screening_gap",
         severity: "info",
-        title: "Demir eksikliği tarama eşiği notu (Hb < 11,0 g/dL)",
-        message: `Hb ${formatTrFixed(hbEval.value!, 1)} g/dL değeri CALIPER ${hbEval.partition.ageLabel} aralığı (${formatRange(hbEval)} g/dL) içinde kalsa da, 6 ay–<6 yaşta demir eksikliği taraması için AAP/WHO yaygın olarak Hb < 11,0 g/dL eşiğini kullanır.`,
+        title: res.isWho2024InfantBand
+          ? isWho2024Borderline
+            ? "Anemi eşiği farkı notu (WHO 2024: < 10,5 vs AAP 2010: < 11,0 g/dL)"
+            : "Demir eksikliği / anemi tarama eşiği notu (WHO 2024 < 10,5 g/dL)"
+          : "Demir eksikliği tarama eşiği notu (WHO 2024 / AAP: Hb < 11,0 g/dL)",
+        message: res.isWho2024InfantBand
+          ? isWho2024Borderline
+            ? `Hb ${formatTrFixed(hbVal, 1)} g/dL değeri CALIPER ${hbEval.partition.ageLabel} (${formatRange(hbEval)} g/dL) ve WHO 2024 6–23 ay eşiği (≥ 10,5 g/dL) içinde kalsa da, AAP (2010) demir eksikliği taraması için < 11,0 g/dL sınırını kullanır.`
+            : `Hb ${formatTrFixed(hbVal, 1)} g/dL değeri CALIPER ${hbEval.partition.ageLabel} aralığı (${formatRange(hbEval)} g/dL) içinde kalsa da, WHO 2024 6–23 ay anemi eşiğinin (< 10,5 g/dL) ve AAP tarama sınırının (< 11,0 g/dL) altındadır.`
+          : `Hb ${formatTrFixed(hbVal, 1)} g/dL değeri CALIPER ${hbEval.partition.ageLabel} aralığı (${formatRange(hbEval)} g/dL) içinde kalsa da, 24–59 ay (WHO 2024) ve AAP demir eksikliği taraması için Hb < 11,0 g/dL eşiği kullanılır.`,
       });
     }
     if (flags.diffPctSumMismatch && flags.diffPctSum !== null) {
@@ -837,7 +868,7 @@ export const pediatricCbcTool: CalculatorDefinition = {
         ? `Girilen ${res.enteredCount} parametreden ${res.abnormalCount} tanesi referans aralığı dışındadır.`
         : "Hasta değerleri girildiğinde otomatik Düşük/Normal/Yüksek sınıflaması ve çoklu seri uyarıları üretilir.",
       hasMinMaxRow ? "* Lenfosit % (2–<4 yaş) alt grubunda n = 36 olduğundan min–maks aralığı gösterilmiştir." : "",
-      "Yerel laboratuvar cihaz referansları ile birlikte değerlendirin. Retikülosit parametreleri GEN-06 kapsamındadır.",
+      `Yerel laboratuvar cihaz referansları ile birlikte değerlendirin. Retikülosit parametreleri ${CALCULATOR_CODES.pediatric_reticulocyte} kapsamındadır.`,
     ]
       .filter(Boolean)
       .join(" ");

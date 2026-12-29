@@ -54,6 +54,9 @@ interface EditableImportRow {
 
 type ImportSourceKind = "text_paste" | "pdf_text" | "cloud_vision";
 
+/** Aktarım sonrası unutulan hasta verisi için otomatik bellek temizleme süresi (12 dk). */
+const QUICK_IMPORT_AUTO_CLEAR_MS = 12 * 60 * 1000;
+
 function toEditableRows(candidates: readonly ParsedCbcCandidate[]): EditableImportRow[] {
   return candidates.map((c) => ({
     paramId: c.paramId,
@@ -111,7 +114,7 @@ function CameraIcon() {
 }
 
 /**
- * GEN-05 Tam Kan Sayımı (CBC) Hızlı Aktar sekmesi:
+ * GEN-03 Tam Kan Sayımı (CBC) Hızlı Aktar sekmesi:
  * - Metin yapıştırma (HBYS / e-Nabız) ve metin katmanlı PDF %100 yerel tarayıcı belleğinde ayrıştırılır.
  * - Ekran görüntüsü ve taranmış PDF için (Seçenek C, `config/security.enableCloudCbcImport` açıkken)
  *   zorunlu kırpma + karartma + EXIF temizleme + hekim teyidi sonrası `europe-west1` Vertex AI üzerinden
@@ -139,12 +142,32 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
   const [dragActive, setDragActive] = useState(false);
 
   const [pendingCrop, setPendingCrop] = useState<{ url: string; fileName: string } | null>(null);
+  const [lastAppliedCount, setLastAppliedCount] = useState<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (pendingCrop?.url) URL.revokeObjectURL(pendingCrop.url);
     };
   }, [pendingCrop]);
+
+  useEffect(() => {
+    if (lastAppliedCount === null) return;
+    const timer = window.setTimeout(() => {
+      setPendingCrop((prev) => {
+        if (prev?.url) URL.revokeObjectURL(prev.url);
+        return null;
+      });
+      setRawText("");
+      setRows([]);
+      setHasParsed(false);
+      setUnmatchedCount(0);
+      setSourceKind(null);
+      setExtractError(null);
+      setStatusNote(null);
+      setLastAppliedCount(null);
+    }, QUICK_IMPORT_AUTO_CLEAR_MS);
+    return () => window.clearTimeout(timer);
+  }, [lastAppliedCount]);
 
   function clearPendingCrop() {
     setPendingCrop((prev) => {
@@ -301,6 +324,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
     setSourceKind(null);
     setExtractError(null);
     setStatusNote(null);
+    setLastAppliedCount(null);
   }
 
   function updateRow(paramId: CbcParamId, patch: Partial<EditableImportRow>) {
@@ -332,167 +356,199 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
       raw: row.rawValue.trim(),
       ...(row.unitId ? { unitId: row.unitId } : {}),
     }));
+    setLastAppliedCount(entries.length);
     onApply({ entries });
   }
 
-  return (
-    <div className="calc-import-stack" onPaste={handlePanelPaste}>
-      <Alert tone="info" title="Gizlilik ve doğrulama güvencesi">
-        Yapıştırılan metinler ve metin katmanlı PDF&apos;ler yalnızca tarayıcınızda (RAM) işlenir.
-        {cloudCbcImportEnabled
-          ? " Görsel okuma yalnızca zorunlu kırpma, EXIF temizleme ve kimliksizleştirme teyidi sonrası europe-west1 sunucusunda anlık işlenir ve 0 bayt depolamayla silinir."
-          : " Bulut görsel okuma kurumsal KVKK onayı sonrası etkinleştirilmek üzere varsayılan olarak kapalıdır."}{" "}
-        Yaş ve cinsiyet bilgileri güvenlik gereği otomatik okunmaz; <strong>Hesapla</strong> sekmesinden manuel girilir.
-      </Alert>
+  const imageOrPdfCard = (
+    <section className="surface-card calc-import-card" aria-label="Ekran görüntüsü veya PDF ile aktarım">
+      <div className="calc-import-card-head">
+        <h3>{cloudCbcImportEnabled ? "1. Ekran görüntüsü, kamera veya PDF" : "2. Metin katmanlı PDF / Görsel"}</h3>
+        <p className="ui-field-hint">
+          {cloudCbcImportEnabled
+            ? "Hemogram görselini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
+            : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
+        </p>
+      </div>
 
-      <div className="calc-import-sources">
-        {/* Kaynak 1: Görsel (Seçenek C — zorunlu kırpma/karartma) veya PDF */}
-        <section className="surface-card calc-import-card" aria-label="Ekran görüntüsü veya PDF ile aktarım">
-          <div className="calc-import-card-head">
-            <h3>1. Ekran görüntüsü, kamera veya PDF</h3>
-            <p className="field-hint">
-              {cloudCbcImportEnabled
-                ? "Hemogram görselini veya PDF'i yükleyin, telefon kamerasıyla çekin ya da Ctrl+V ile yapıştırın; göndermeden önce döndürme ve kırpma ekranı açılır."
-                : "Metin katmanlı e-Nabız / HBYS PDF dosyalarını yerel olarak okuyabilirsiniz."}
-            </p>
-          </div>
+      {!cloudCbcImportEnabled && (
+        <Alert tone="info" title="Bulut görsel okuma şu an kapalı">
+          Ekran görüntüsü ve taranmış PDF okuma (<code>europe-west1</code>) kurumsal KVKK onayı sonrası{" "}
+          <code>config/security</code> üzerinden etkinleştirilir. Bu arada metin katmanlı PDF veya metin yapıştırma
+          alanını kullanabilirsiniz.
+        </Alert>
+      )}
 
-          {!cloudCbcImportEnabled && (
-            <Alert tone="info" title="Bulut görsel okuma şu an kapalı">
-              Ekran görüntüsü ve taranmış PDF okuma (<code>europe-west1</code>) kurumsal KVKK onayı sonrası{" "}
-              <code>config/security</code> üzerinden etkinleştirilir. Bu arada metin katmanlı PDF veya sağdaki metin
-              yapıştırma alanını kullanabilirsiniz.
-            </Alert>
-          )}
-
-          {pendingCrop ? (
-            <CbcImageCropper
-              imageUrl={pendingCrop.url}
-              fileName={pendingCrop.fileName}
-              submitting={busy}
-              onConfirmRead={handleCloudRead}
-              onCancel={clearPendingCrop}
-            />
-          ) : (
-            <div
-              className={`calc-import-dropzone${dragActive ? " is-dragging" : ""}`}
-              onDragOver={(e) => {
-                e.preventDefault();
-                if (!dragActive) setDragActive(true);
-              }}
-              onDragLeave={() => setDragActive(false)}
-              onDrop={handleDrop}
-            >
-              <input
-                ref={fileInputRef}
-                id={fileInputId}
-                type="file"
-                accept={
-                  cloudCbcImportEnabled
-                    ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
-                    : "application/pdf"
-                }
-                className="sr-only"
-                onChange={handleFileChange}
-                disabled={busy}
-              />
-              {cloudCbcImportEnabled && (
-                <input
-                  ref={cameraInputRef}
-                  id={cameraInputId}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr-only"
-                  aria-label="Kamera ile hemogram fotoğrafı çek"
-                  onChange={handleFileChange}
-                  disabled={busy}
-                />
-              )}
-              <p className="calc-import-drop-title">
-                {cloudCbcImportEnabled
-                  ? "PNG, JPG, WebP veya PDF dosyasını bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
-                  : "Metin katmanlı PDF dosyasını buraya bırakın"}
-              </p>
-              <div className="calc-import-drop-actions">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  loading={busy}
-                  disabled={busy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {cloudCbcImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
-                </Button>
-                {cloudCbcImportEnabled && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    loading={busy}
-                    disabled={busy}
-                    onClick={() => cameraInputRef.current?.click()}
-                  >
-                    <CameraIcon />
-                    Kamera ile çek
-                  </Button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {statusNote && (
-            <p className="field-hint" role="status" aria-live="polite">
-              {statusNote}
-            </p>
-          )}
-        </section>
-
-        {/* Kaynak 2: HBYS / e-Nabız Metin Yapıştır */}
-        <section className="surface-card calc-import-card" aria-label="Metin yapıştırarak ayrıştırma">
-          <div className="calc-import-card-head">
-            <h3>2. Metin yapıştır (HBYS / e-Nabız)</h3>
-            <p className="field-hint">
-              Laboratuvar tablosundan kopyaladığınız satırları yapıştırın; %100 yerel olarak ayrıştırılır ve referans
-              aralıkları ayıklanır.
-            </p>
-          </div>
-
-          <label htmlFor={textareaId} className="sr-only">
-            Tam kan sayımı metin çıktısı
-          </label>
-          <textarea
-            id={textareaId}
-            className="form-input calc-import-textarea"
-            rows={7}
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-            placeholder={`Örnek:\nHemoglobin (HGB)\t12,4\tg/dL\t11,5-14,5\nMCV\t82,1\tfL\t77,4-89,9\nWBC\t7,2\t10^3/uL\t4,2-10,2\nPLT\t280\t10^3/uL\t212-480\nNötrofil #\t3,8\t10^3/uL\nNötrofil %\t52,4\t%`}
+      {pendingCrop ? (
+        <CbcImageCropper
+          imageUrl={pendingCrop.url}
+          fileName={pendingCrop.fileName}
+          submitting={busy}
+          onConfirmRead={handleCloudRead}
+          onCancel={clearPendingCrop}
+        />
+      ) : (
+        <div
+          className={`calc-import-dropzone${dragActive ? " is-dragging" : ""}`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!dragActive) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+        >
+          <input
+            ref={fileInputRef}
+            id={fileInputId}
+            type="file"
+            accept={
+              cloudCbcImportEnabled
+                ? "image/png,image/jpeg,image/webp,image/bmp,image/heic,image/heif,application/pdf"
+                : "application/pdf"
+            }
+            className="sr-only"
+            onChange={handleFileChange}
             disabled={busy}
           />
-
-          <div className="calc-import-text-actions">
+          {cloudCbcImportEnabled && (
+            <input
+              ref={cameraInputRef}
+              id={cameraInputId}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              aria-label="Kamera ile hemogram fotoğrafı çek"
+              onChange={handleFileChange}
+              disabled={busy}
+            />
+          )}
+          <p className="calc-import-drop-title">
+            {cloudCbcImportEnabled
+              ? "PNG, JPG, WebP veya PDF dosyasını bırakın, Ctrl+V ile yapıştırın ya da kamerayla çekin"
+              : "Metin katmanlı PDF dosyasını buraya bırakın"}
+          </p>
+          <div className="calc-import-drop-actions">
             <Button
               type="button"
               size="sm"
-              variant="primary"
-              disabled={busy || rawText.trim().length === 0}
-              onClick={() => runTextParse(rawText, "text_paste")}
+              variant="secondary"
+              loading={busy}
+              disabled={busy}
+              onClick={() => fileInputRef.current?.click()}
             >
-              Metni ayrıştır
+              {cloudCbcImportEnabled ? "Dosya seç (Görsel / PDF)" : "PDF seç"}
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy || (rawText.length === 0 && rows.length === 0 && !pendingCrop)}
-              onClick={handleResetAll}
-            >
-              Temizle
-            </Button>
+            {cloudCbcImportEnabled && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                loading={busy}
+                disabled={busy}
+                onClick={() => cameraInputRef.current?.click()}
+              >
+                <CameraIcon />
+                Kamera ile çek
+              </Button>
+            )}
           </div>
-        </section>
+        </div>
+      )}
+
+      {statusNote && (
+        <p className="ui-field-hint" role="status" aria-live="polite">
+          {statusNote}
+        </p>
+      )}
+    </section>
+  );
+
+  const textPasteCard = (
+    <section className="surface-card calc-import-card" aria-label="Metin yapıştırarak ayrıştırma">
+      <div className="calc-import-card-head">
+        <h3>{cloudCbcImportEnabled ? "2. Metin yapıştır (HBYS / e-Nabız)" : "1. Metin yapıştır (HBYS / e-Nabız)"}</h3>
+        <p className="ui-field-hint">
+          Laboratuvar tablosundan kopyaladığınız satırları yapıştırın; %100 yerel olarak ayrıştırılır ve referans
+          aralıkları ayıklanır.
+        </p>
+      </div>
+
+      <label htmlFor={textareaId} className="sr-only">
+        Tam kan sayımı metin çıktısı
+      </label>
+      <textarea
+        id={textareaId}
+        className="form-textarea calc-import-textarea"
+        rows={7}
+        value={rawText}
+        onChange={(e) => setRawText(e.target.value)}
+        placeholder={`Örnek:\nHemoglobin (HGB)\t12,4\tg/dL\t11,5-14,5\nMCV\t82,1\tfL\t77,4-89,9\nWBC\t7,2\t10^3/uL\t4,2-10,2\nPLT\t280\t10^3/uL\t212-480\nNötrofil #\t3,8\t10^3/uL\nNötrofil %\t52,4\t%`}
+        disabled={busy}
+      />
+
+      <div className="calc-import-text-actions">
+        <Button
+          type="button"
+          size="sm"
+          variant="primary"
+          disabled={busy || rawText.trim().length === 0}
+          onClick={() => runTextParse(rawText, "text_paste")}
+        >
+          Metni ayrıştır
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy || (rawText.length === 0 && rows.length === 0 && !pendingCrop)}
+          onClick={handleResetAll}
+        >
+          Temizle
+        </Button>
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="calc-import-stack" onPaste={handlePanelPaste}>
+      <div className="calc-import-privacy-bar">
+        <span>
+          Veriler yalnızca tarayıcı belleğinde (RAM) işlenir; yaş ve cinsiyet <strong>Hesapla</strong> sekmesinden
+          girilir.
+        </span>
+        <details className="calc-import-privacy-details">
+          <summary>Teknik KVKK detayı</summary>
+          <p className="ui-field-hint">
+            Yapıştırılan metinler ve metin katmanlı PDF&apos;ler buluta çıkmaz.
+            {cloudCbcImportEnabled
+              ? " Görsel okuma yalnızca zorunlu kırpma, EXIF temizleme ve kimliksizleştirme teyidi sonrası europe-west1 sunucusunda anlık işlenir ve 0 bayt depolamayla silinir."
+              : " Bulut görsel okuma kurumsal KVKK onayı sonrası etkinleştirilmek üzere varsayılan olarak kapalıdır."}
+          </p>
+        </details>
+      </div>
+
+      {lastAppliedCount !== null && (
+        <div className="calc-import-applied-bar" role="status">
+          <span>✓ {lastAppliedCount} parametre Hesapla sekmesine aktarıldı.</span>
+          <Button type="button" size="sm" variant="secondary" onClick={handleResetAll}>
+            Yeni hasta için temizle
+          </Button>
+        </div>
+      )}
+
+      <div className="calc-import-sources">
+        {cloudCbcImportEnabled ? (
+          <>
+            {imageOrPdfCard}
+            {textPasteCard}
+          </>
+        ) : (
+          <>
+            {textPasteCard}
+            {imageOrPdfCard}
+          </>
+        )}
       </div>
 
       {extractError && (
@@ -517,7 +573,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                 <h3 id={tableCaptionId}>Onay ve Birim Doğrulama Tablosu</h3>
                 {sourceKind && <StatusChip tone="info">{sourceBadgeLabel(sourceKind)}</StatusChip>}
               </div>
-              <p className="field-hint">
+              <p className="ui-field-hint">
                 {rows.length} / 21 parametre algılandı · {selectedRows.length} tanesi aktarım için seçili.
                 {unmatchedCount > 0 ? ` (${unmatchedCount} ilgisiz satır dışarıda bırakıldı.)` : ""}
               </p>
@@ -580,7 +636,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                       <th scope="row" className="calc-import-param-cell">
                         <span>{meta.label}</span>
                         {row.occurrenceCount > 1 && (
-                          <span className="field-hint">Metinde {row.occurrenceCount} kez geçti</span>
+                          <span className="ui-field-hint">Metinde {row.occurrenceCount} kez geçti</span>
                         )}
                       </th>
                       <td data-label="Değer">
@@ -604,7 +660,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                       <td data-label="Birim">
                         {meta.units ? (
                           <select
-                            className="form-input calc-import-unit-select"
+                            className="form-select calc-import-unit-select"
                             value={row.unitId ?? meta.defaultUnitId}
                             aria-label={`${meta.label} birimi`}
                             onChange={(e) => updateRow(row.paramId, { unitId: e.target.value, unitInferred: false })}
@@ -623,7 +679,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
                         {rowInvalid ? (
                           <StatusChip tone="critical">Hatalı değer</StatusChip>
                         ) : !row.selected ? (
-                          <span className="field-hint">Aktarılmayacak</span>
+                          <span className="ui-field-hint">Aktarılmayacak</span>
                         ) : row.editedByUser ? (
                           <StatusChip tone="info">Düzenlendi</StatusChip>
                         ) : row.unitInferred ? (
@@ -642,7 +698,7 @@ export function CbcQuickImportPanel({ cloudCbcImportEnabled, onApply }: CbcQuick
           </div>
 
           <div className="calc-import-confirm-bar">
-            <p className="field-hint">
+            <p className="ui-field-hint">
               Onayladığınızda yalnızca işaretli parametreler <strong>Hesapla</strong> formuna yazılır ve sonuç ekranına
               geçilir; yaş ve cinsiyet alanları değişmez.
             </p>

@@ -154,26 +154,26 @@ describe("updateCalculatorFavorites (F16.1)", () => {
     expect(fav).toEqual({ favoriteIds: ["fluid_check"] });
   });
 
-  it("bsa_haycock ve ckid_u25_egfr kimlikleri protokol notu ve favori işlemlerinde kabul edilir", async () => {
-    expect(CALCULATOR_IDS).toContain("bsa_haycock");
-    expect(CALCULATOR_IDS).toContain("ckid_u25_egfr");
+  it("pediatric_bsa ve pediatric_egfr kimlikleri protokol notu ve favori işlemlerinde kabul edilir", async () => {
+    expect(CALCULATOR_IDS).toContain("pediatric_bsa");
+    expect(CALCULATOR_IDS).toContain("pediatric_egfr");
 
-    const savedHaycock = await updateCalculatorConfig.run(
-      callableRequest({ calculatorId: "bsa_haycock", protocolNote: "Eko Z-skoru protokolü." }, asAdmin())
+    const savedBsa = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "pediatric_bsa", protocolNote: "VYA protokolü." }, asAdmin())
     );
-    expect(savedHaycock).toEqual({ saved: true, cleared: false });
-    expect((await config("bsa_haycock"))?.protocolNote).toBe("Eko Z-skoru protokolü.");
+    expect(savedBsa).toEqual({ saved: true, cleared: false });
+    expect((await config("pediatric_bsa"))?.protocolNote).toBe("VYA protokolü.");
 
-    const savedCkid = await updateCalculatorConfig.run(
-      callableRequest({ calculatorId: "ckid_u25_egfr", protocolNote: "CKiD U25 protokolü." }, asAdmin())
+    const savedEgfr = await updateCalculatorConfig.run(
+      callableRequest({ calculatorId: "pediatric_egfr", protocolNote: "eGFR protokolü." }, asAdmin())
     );
-    expect(savedCkid).toEqual({ saved: true, cleared: false });
-    expect((await config("ckid_u25_egfr"))?.protocolNote).toBe("CKiD U25 protokolü.");
+    expect(savedEgfr).toEqual({ saved: true, cleared: false });
+    expect((await config("pediatric_egfr"))?.protocolNote).toBe("eGFR protokolü.");
 
     const fav = await updateCalculatorFavorites.run(
-      callableRequest({ favoriteIds: ["bsa_haycock", "ckid_u25_egfr"] }, asMember("r1"))
+      callableRequest({ favoriteIds: ["pediatric_bsa", "pediatric_egfr"] }, asMember("r1"))
     );
-    expect(fav).toEqual({ favoriteIds: ["bsa_haycock", "ckid_u25_egfr"] });
+    expect(fav).toEqual({ favoriteIds: ["pediatric_bsa", "pediatric_egfr"] });
   });
 
   it("pediatric_bp kimliği protokol notu ve favori işlemlerinde kabul edilir", async () => {
@@ -336,7 +336,7 @@ describe("extractCbcFromImage (Seçenek C — Vertex AI europe-west1)", () => {
   });
 });
 
-describe("extractBloodGasFromImage (GEN-08 Seçenek C)", () => {
+describe("extractBloodGasFromImage (GEN-06 Seçenek C)", () => {
   const validJpegBase64 = Buffer.concat([
     Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
     Buffer.alloc(120, 0xaa),
