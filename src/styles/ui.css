@@ -2113,7 +2113,9 @@
   stroke: var(--status-success);
   stroke-opacity: 0.55;
   stroke-width: 0.9;
-  transition: fill-opacity 0.15s ease, stroke-width 0.15s ease;
+  transition:
+    fill-opacity 0.15s ease,
+    stroke-width 0.15s ease;
 }
 
 .calc-nomogram-band.is-active {
