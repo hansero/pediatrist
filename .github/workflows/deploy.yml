@@ -1,0 +1,227 @@
+name: Deploy Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Yayınlanacak kapsam"
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - hosting
+          - functions
+          - rules
+          - full_with_rules
+      skip_verify:
+        description: "Ön doğrulamayı (lint, typecheck, unit test) atla — yalnızca acil durumlarda kullanın"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+# Aynı anda iki canlı yayın çakışmasın; süren bir deploy asla yarıda iptal edilmez.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Yayın öncesi doğrulama
+    if: ${{ !inputs.skip_verify }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - name: Yalnızca main dalından yayına izin ver
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Canlı yayın yalnızca 'main' dalından tetiklenebilir (seçili dal: ${{ github.ref_name }})."
+          exit 1
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Install (root)
+        run: npm ci
+
+      - name: Install (functions)
+        run: npm --prefix functions ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck (Next + functions)
+        run: npm run typecheck
+
+      - name: No-mock guard
+        run: npm run check:no-mock
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Build functions
+        run: npm --prefix functions run build
+
+  deploy:
+    name: Firebase canlı yayın (${{ inputs.target }})
+    needs: verify
+    if: ${{ always() && (needs.verify.result == 'success' || needs.verify.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: https://${{ vars.FIREBASE_PROJECT_ID || 'pediatrist-5d262' }}.web.app
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+      PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+    steps:
+      - name: Yalnızca main dalından yayına izin ver
+        if: ${{ github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::Canlı yayın yalnızca 'main' dalından tetiklenebilir (seçili dal: ${{ github.ref_name }})."
+          exit 1
+
+      - name: Gerekli ortam değişkeni ve gizli anahtarları doğrula
+        env:
+          WIF_PROVIDER: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          DEPLOY_SA: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+          API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+          RECAPTCHA_KEY: ${{ vars.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY }}
+          KVKK_NAME: ${{ vars.NEXT_PUBLIC_KVKK_CONTROLLER_NAME }}
+          KVKK_CONTACT: ${{ vars.NEXT_PUBLIC_KVKK_CONTACT }}
+        run: |
+          missing=()
+          [ -z "$PROJECT_ID" ] && missing+=("vars.FIREBASE_PROJECT_ID")
+          [ -z "$WIF_PROVIDER" ] && missing+=("secrets.GCP_WORKLOAD_IDENTITY_PROVIDER")
+          [ -z "$DEPLOY_SA" ] && missing+=("secrets.GCP_DEPLOY_SERVICE_ACCOUNT")
+
+          if [[ "${{ inputs.target }}" == "all" || "${{ inputs.target }}" == "hosting" || "${{ inputs.target }}" == "full_with_rules" ]]; then
+            [ -z "$API_KEY" ] && missing+=("secrets.NEXT_PUBLIC_FIREBASE_API_KEY")
+            [ -z "$AUTH_DOMAIN" ] && missing+=("vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN")
+            [ -z "$STORAGE_BUCKET" ] && missing+=("vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET")
+            [ -z "$SENDER_ID" ] && missing+=("vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID")
+            [ -z "$APP_ID" ] && missing+=("vars.NEXT_PUBLIC_FIREBASE_APP_ID")
+            [ -z "$RECAPTCHA_KEY" ] && missing+=("vars.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY")
+            [ -z "$KVKK_NAME" ] && missing+=("vars.NEXT_PUBLIC_KVKK_CONTROLLER_NAME")
+            [ -z "$KVKK_CONTACT" ] && missing+=("vars.NEXT_PUBLIC_KVKK_CONTACT")
+          fi
+
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Eksik GitHub 'production' Environment ayarları: ${missing[*]} (bkz. DEPLOY.md §8)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Google Cloud yetkilendirme (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: Install (root)
+        run: npm ci
+
+      - name: Install (functions)
+        if: ${{ inputs.target == 'all' || inputs.target == 'functions' || inputs.target == 'full_with_rules' }}
+        run: npm --prefix functions ci
+
+      - name: Functions ortam parametre dosyasını hazırla
+        if: ${{ inputs.target == 'all' || inputs.target == 'functions' || inputs.target == 'full_with_rules' }}
+        env:
+          ENFORCE_APP_CHECK: ${{ vars.ENFORCE_APP_CHECK || 'true' }}
+          AUDIT_RETENTION_DAYS: ${{ vars.AUDIT_RETENTION_DAYS || '730' }}
+          CBC_VERTEX_MODEL: ${{ vars.CBC_VERTEX_MODEL || 'gemini-3-flash-preview' }}
+          CBC_VERTEX_LOCATION: ${{ vars.CBC_VERTEX_LOCATION || 'global' }}
+        run: |
+          cat > "functions/.env.${PROJECT_ID}" <<EOF
+          ENFORCE_APP_CHECK=${ENFORCE_APP_CHECK}
+          AUDIT_RETENTION_DAYS=${AUDIT_RETENTION_DAYS}
+          CBC_VERTEX_MODEL=${CBC_VERTEX_MODEL}
+          CBC_VERTEX_LOCATION=${CBC_VERTEX_LOCATION}
+          EOF
+
+      - name: Next.js derleme ortam dosyasını hazırla (.env.production.local)
+        if: ${{ inputs.target == 'all' || inputs.target == 'hosting' || inputs.target == 'full_with_rules' }}
+        env:
+          NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: ${{ vars.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET }}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID }}
+          NEXT_PUBLIC_FIREBASE_APP_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_APP_ID }}
+          NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: ${{ vars.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID }}
+          NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY: ${{ vars.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY }}
+          NEXT_PUBLIC_KVKK_CONTROLLER_NAME: ${{ vars.NEXT_PUBLIC_KVKK_CONTROLLER_NAME }}
+          NEXT_PUBLIC_KVKK_CONTACT: ${{ vars.NEXT_PUBLIC_KVKK_CONTACT }}
+        run: |
+          cat > .env.production.local <<EOF
+          NEXT_PUBLIC_FIREBASE_API_KEY=${NEXT_PUBLIC_FIREBASE_API_KEY}
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID=${NEXT_PUBLIC_FIREBASE_PROJECT_ID}
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}
+          NEXT_PUBLIC_FIREBASE_APP_ID=${NEXT_PUBLIC_FIREBASE_APP_ID}
+          NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=${NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID}
+          NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY=${NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY}
+          NEXT_PUBLIC_USE_EMULATORS=false
+          NEXT_PUBLIC_KVKK_CONTROLLER_NAME=${NEXT_PUBLIC_KVKK_CONTROLLER_NAME}
+          NEXT_PUBLIC_KVKK_CONTACT=${NEXT_PUBLIC_KVKK_CONTACT}
+          EOF
+
+      - name: Deploy Firestore & Storage Rules + Indexes
+        if: ${{ inputs.target == 'rules' || inputs.target == 'full_with_rules' }}
+        run: node scripts/firebase.mjs deploy --only firestore:rules,firestore:indexes,storage --project "$PROJECT_ID" --non-interactive
+
+      - name: Deploy Cloud Functions
+        if: ${{ inputs.target == 'all' || inputs.target == 'functions' || inputs.target == 'full_with_rules' }}
+        run: node scripts/firebase.mjs deploy --only functions --project "$PROJECT_ID" --non-interactive
+
+      - name: Deploy Dynamic Next.js Hosting
+        if: ${{ inputs.target == 'all' || inputs.target == 'hosting' || inputs.target == 'full_with_rules' }}
+        run: node scripts/firebase.mjs deploy --only hosting --project "$PROJECT_ID" --non-interactive
+
+      - name: Yayın özetini yaz
+        if: ${{ success() }}
+        run: |
+          {
+            echo "## Canlı Yayın Tamamlandı"
+            echo ""
+            echo "| Alan | Değer |"
+            echo "| :--- | :--- |"
+            echo "| Proje | \`${PROJECT_ID}\` |"
+            echo "| Kapsam | \`${{ inputs.target }}\` |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Tetikleyen | \`${GITHUB_ACTOR}\` |"
+            echo "| Canlı URL | https://${PROJECT_ID}.web.app |"
+          } >> "$GITHUB_STEP_SUMMARY"

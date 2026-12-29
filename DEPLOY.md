@@ -296,3 +296,118 @@ farklı ağda görünür; bu işaret tek başına kanıt değildir, yalnızca in
 **Doğrulama:** Staging'de hastane ağından ve mobil veriden birer katılım yapıp kayıtları karşılaştırın. Ağ özeti,
 Google ön ucunun `X-Forwarded-For` başlığına eklediği son adrese dayanır; functions'ın önüne başka bir vekil
 (proxy) konursa `functions/src/requestContext.ts` gözden geçirilmelidir.
+
+## 8. GitHub Actions ile Manuel Yayın (`deploy.yml`)
+
+Depoda [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) ile **manuel tetiklemeli (`workflow_dispatch`)**
+canlı yayın akışı tanımlıdır. Akış yalnızca `main` dalından çalışır, varsayılan olarak yayın öncesi doğrulamayı
+(`lint`, `format:check`, `typecheck`, `check:no-mock`, `test:unit`, `functions build`) çalıştırır ve anahtarsız
+**Google Cloud Workload Identity Federation (WIF)** kullanarak `pediatrist-5d262` projesine deploy eder.
+
+### 8.1 Tek Seferlik GCP Workload Identity Federation (WIF) Kurulumu
+
+Google Cloud Shell veya yerel `gcloud` CLI üzerinden bir kez çalıştırın (`PROJECT_ID=pediatrist-5d262`,
+`PROJECT_NUMBER=218164459525`, `GITHUB_REPO=hansero/pediatrist`):
+
+```bash
+export PROJECT_ID="pediatrist-5d262"
+export PROJECT_NUMBER="218164459525"
+export GITHUB_REPO="hansero/pediatrist"
+export SA_NAME="github-deploy"
+export SA_EMAIL="${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+# 1) IAM & STS API'lerini etkinleştir
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com --project="$PROJECT_ID"
+
+# 2) Deploy hizmet hesabını oluştur
+gcloud iam service-accounts create "$SA_NAME" \
+  --display-name="GitHub Actions Firebase Deploy" \
+  --project="$PROJECT_ID"
+
+# 3) Gerekli en dar rolleri ver (Functions v2 + Dynamic Next.js Hosting + Rules/Indexes)
+for ROLE in \
+  roles/firebase.admin \
+  roles/cloudfunctions.developer \
+  roles/run.admin \
+  roles/iam.serviceAccountUser \
+  roles/cloudbuild.builds.editor \
+  roles/artifactregistry.writer \
+  roles/serviceusage.serviceUsageAdmin; do
+  gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+    --member="serviceAccount:${SA_EMAIL}" \
+    --role="$ROLE"
+done
+
+# 4) Workload Identity Pool & GitHub OIDC Provider oluştur
+gcloud iam workload-identity-pools create "github-pool" \
+  --location="global" \
+  --display-name="GitHub Actions Pool" \
+  --project="$PROJECT_ID"
+
+gcloud iam workload-identity-pools providers create-oidc "github-provider" \
+  --location="global" \
+  --workload-identity-pool="github-pool" \
+  --display-name="GitHub OIDC" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository == '${GITHUB_REPO}' && assertion.ref == 'refs/heads/main'" \
+  --project="$PROJECT_ID"
+
+# 5) Yalnızca bu repo'nun main dalına hizmet hesabını kullanma yetkisi ver
+gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
+  --project="$PROJECT_ID" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-pool/attribute.repository/${GITHUB_REPO}"
+```
+
+Provider tam yolu (aşağıdaki `GCP_WORKLOAD_IDENTITY_PROVIDER` secret'ına yapıştırılacak):
+
+```text
+projects/218164459525/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+```
+
+### 8.2 GitHub `production` Environment Ayarları
+
+GitHub deposunda **Settings → Environments → New environment → `production`** oluşturun (isteğe bağlı olarak
+`Required reviewers` ekleyebilirsiniz) ve şu kayıtları girin:
+
+**Secrets (3 adet):**
+
+| Secret Adı | Kaynak / Değer |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Yukarıdaki `projects/218164459525/.../providers/github-provider` yolu |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | `github-deploy@pediatrist-5d262.iam.gserviceaccount.com` |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | Yerel `.env.production.local` içindeki değer |
+
+**Variables (zorunlu + opsiyonel):**
+
+| Variable Adı | Zorunlu | Örnek / Varsayılan |
+|---|---|---|
+| `FIREBASE_PROJECT_ID` | Evet | `pediatrist-5d262` |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_KVKK_CONTROLLER_NAME` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_KVKK_CONTACT` | Hosting için | `.env.production.local` değeri |
+| `NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID` | Hayır (GA4) | Boş bırakılabilir |
+| `ENFORCE_APP_CHECK` | Hayır | Varsayılan `true` |
+| `AUDIT_RETENTION_DAYS` | Hayır | Varsayılan `730` |
+| `CBC_VERTEX_MODEL` | Hayır | Varsayılan `gemini-3-flash-preview` |
+| `CBC_VERTEX_LOCATION` | Hayır | Varsayılan `global` |
+
+> **Not:** `AUDIT_IP_SALT` zaten Google Cloud Secret Manager içinde tutulduğundan GitHub'a **eklenmez**.
+
+### 8.3 Günlük Kullanım
+
+1. Değişiklikleri `main` dalına push edin; `ci.yml` otomatik koşar.
+2. Canlıya çıkmaya hazır olduğunuzda GitHub'da **Actions → Deploy Production → Run workflow** tıklayın.
+3. Kapsamı seçin:
+   - `all`: Cloud Functions + Dinamik Next.js Hosting (tam yayın)
+   - `hosting`: Yalnızca arayüz değişikliği
+   - `functions`: Yalnızca backend değişikliği
+   - `rules`: Firestore/Storage kuralları ve indeksler
+   - `full_with_rules`: Kurallar + İndeksler + Functions + Hosting
+4. İş tamamlandığında özet ekranında yayınlanan commit, kapsam ve canlı URL görüntülenir.
+
