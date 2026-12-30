@@ -160,19 +160,21 @@ export function sanitizeExtractedBloodGasItems(rawItems: readonly RawVertexBlood
       unitId = null;
     }
 
-    const inRange = unitAmbiguous && rule.allowedUnits && rule.toCanonical
-      ? rule.allowedUnits.some((u) => {
-          const v = rule.toCanonical!(numericVal, u);
-          return v >= rule.hardMin - 1e-6 && v <= rule.hardMax + 1e-6;
-        })
-      : (() => {
-          const canonicalVal = unitId && rule.toCanonical ? rule.toCanonical(numericVal, unitId) : numericVal;
-          return canonicalVal >= rule.hardMin - 1e-6 && canonicalVal <= rule.hardMax + 1e-6;
-        })();
+    const inRange =
+      unitAmbiguous && rule.allowedUnits && rule.toCanonical
+        ? rule.allowedUnits.some((u) => {
+            const v = rule.toCanonical!(numericVal, u);
+            return v >= rule.hardMin - 1e-6 && v <= rule.hardMax + 1e-6;
+          })
+        : (() => {
+            const canonicalVal = unitId && rule.toCanonical ? rule.toCanonical(numericVal, unitId) : numericVal;
+            return canonicalVal >= rule.hardMin - 1e-6 && canonicalVal <= rule.hardMax + 1e-6;
+          })();
 
     if (!inRange) continue;
 
-    const confidence: "high" | "medium" = raw.confidence === "high" && !unitInferred && !unitAmbiguous ? "high" : "medium";
+    const confidence: "high" | "medium" =
+      raw.confidence === "high" && !unitInferred && !unitAmbiguous ? "high" : "medium";
 
     const nextItem: SanitizedBloodGasItem = {
       paramId,

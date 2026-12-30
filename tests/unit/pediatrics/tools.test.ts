@@ -77,8 +77,16 @@ describe("15 aktif pediatri aracı — tam doğrulama, çıktı ve guardrail tes
     });
     expect(largeMost.warnings.some((w) => w.severity === "info")).toBe(true);
 
-    expectInvalid(tool, { method: { raw: "mosteller" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
-    expectInvalid(tool, { method: { raw: "mosteller" }, heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
+    expectInvalid(
+      tool,
+      { method: { raw: "mosteller" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } },
+      "heightCm"
+    );
+    expectInvalid(
+      tool,
+      { method: { raw: "mosteller" }, heightCm: { raw: "231" }, weight: { raw: "10", unitId: "kg" } },
+      "heightCm"
+    );
 
     // 3) Haycock
     const resHay = runTool("pediatric_bsa", {
@@ -112,8 +120,16 @@ describe("15 aktif pediatri aracı — tam doğrulama, çıktı ve guardrail tes
     });
     expect(largeHay.warnings.some((w) => w.id === "haycock_adult_range" && w.severity === "info")).toBe(true);
 
-    expectInvalid(tool, { method: { raw: "haycock" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } }, "heightCm");
-    expectInvalid(tool, { method: { raw: "haycock" }, heightCm: { raw: "100" }, weight: { raw: "0", unitId: "kg" } }, "weight");
+    expectInvalid(
+      tool,
+      { method: { raw: "haycock" }, heightCm: { raw: "19" }, weight: { raw: "10", unitId: "kg" } },
+      "heightCm"
+    );
+    expectInvalid(
+      tool,
+      { method: { raw: "haycock" }, heightCm: { raw: "100" }, weight: { raw: "0", unitId: "kg" } },
+      "weight"
+    );
   });
 
   it("iv_maintenance_fluid: HBYS-first, 3 hacim yöntemi, jenerik ürünler, KCl limitleri, çift K ve zorunlu idrar uyarısı", () => {

@@ -270,7 +270,9 @@ describe("CalculatorsWorkspace (F16.3)", () => {
     renderWorkspace();
 
     // Varsayılan Costeff açık; Haycock yöntemine geçip hesapla
-    fireEvent.click(within(screen.getByRole("group", { name: /Formül yöntemi/ })).getByRole("radio", { name: "Haycock" }));
+    fireEvent.click(
+      within(screen.getByRole("group", { name: /Formül yöntemi/ })).getByRole("radio", { name: "Haycock" })
+    );
     fireEvent.change(screen.getByRole("textbox", { name: /Boy/ }), { target: { value: "100" } });
     fireEvent.change(screen.getByRole("textbox", { name: /Vücut ağırlığı/ }), { target: { value: "16" } });
     expect(screen.getByText("0,67")).toBeTruthy();

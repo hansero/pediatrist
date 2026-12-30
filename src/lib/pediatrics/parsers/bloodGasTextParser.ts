@@ -366,16 +366,17 @@ export function parseBloodGasText(rawText: string): ParsedBloodGasTextResult {
     const unitAmbiguous = Boolean(unitResolution?.ambiguous);
 
     // Kesin fizyolojik sınır kontrolü (1.25× gevşekliği kaldırıldı); belirsiz birimde en az bir geçerli birim olmalı
-    const inRange = unitAmbiguous && meta.units
-      ? meta.units.some((u) => {
-          const v = u.toCanonical(extracted.value);
-          return v >= meta.hardMin - 1e-6 && v <= meta.hardMax + 1e-6;
-        })
-      : (() => {
-          const unitObj = unitId ? meta.units?.find((u) => u.id === unitId) : undefined;
-          const canonicalVal = unitObj ? unitObj.toCanonical(extracted.value) : extracted.value;
-          return canonicalVal >= meta.hardMin - 1e-6 && canonicalVal <= meta.hardMax + 1e-6;
-        })();
+    const inRange =
+      unitAmbiguous && meta.units
+        ? meta.units.some((u) => {
+            const v = u.toCanonical(extracted.value);
+            return v >= meta.hardMin - 1e-6 && v <= meta.hardMax + 1e-6;
+          })
+        : (() => {
+            const unitObj = unitId ? meta.units?.find((u) => u.id === unitId) : undefined;
+            const canonicalVal = unitObj ? unitObj.toCanonical(extracted.value) : extracted.value;
+            return canonicalVal >= meta.hardMin - 1e-6 && canonicalVal <= meta.hardMax + 1e-6;
+          })();
 
     if (!inRange) {
       unmatchedLines.push(originalLine);

@@ -104,9 +104,10 @@ test("15 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   await expect(admin.getByRole("status").filter({ hasText: "Protokol notu kaydedildi." })).toBeVisible();
   expect(await countAuditLogs("CALCULATOR_NOTE_UPDATED", NOTE_TOOL_ID)).toBe(before + 1);
 
-  // Hekim Hesapla sekmesinde bilgi bandını görür ve tek tıkla Referans'ta notu okur
-  await expect(doctor.getByRole("status").filter({ hasText: "Kurum protokol notu mevcut" })).toBeVisible();
-  await doctor.getByRole("button", { name: "Notu gör" }).click();
+  // Hekim Referans sekme etiketindeki "Kurum notu" rozetini görür ve tek tıkla Referans'ta notu okur
+  const doctorRefTab = doctor.getByRole("tab", { name: /Referans.*Kurum notu/ });
+  await expect(doctorRefTab).toBeVisible();
+  await doctorRefTab.click();
   const doctorNote = doctor.getByRole("region", { name: `${NOTE_TOOL_TITLE}: klinik protokol notu` });
   await expect(doctorNote).toContainText(note);
   await expect(doctorNote).toContainText("Prof. Dr.");
@@ -117,6 +118,7 @@ test("15 aktif hesaplayıcı: canlı hesaplama, birim/hata/referans, admin proto
   await dialog.getByRole("button", { name: "Kaydet" }).click();
   await expect(admin.getByRole("status").filter({ hasText: "Protokol notu kaldırıldı." })).toBeVisible();
   await expect(doctorNote).toContainText("Eğitim sorumlusu henüz protokol notu eklemedi.");
+  await expect(doctor.getByRole("tab", { name: "Referans", exact: true })).toBeVisible();
   expect(await countAuditLogs("CALCULATOR_NOTE_CLEARED", NOTE_TOOL_ID)).toBeGreaterThanOrEqual(1);
 
   // 3) Favori yıldızlama Firestore üzerinden sayfa yenileme sonrasında kalıcıdır
@@ -227,11 +229,12 @@ test("arama, kategori süzgeci, kritik uyarılar, SVG görseller ve araç deği�
   await page.getByRole("textbox", { name: /%0,9 NaCl/ }).fill("480");
   await page.getByRole("textbox", { name: /%10 Dekstroz/ }).fill("500");
   await page.getByRole("textbox", { name: /KCl %7,5/ }).fill("20");
-  await expect(page.locator(".calc-metrics-grid")).toHaveCount(0);
+  await expect(page.locator(".calc-metrics-grid .calc-metric-card")).toHaveCount(4);
   await expect(page.locator(".calc-summary-preview")).toContainText("Mayi Kontrolü (10 kg, 1.000 mL / 24 sa");
   await expect(page.getByText("41,7 mL/sa (24 sa)")).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
+  await page.locator("summary", { hasText: "Ayrı Verilen Ek Sıvılar" }).click();
   await page.getByRole("textbox", { name: /Ayrı verilen diğer sıvılar/ }).fill("3100");
   await expect(page.locator(".calc-form-stack").getByRole("alert").filter({ hasText: "4.000 mL" })).toBeVisible();
   await expect(page.getByText("Hesaplama bekleniyor")).toBeVisible();

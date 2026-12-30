@@ -216,9 +216,7 @@ export const CALCULATOR_CODES: Readonly<Record<CalculatorId, string>> = {
  * Birleştirilen eski araç kimliklerinin yeni kanonik kimlik ve başlangıç yöntemine eşlemesi.
  * Eski URL'ler (`?tool=bsa_haycock`), mevcut Firestore favorileri ve protokol notları bu haritayla sorunsuz taşınır.
  */
-export const LEGACY_CALCULATOR_ID_ALIASES: Readonly<
-  Record<string, { id: CalculatorId; initialMethod?: string }>
-> = {
+export const LEGACY_CALCULATOR_ID_ALIASES: Readonly<Record<string, { id: CalculatorId; initialMethod?: string }>> = {
   bsa_costeff: { id: "pediatric_bsa", initialMethod: "costeff" },
   bsa_mosteller: { id: "pediatric_bsa", initialMethod: "mosteller" },
   bsa_haycock: { id: "pediatric_bsa", initialMethod: "haycock" },

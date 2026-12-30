@@ -283,9 +283,7 @@ export const vitalSignsTool: CalculatorDefinition = {
         valueText: `${res.group.rrMin}–${res.group.rrMax}`,
         unit: "soluk/dk",
         sublabel:
-          res.group.id === "neonate"
-            ? "Solunum sayısı (NRP/WHO 30–60; PALS kart 30–53)"
-            : "Solunum sayısı (PALS 2025)",
+          res.group.id === "neonate" ? "Solunum sayısı (NRP/WHO 30–60; PALS kart 30–53)" : "Solunum sayısı (PALS 2025)",
       },
       {
         id: "bloodPressure",

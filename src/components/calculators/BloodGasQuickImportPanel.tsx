@@ -364,10 +364,7 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
   }
 
   const imageOrPdfCard = (
-    <section
-      className="surface-card calc-import-card"
-      aria-label="Fiş fotoğrafı, ekran görüntüsü veya PDF ile aktarım"
-    >
+    <section className="surface-card calc-import-card" aria-label="Fiş fotoğrafı, ekran görüntüsü veya PDF ile aktarım">
       <div className="calc-import-card-head">
         <h3>{cloudBloodGasImportEnabled ? "1. Fiş fotoğrafı, kamera veya PDF" : "2. Metin katmanlı PDF / Görsel"}</h3>
         <p className="ui-field-hint">
@@ -698,7 +695,9 @@ export function BloodGasQuickImportPanel({ cloudBloodGasImportEnabled, onApply }
                       </td>
                       <td data-label="Durum">
                         {rowInvalid ? (
-                          <StatusChip tone="critical">{error === "Birim seçin." ? "Birim seçin" : "Hatalı değer"}</StatusChip>
+                          <StatusChip tone="critical">
+                            {error === "Birim seçin." ? "Birim seçin" : "Hatalı değer"}
+                          </StatusChip>
                         ) : row.unitAmbiguous && !row.unitId ? (
                           <StatusChip tone="warning">Birim seçin</StatusChip>
                         ) : !row.selected ? (

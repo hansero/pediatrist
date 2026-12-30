@@ -308,7 +308,8 @@ export function CalculatorInputForm({
               const hasVal = (rawValues[f.id]?.raw ?? "").trim() !== "";
               return Boolean(fieldErrors[f.id]) && (Boolean(touched[f.id]) || hasVal);
             });
-            const isOpen = hasGroupError || (groupOpenOverrides[group.id] ?? (!group.defaultCollapsed || filledCount > 0));
+            const isOpen =
+              hasGroupError || (groupOpenOverrides[group.id] ?? (!group.defaultCollapsed || filledCount > 0));
 
             return (
               <details key={`group-${group.id}`} className="calc-field-group-details" open={isOpen}>

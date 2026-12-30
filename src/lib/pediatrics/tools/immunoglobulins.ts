@@ -668,9 +668,7 @@ export const immunoglobulinsTool: CalculatorDefinition = {
 
     const enteredSummaryParts = evalRes.rows
       .filter((r) => r.valueMgDl !== null)
-      .map(
-        (r) => `${r.label} ${fmtIgValue(r.valueMgDl!)} mg/dL (${r.statusLabel}; ref ${r.primaryRangeText} mg/dL)`
-      );
+      .map((r) => `${r.label} ${fmtIgValue(r.valueMgDl!)} mg/dL (${r.statusLabel}; ref ${r.primaryRangeText} mg/dL)`);
 
     const summaryLine = `İmmünoglobulin Değerlendirmesi (Yaş: ${ageDisplay}, ${evalRes.sourceShortLabel} [${evalRes.ageGroupLabel}, ${evalRes.rangeBasisLabel}]): ${enteredSummaryParts.join("; ")}`;
 

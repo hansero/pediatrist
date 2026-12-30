@@ -933,9 +933,7 @@ export const fluidCheckTool: CalculatorDefinition = {
         label: "Sodyum / Potasyum",
         valueText: `${naConcText} / ${kConcText}`,
         unit: "mEq/L",
-        sublabel: res.hasAnyK
-          ? `K: ${kDailyKgText} mEq/kg/gün · ${kRateKgText} mEq/kg/sa`
-          : "Potasyum eklenmedi",
+        sublabel: res.hasAnyK ? `K: ${kDailyKgText} mEq/kg/gün · ${kRateKgText} mEq/kg/sa` : "Potasyum eklenmedi",
         tone: hasExceededKLimit ? "critical" : res.vascularAccess.potassium === "central" ? "warning" : "info",
       },
     ];

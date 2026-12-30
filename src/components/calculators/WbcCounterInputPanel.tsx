@@ -352,9 +352,7 @@ export function WbcCounterInputPanel({
                     transform="rotate(-90 21 21)"
                   />
                 </svg>
-                <span className="wbc-milestone-label mono-num">
-                  {reached ? `✓${target}` : target}
-                </span>
+                <span className="wbc-milestone-label mono-num">{reached ? `✓${target}` : target}</span>
               </button>
             );
           })}
@@ -473,7 +471,11 @@ export function WbcCounterInputPanel({
         )}
 
         {/* 3×3 Hücre Düğme Izgarası */}
-        <div className={cx("wbc-cell-grid", editMode && "is-edit-mode")} role="group" aria-label="Hücre sayım düğmeleri">
+        <div
+          className={cx("wbc-cell-grid", editMode && "is-edit-mode")}
+          role="group"
+          aria-label="Hücre sayım düğmeleri"
+        >
           {WBC_GRID_ORDER.map((cellId) => {
             const meta = WBC_CELL_META[cellId];
             const count = counts[cellId];

@@ -98,14 +98,12 @@ export function LabImageCropper({
 
   const busy = submitting || rotating;
   const isFullImage =
-    Math.abs(crop.x) < 1e-4 &&
-    Math.abs(crop.y) < 1e-4 &&
-    Math.abs(crop.w - 1) < 1e-4 &&
-    Math.abs(crop.h - 1) < 1e-4;
+    Math.abs(crop.x) < 1e-4 && Math.abs(crop.y) < 1e-4 && Math.abs(crop.w - 1) < 1e-4 && Math.abs(crop.h - 1) < 1e-4;
 
   function getRelativePoint(event: PointerEvent<HTMLDivElement>): { x: number; y: number } | null {
     const imgRect = imgRef.current?.getBoundingClientRect();
-    const rect = imgRect && imgRect.width > 0 && imgRect.height > 0 ? imgRect : stageRef.current?.getBoundingClientRect();
+    const rect =
+      imgRect && imgRect.width > 0 && imgRect.height > 0 ? imgRect : stageRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return null;
     return {
       x: clamp01((event.clientX - rect.left) / rect.width),

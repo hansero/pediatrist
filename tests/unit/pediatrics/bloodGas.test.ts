@@ -197,9 +197,7 @@ describe("evaluateBloodGas — pediatrik klinik senaryolar", () => {
 
 describe("blood_gas_analysis (GEN-06) araç sözleşmesi ve birim dönüşümleri", () => {
   it("ISPAD 2022 DKA eşiği (HCO₃⁻ < 18), CBG pO₂/sO₂ güvenilir değil satırı ve VBG kompansasyon uyarısı", () => {
-    const ispadDka = evaluateBloodGas(
-      baseInput({ sampleType: "venous", ph: 7.31, pco2: 32, hco3: 16, glucose: 350 })
-    );
+    const ispadDka = evaluateBloodGas(baseInput({ sampleType: "venous", ph: 7.31, pco2: 32, hco3: 16, glucose: 350 }));
     expect(ispadDka.flags.dkaPattern).toBe(true);
 
     expect(BLOOD_GAS_REFERENCES.capillary.po2).toBeNull();

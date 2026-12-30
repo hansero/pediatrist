@@ -389,8 +389,7 @@ function AcidBaseNomogramVisual({ visual }: { visual: Extract<OutputVisual, { ki
         ? "var(--status-warning)"
         : "var(--status-critical)";
 
-  const markerSymbol =
-    visual.regionId === "normal" ? "✓" : visual.regionId === "mixed_or_borderline" ? "▲" : "✕";
+  const markerSymbol = visual.regionId === "normal" ? "✓" : visual.regionId === "mixed_or_borderline" ? "▲" : "✕";
 
   // Koordinat etiketi kutusunun eksen dışına taşmaması için otomatik konumlama
   const badgeW = 156;
